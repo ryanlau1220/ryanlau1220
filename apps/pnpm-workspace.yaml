@@ -1,6 +1,7 @@
 packages:
   - "portfolio"
   - "diary"
+  - "agent"
   - "packages/*"
 
 # Refuse package versions published less than 7 days ago (10080 minutes) when pnpm resolves

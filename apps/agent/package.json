@@ -1,0 +1,28 @@
+{
+  "name": "personal-agent",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "ingest": "node scripts/ingest.mjs",
+    "dev": "pnpm ingest && vite --port 3002 --strictPort",
+    "build": "pnpm ingest && vite build",
+    "typecheck": "pnpm ingest && tsc --noEmit",
+    "test": "pnpm ingest && vitest run --config tests/vitest.config.ts"
+  },
+  "dependencies": {
+    "lucide-react": "^0.545.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.26.0",
+    "@types/node": "^22.10.2",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.0.1",
+    "typescript": "^6.0.2",
+    "vite": "^8.0.0",
+    "vitest": "^4.1.5",
+    "wrangler": "^4.70.0"
+  }
+}
