@@ -1,24 +1,30 @@
 import {
   Activity,
-  ArrowDownLeft,
-  ArrowUpRight,
+  Archive,
+  ArrowDown,
+  ArrowDownToLine,
+  ArrowUp,
+  ArrowUpFromLine,
   BookOpen,
-  Bot,
+  Braces,
   Check,
   ChevronDown,
   CircleHelp,
-  CirclePlus,
-  Clock3,
-  Database,
+  Clipboard,
   ExternalLink,
   FileText,
-  Github,
-  Layers3,
+  FlaskConical,
+  Layers2,
+  ListTree,
   LoaderCircle,
-  LockKeyhole,
-  MessageSquareText,
-  Send,
-  ShieldCheck,
+  MessageCircle,
+  MessagesSquare,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
+  Plus,
+  RotateCcw,
   Sparkles,
   X,
 } from "lucide-react";
@@ -37,10 +43,24 @@ type Answer = {
   grounded: boolean;
 };
 type Message = { role: "user" | "assistant"; content: string; detail?: Answer };
-const examples = [
-  { label: "Background", question: "Who is Ryan and what does he focus on?", icon: Sparkles },
-  { label: "Experience", question: "What did Ryan do at First Pavilion?", icon: Activity },
-  { label: "This project", question: "How are the portfolio and diary deployed?", icon: Layers3 },
+type LeftTab = "Event" | "Request" | "Response";
+type RightTab = "Trace" | "State" | "Artifacts" | "Sessions" | "Eval";
+const leftTabs = [
+  { name: "Event", icon: Clipboard },
+  { name: "Request", icon: ArrowUpFromLine },
+  { name: "Response", icon: ArrowDownToLine },
+] as const;
+const rightTabs = [
+  { name: "Trace", icon: ListTree },
+  { name: "State", icon: Braces },
+  { name: "Artifacts", icon: Archive },
+  { name: "Sessions", icon: MessagesSquare },
+  { name: "Eval", icon: FlaskConical },
+] as const;
+const prompts = [
+  "Who is Ryan and what does he focus on?",
+  "What did Ryan do at First Pavilion?",
+  "How are the portfolio and diary deployed?",
 ];
 const storageKey = "ryan-agent-session-v1";
 function readMessages(): Message[] {
@@ -56,30 +76,43 @@ function App() {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [selected, setSelected] = useState<Answer | null>(null);
-  const [view, setView] = useState<"studio" | "sources" | "examples">("studio");
-  const [sourceOpen, setSourceOpen] = useState<string | null>(null);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const [leftTab, setLeftTab] = useState<LeftTab>("Event");
+  const [rightTab, setRightTab] = useState<RightTab>("Trace");
+  const [leftOpen, setLeftOpen] = useState(() => window.innerWidth > 760);
+  const [rightOpen, setRightOpen] = useState(() => window.innerWidth > 760);
+  const [chatOpen, setChatOpen] = useState(true);
+  const [expandedSource, setExpandedSource] = useState<string | null>(null);
   const threadRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const reverseAnswerIndex = [...messages].reverse().findIndex((m) => m.role === "assistant");
+  const lastAnswerIndex = reverseAnswerIndex < 0 ? -1 : messages.length - reverseAnswerIndex - 1;
+  const activeIndex = selectedIndex ?? lastAnswerIndex;
+  const selected = messages[activeIndex]?.detail;
+  const question =
+    activeIndex >= 0
+      ? [...messages.slice(0, activeIndex)].reverse().find((m) => m.role === "user")?.content
+      : undefined;
   useEffect(() => {
     try {
       sessionStorage.setItem(storageKey, JSON.stringify(messages));
     } catch {
-      /* Storage is optional. */
+      /* Browser storage is optional. */
     }
   }, [messages]);
   useEffect(() => {
-    threadRef.current?.scrollTo({ top: threadRef.current.scrollHeight, behavior: "smooth" });
-  }, []);
-  const send = async (question: string) => {
-    const text = question.trim();
+    if (messages.length || busy)
+      threadRef.current?.scrollTo({ top: threadRef.current.scrollHeight, behavior: "smooth" });
+  }, [messages.length, busy]);
+  async function send(value: string) {
+    const text = value.trim();
     if (!text || busy) return;
     const next: Message[] = [...messages, { role: "user", content: text }];
     setMessages(next);
     setInput("");
     setError("");
     setBusy(true);
-    setView("studio");
+    setSelectedIndex(null);
     try {
       const response = await fetch("/api/chat", {
         method: "POST",
@@ -94,413 +127,261 @@ function App() {
         ...previous,
         { role: "assistant", content: data.answer, detail: data },
       ]);
-      setSelected(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not reach the agent.");
     } finally {
       setBusy(false);
     }
-  };
-  const submit = (event: FormEvent) => {
+  }
+  function submit(event: FormEvent) {
     event.preventDefault();
     void send(input);
-  };
-  const clear = () => {
+  }
+  function reset() {
     setMessages([]);
-    setSelected(null);
+    setSelectedIndex(null);
     setError("");
-    setView("studio");
+    setExpandedSource(null);
     inputRef.current?.focus();
-  };
+  }
+  function inspect(index: number) {
+    setSelectedIndex(index);
+    setLeftOpen(true);
+    setRightOpen(true);
+    setLeftTab("Event");
+  }
   return (
-    <div className="app-shell">
-      <aside className="rail" aria-label="Main navigation">
-        <a className="mark" href="#studio" aria-label="Agent Studio home">
-          <span>r</span>
-          <i>.</i>
-        </a>
-        <div className="rail-divider" />
-        <button
-          type="button"
-          className={view === "studio" ? "rail-button active" : "rail-button"}
-          title="Studio"
-          aria-label="Studio"
-          onClick={() => setView("studio")}
-        >
-          <Layers3 size={19} />
-        </button>
-        <button
-          type="button"
-          className={view === "sources" ? "rail-button active" : "rail-button"}
-          title="Sources"
-          aria-label="Sources"
-          onClick={() => setView("sources")}
-        >
-          <Database size={19} />
-        </button>
-        <button
-          type="button"
-          className={view === "examples" ? "rail-button active" : "rail-button"}
-          title="Example questions"
-          aria-label="Example questions"
-          onClick={() => setView("examples")}
-        >
-          <BookOpen size={19} />
-        </button>
-        <div className="rail-bottom">
-          <a
-            className="rail-button"
-            href="https://github.com/ryanlau1220/ryanlau1220"
-            target="_blank"
-            rel="noreferrer"
-            aria-label="Open GitHub repository"
-          >
-            <Github size={19} />
-          </a>
-          <span className="avatar">RL</span>
-        </div>
-      </aside>
-      <main className="main" id="studio">
-        <header className="topbar">
-          <div className="breadcrumbs">
-            <span>WORKSPACE</span>
-            <span className="slash">/</span>
-            <strong>Agent studio</strong>
-            <ChevronDown size={14} />
-          </div>
-          <div className="top-actions">
-            <span className="environment">
-              <i /> LOCAL ENVIRONMENT
+    <main
+      className={`workspace ${!leftOpen ? "left-closed" : ""} ${!rightOpen ? "right-closed" : ""} ${!chatOpen ? "chat-closed" : ""}`}
+    >
+      <section className="panel inspector" aria-label="Event inspector">
+        <div className="panel-heading">
+          <div className="panel-title">
+            <span className="heading-icon">
+              <Clipboard size={16} />
             </span>
-            <button
-              type="button"
-              className="icon-button"
-              onClick={clear}
-              title="New conversation"
-              aria-label="New conversation"
-              disabled={busy}
-            >
-              <CirclePlus size={17} />
-            </button>
-          </div>
-        </header>
-        <div className="workspace">
-          <section className="canvas">
-            <div className="canvas-heading">
-              <div>
-                <div className="eyebrow">
-                  <span className="tiny-square" /> PERSONAL AGENT <span className="muted">/</span>{" "}
-                  WORKSPACE
-                </div>
-                <h1>
-                  {view === "studio"
-                    ? "Meet your agent."
-                    : view === "sources"
-                      ? "The knowledge base."
-                      : "Start with a question."}
-                </h1>
-                <p>
-                  {view === "studio"
-                    ? "A closer look at the work, behind the answers."
-                    : view === "sources"
-                      ? "A small, intentional collection of public evidence."
-                      : "Explore Ryan’s experience with a few good starting points."}
-                </p>
-              </div>
-              <span className="version">
-                v0.1 <span>PROTOTYPE</span>
-              </span>
+            <div>
+              <strong>Event Inspector</strong>
             </div>
-            {view === "studio" ? (
-              <>
-                <div className="canvas-grid">
-                  <div className="diagram-label">
-                    AGENT FLOW <span>READ ONLY</span>
-                  </div>
-                  <div className="flow">
-                    <div className="flow-node source-node">
-                      <div className="node-icon">
-                        <Database size={18} />
-                      </div>
-                      <div>
-                        <small>KNOWLEDGE</small>
-                        <strong>Approved sources</strong>
-                        <span>Resume + repository</span>
-                      </div>
-                      <span className="node-status">
-                        <i /> READY
-                      </span>
-                    </div>
-                    <div className="connector">
-                      <span />
-                      <b>retrieve evidence</b>
-                      <span />
-                    </div>
-                    <div className="flow-node agent-node">
-                      <div className="node-icon agent-icon">
-                        <Bot size={20} />
-                      </div>
-                      <div>
-                        <small>ROOT AGENT</small>
-                        <strong>Ryan’s personal agent</strong>
-                        <span>Cloudflare Workers AI · read-only</span>
-                      </div>
-                      <span className="node-status">
-                        <i /> READY
-                      </span>
-                    </div>
-                    <div className="connector">
-                      <span />
-                      <b>generate with citations</b>
-                      <span />
-                    </div>
-                    <div className="flow-node answer-node">
-                      <div className="node-icon">
-                        <MessageSquareText size={18} />
-                      </div>
-                      <div>
-                        <small>OUTPUT</small>
-                        <strong>Grounded response</strong>
-                        <span>Answer + source references</span>
-                      </div>
-                      <ArrowUpRight size={15} />
-                    </div>
-                  </div>
-                  <div className="grid-footer">
-                    <span>
-                      <span className="live-dot" /> Pipeline overview
-                    </span>
-                    <button type="button" onClick={() => setView("sources")}>
-                      View sources <ArrowUpRight size={13} />
-                    </button>
-                  </div>
-                </div>
-                <div className="lower-grid">
-                  <div className="info-card">
-                    <div className="card-top">
-                      <span className="card-icon">
-                        <ShieldCheck size={16} />
-                      </span>
-                      <ArrowUpRight size={14} />
-                    </div>
-                    <h3>Built on evidence</h3>
-                    <p>
-                      Answers are grounded in a curated set of public materials, with sources you
-                      can inspect.
-                    </p>
-                    <span className="card-tag">SOURCE-LED</span>
-                  </div>
-                  <div className="info-card">
-                    <div className="card-top">
-                      <span className="card-icon">
-                        <LockKeyhole size={16} />
-                      </span>
-                      <ArrowUpRight size={14} />
-                    </div>
-                    <h3>Your chat stays yours</h3>
-                    <p>
-                      Conversations stay in this browser session. Questions are sent to the model to
-                      generate answers.
-                    </p>
-                    <span className="card-tag">SESSION ONLY</span>
-                  </div>
-                </div>
-              </>
-            ) : view === "sources" ? (
-              <div className="content-panel">
-                <div className="panel-title">
-                  <div>
-                    <h2>Approved sources</h2>
-                    <p>Only these materials are used for answers about Ryan.</p>
-                  </div>
-                  <span className="pill">2 COLLECTIONS</span>
-                </div>
-                <a
-                  className="source-list-item"
-                  href="https://ryanlau1220.dev/resume"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <span className="source-icon">
-                    <FileText size={18} />
-                  </span>
-                  <span>
-                    <strong>Ryan’s resume</strong>
-                    <small>Experience, education, skills and projects</small>
-                  </span>
-                  <ExternalLink size={15} />
-                </a>
-                <a
-                  className="source-list-item"
-                  href="https://github.com/ryanlau1220/ryanlau1220"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <span className="source-icon">
-                    <Github size={18} />
-                  </span>
-                  <span>
-                    <strong>ryanlau1220 / ryanlau1220</strong>
-                    <small>Selected workspace and application documentation</small>
-                  </span>
-                  <ExternalLink size={15} />
-                </a>
-                <div className="notice">
-                  <ShieldCheck size={17} />
-                  <span>
-                    Sources are prepared locally. Contact details are excluded from the indexed
-                    resume.
-                  </span>
-                </div>
-              </div>
-            ) : (
-              <div className="content-panel">
-                <div className="panel-title">
-                  <div>
-                    <h2>Example questions</h2>
-                    <p>Choose a prompt to start a private conversation.</p>
-                  </div>
-                </div>
-                {examples.map(({ label, question, icon: Icon }) => (
-                  <button
-                    type="button"
-                    className="example-row"
-                    key={question}
-                    onClick={() => void send(question)}
-                  >
-                    <span className="source-icon">
-                      <Icon size={18} />
-                    </span>
-                    <span>
-                      <small>{label}</small>
-                      <strong>{question}</strong>
-                    </span>
-                    <ArrowUpRight size={16} />
-                  </button>
-                ))}
-                <div className="notice">
-                  <BookOpen size={17} />
-                  <span>
-                    <strong>Example answer · First Pavilion</strong>
-                    <br />
-                    Ryan’s resume says he developed Go wallet services, implemented Redis Pub/Sub
-                    and SSE, and automated CI/CD during his internship.{" "}
-                    <a href="https://ryanlau1220.dev/resume" target="_blank" rel="noreferrer">
-                      Read the resume ↗
-                    </a>
-                  </span>
-                </div>
-                <p className="gallery-note">
-                  These prompts are provided for exploration. Use one to generate a fresh answer.
-                </p>
-              </div>
-            )}
-            <footer className="canvas-footer">
-              <span>
-                DESIGNED TO BE EXPLORED <span>✳</span> BUILT TO BE TRUSTED
-              </span>
-              <span>RYAN LAU © {new Date().getFullYear()}</span>
-            </footer>
-          </section>
-          <aside className="chat" aria-label="Agent conversation">
-            <div className="chat-header">
-              <div className="chat-title">
-                <span className="chat-icon">
-                  <Sparkles size={17} />
-                </span>
-                <div>
-                  <strong>Ask about my work</strong>
-                  <small>
-                    <span className="live-dot" /> PERSONAL AGENT
-                  </small>
-                </div>
-              </div>
+          </div>
+          <button
+            type="button"
+            className="icon-button"
+            onClick={() => setLeftOpen(!leftOpen)}
+            aria-label={leftOpen ? "Collapse event inspector" : "Expand event inspector"}
+            title={leftOpen ? "Collapse event inspector" : "Expand event inspector"}
+          >
+            {leftOpen ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}
+          </button>
+        </div>
+        {!leftOpen && (
+          <nav className="collapsed-tabs" aria-label="Event details">
+            {leftTabs.map(({ name, icon: Icon }) => (
               <button
                 type="button"
-                className="icon-button"
-                onClick={clear}
-                aria-label="Clear conversation"
-                title="Clear conversation"
-                disabled={busy}
+                key={name}
+                title={name}
+                aria-label={name}
+                onClick={() => {
+                  setLeftTab(name);
+                  setLeftOpen(true);
+                }}
               >
-                <CirclePlus size={18} />
+                <Icon size={18} aria-hidden="true" />
               </button>
+            ))}
+          </nav>
+        )}
+        {leftOpen && (
+          <>
+            <div className="tabs" role="tablist" aria-label="Event details">
+              {leftTabs.map(({ name: tab, icon: Icon }) => (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={leftTab === tab}
+                  aria-label={tab}
+                  title={tab}
+                  className={leftTab === tab ? "selected" : ""}
+                  onClick={() => setLeftTab(tab)}
+                  key={tab}
+                >
+                  <Icon size={15} aria-hidden="true" />
+                  {leftTab === tab && <span>{tab}</span>}
+                </button>
+              ))}
             </div>
-            <div className="chat-content" ref={threadRef}>
-              {!messages.length ? (
-                <div className="welcome">
-                  <div className="welcome-icon">
-                    <Sparkles size={23} />
+            <div className="panel-body">
+              {activeIndex < 0 ? null : leftTab === "Event" ? (
+                <>
+                  <div className="section-label">
+                    SELECTED EVENT <span>#{Math.floor(activeIndex / 2) + 1}</span>
                   </div>
-                  <div className="welcome-label">A LITTLE INTRODUCTION</div>
-                  <h2>
-                    Curious about
-                    <br />
-                    Ryan’s work<span>?</span>
-                  </h2>
-                  <p>
-                    Ask me about his experience, projects, or the technologies he’s worked with.
-                  </p>
-                  <div className="prompt-heading">
-                    TRY ASKING <span>↗</span>
-                  </div>
-                  {examples.map(({ question }) => (
-                    <button
-                      type="button"
-                      className="prompt"
-                      key={question}
-                      onClick={() => void send(question)}
-                    >
-                      {question}
-                      <ArrowUpRight size={14} />
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <div className="messages" aria-live="polite">
-                  {messages.map((message, index) => (
-                    <div className={`message ${message.role}`} key={`${index}-${message.role}`}>
-                      <div className="message-label">
-                        {message.role === "user" ? (
-                          <>
-                            <span className="mini-avatar">YOU</span> YOU
-                          </>
-                        ) : (
-                          <>
-                            <span className="mini-bot">
-                              <Sparkles size={12} />
-                            </span>{" "}
-                            PERSONAL AGENT
-                          </>
-                        )}
+                  <div className="event-card">
+                    <div className="event-card-top">
+                      <span className="event-symbol">
+                        <Sparkles size={16} />
+                      </span>
+                      <div>
+                        <strong>Agent response</strong>
+                        <small>
+                          {selected?.grounded
+                            ? "Evidence retrieved"
+                            : "No supporting evidence found"}
+                        </small>
                       </div>
-                      <div className="message-text">{message.content}</div>
-                      {message.detail && (
-                        <div className="message-sources">
-                          {message.detail.citations.map((c) => (
-                            <a href={c.url} target="_blank" rel="noreferrer" key={c.id}>
-                              <FileText size={12} />
-                              {c.title}: {c.section}
-                              <ArrowUpRight size={12} />
-                            </a>
-                          ))}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelected(message.detail ?? null);
-                              setSourceOpen(null);
-                            }}
-                          >
-                            Inspect evidence <ArrowDownLeft size={12} />
-                          </button>
+                      <Check size={15} />
+                    </div>
+                    <div className="event-meta">
+                      <span>TYPE</span>
+                      <code>answer</code>
+                      <span>MODEL</span>
+                      <code>{selected?.model ?? "—"}</code>
+                      <span>DURATION</span>
+                      <code>{selected?.elapsedMs ?? 0} ms</code>
+                    </div>
+                  </div>
+                  <div className="section-label spaced">
+                    EVIDENCE <span>{selected?.evidence.length ?? 0} SOURCES</span>
+                  </div>
+                  {selected?.evidence.map((source) => (
+                    <div className="evidence-card" key={source.id}>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedSource(expandedSource === source.id ? null : source.id)
+                        }
+                        aria-expanded={expandedSource === source.id}
+                      >
+                        <FileText size={15} />
+                        <span>
+                          <strong>{source.title}</strong>
+                          <small>{source.section}</small>
+                        </span>
+                        <ChevronDown size={15} />
+                      </button>
+                      {expandedSource === source.id && (
+                        <div className="evidence-detail">
+                          <p>{source.content}</p>
+                          <a href={source.url} target="_blank" rel="noreferrer">
+                            Open source <ExternalLink size={12} />
+                          </a>
+                          <small>HASH {source.hash}</small>
                         </div>
                       )}
                     </div>
                   ))}
+                </>
+              ) : leftTab === "Request" ? (
+                <>
+                  <div className="section-label">YOUR QUESTION</div>
+                  <div className="paper-card">
+                    <span className="paper-kicker">REQUEST / USER</span>
+                    <p>{question ?? "No question available."}</p>
+                  </div>
+                  <p className="subtle-note">
+                    The model also receives a limited recent conversation and retrieved evidence.
+                    Internal instructions are not displayed.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <div className="section-label">AGENT RESPONSE</div>
+                  <div className="paper-card">
+                    <span className="paper-kicker">RESPONSE / ASSISTANT</span>
+                    <p>{messages[activeIndex]?.content}</p>
+                  </div>
+                  <p className="subtle-note">
+                    Citations are checked against retrieved sources; they are not a guarantee that
+                    every claim is correct.
+                  </p>
+                </>
+              )}
+            </div>
+          </>
+        )}
+      </section>
+      <section className="panel conversation" aria-label="Conversation">
+        {chatOpen ? (
+          <>
+            <div className="conversation-heading">
+              <div>
+                <span className="brand-mark">
+                  <Sparkles size={15} />
+                </span>
+                <span>
+                  <strong>Ask about my work</strong>
+                </span>
+              </div>
+              <div className="conversation-actions">
+                <button type="button" onClick={reset} disabled={busy} title="New conversation">
+                  <Plus size={16} /> <span>New chat</span>
+                </button>
+                <button
+                  type="button"
+                  className="icon-button"
+                  onClick={() => setChatOpen(false)}
+                  aria-label="Collapse conversation"
+                  title="Collapse conversation"
+                >
+                  <ArrowDown size={16} />
+                </button>
+              </div>
+            </div>
+            <div className="conversation-scroll" ref={threadRef}>
+              {messages.length === 0 ? (
+                <div className="welcome">
+                  <div className="welcome-copy">
+                    <h1 className="hello-world">
+                      <span>Hello</span> <span>World.</span>
+                    </h1>
+                    <div className="suggestions">
+                      {prompts.map((prompt, i) => (
+                        <button type="button" key={prompt} onClick={() => void send(prompt)}>
+                          <span>0{i + 1}</span>
+                          {prompt}
+                          <ArrowUp size={14} />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="messages" aria-live="polite">
+                  {messages.map((message, index) => (
+                    <article className={`message ${message.role}`} key={`${index}-${message.role}`}>
+                      <div className="message-meta">
+                        <span
+                          className={
+                            message.role === "user" ? "avatar user-avatar" : "avatar agent-avatar"
+                          }
+                        >
+                          {message.role === "user" ? "Y" : <Sparkles size={14} />}
+                        </span>
+                        <strong>{message.role === "user" ? "You" : "Ryan’s agent"}</strong>
+                        {message.detail && (
+                          <button type="button" onClick={() => inspect(index)}>
+                            Inspect event <ExternalLink size={11} />
+                          </button>
+                        )}
+                      </div>
+                      <div className="message-content">{message.content}</div>
+                      {message.detail && message.detail.citations.length > 0 && (
+                        <div className="citations">
+                          {message.detail.citations.map((c) => (
+                            <a key={c.id} href={c.url} target="_blank" rel="noreferrer">
+                              <FileText size={12} />
+                              {c.title} · {c.section}
+                              <ExternalLink size={11} />
+                            </a>
+                          ))}
+                        </div>
+                      )}
+                    </article>
+                  ))}
                   {busy && (
                     <div className="thinking">
-                      <LoaderCircle size={15} className="spin" /> Finding evidence and preparing an
-                      answer…
+                      <LoaderCircle className="spin" size={16} /> Looking through the sources…
                     </div>
                   )}
                 </div>
@@ -510,111 +391,243 @@ function App() {
                   <CircleHelp size={16} />
                   <span>{error}</span>
                   <button type="button" onClick={() => setError("")} aria-label="Dismiss error">
-                    <X size={14} />
+                    <X size={15} />
                   </button>
                 </div>
               )}
-              {selected && (
-                <div className="trace">
-                  <div className="trace-head">
-                    <div>
-                      <span className="live-dot" /> LAST RUN{" "}
-                      <span className="trace-sub">/ EXECUTION DETAILS</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setSelected(null)}
-                      aria-label="Close execution details"
-                    >
-                      <X size={14} />
-                    </button>
-                  </div>
-                  <div className="trace-meta">
-                    <span>
-                      <Check size={12} />{" "}
-                      {selected.grounded ? "Citations returned" : "No matching evidence"}
-                    </span>
-                    <span>
-                      <Clock3 size={12} /> {selected.elapsedMs}ms
-                    </span>
-                  </div>
-                  <div className="trace-model">
-                    MODEL <span>{selected.model}</span>
-                  </div>
-                  <div className="trace-label">
-                    RETRIEVED EVIDENCE <span>{selected.evidence.length}</span>
-                  </div>
-                  {selected.evidence.map((item) => (
-                    <div className="evidence" key={item.id}>
-                      <button
-                        type="button"
-                        onClick={() => setSourceOpen(sourceOpen === item.id ? null : item.id)}
-                        aria-expanded={sourceOpen === item.id}
-                      >
-                        <FileText size={14} />
-                        <span>
-                          {item.title}
-                          <small>{item.section}</small>
-                        </span>
-                        <ChevronDown size={14} />
-                      </button>
-                      {sourceOpen === item.id && (
-                        <div className="excerpt">
-                          <p>{item.content}</p>
-                          <a href={item.url} target="_blank" rel="noreferrer">
-                            Open source <ExternalLink size={12} />
-                          </a>
-                          <small>CONTENT HASH {item.hash}</small>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                  <p className="trace-note">
-                    A citation identifies retrieved material; it is not a guarantee that every claim
-                    is supported.
-                  </p>
-                </div>
-              )}
             </div>
-            <div className="composer-wrap">
+            <div className="composer-area">
               <form onSubmit={submit} className="composer">
-                <label htmlFor="question">YOUR QUESTION</label>
+                <label htmlFor="question">Your question</label>
                 <textarea
                   ref={inputRef}
                   id="question"
                   name="question"
                   value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  placeholder="Ask anything about Ryan’s work..."
+                  onChange={(event) => setInput(event.target.value)}
+                  placeholder="Ask something about Ryan…"
                   maxLength={2000}
                   rows={2}
                   required
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                      e.preventDefault();
-                      e.currentTarget.form?.requestSubmit();
+                  onKeyDown={(event) => {
+                    if (
+                      event.key === "Enter" &&
+                      !event.shiftKey &&
+                      !event.nativeEvent.isComposing
+                    ) {
+                      event.preventDefault();
+                      event.currentTarget.form?.requestSubmit();
                     }
                   }}
                 />
                 <div className="composer-bottom">
-                  <span>ENTER TO SEND · SHIFT + ENTER FOR NEW LINE</span>
                   <button type="submit" disabled={busy} aria-label="Send question">
-                    <Send size={16} />
+                    <ArrowUp size={18} />
                   </button>
                 </div>
               </form>
-              <p className="privacy">
-                <LockKeyhole size={11} /> Private to this browser session <span>·</span>{" "}
-                <button type="button" onClick={() => setView("sources")}>
-                  View sources
-                </button>
-              </p>
             </div>
-          </aside>
+          </>
+        ) : (
+          <button type="button" className="collapsed-chat" onClick={() => setChatOpen(true)}>
+            <MessageCircle size={18} /> <span>Expand conversation</span> <ArrowUp size={16} />
+          </button>
+        )}
+      </section>
+      <section className="panel observatory" aria-label="Agent diagnostics">
+        <div className="panel-heading">
+          <div className="panel-title">
+            <span className="heading-icon purple">
+              <Activity size={16} />
+            </span>
+            <div>
+              <strong>Agent Details</strong>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="icon-button"
+            onClick={() => setRightOpen(!rightOpen)}
+            aria-label={rightOpen ? "Collapse agent details" : "Expand agent details"}
+            title={rightOpen ? "Collapse agent details" : "Expand agent details"}
+          >
+            {rightOpen ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}
+          </button>
         </div>
-      </main>
-    </div>
+        {!rightOpen && (
+          <nav className="collapsed-tabs" aria-label="Agent details">
+            {rightTabs.map(({ name, icon: Icon }) => (
+              <button
+                type="button"
+                key={name}
+                title={name}
+                aria-label={name}
+                onClick={() => {
+                  setRightTab(name);
+                  setRightOpen(true);
+                }}
+              >
+                <Icon size={18} aria-hidden="true" />
+              </button>
+            ))}
+          </nav>
+        )}
+        {rightOpen && (
+          <>
+            <div className="tabs right-tabs" role="tablist" aria-label="Agent details">
+              {rightTabs.map(({ name: tab, icon: Icon }) => (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={rightTab === tab}
+                  aria-label={tab}
+                  title={tab}
+                  className={rightTab === tab ? "selected" : ""}
+                  onClick={() => setRightTab(tab)}
+                  key={tab}
+                >
+                  <Icon size={15} aria-hidden="true" />
+                  {rightTab === tab && <span>{tab}</span>}
+                </button>
+              ))}
+            </div>
+            <div className="panel-body">
+              {rightTab === "Trace" &&
+                (selected ? (
+                  <>
+                    <div className="section-label">
+                      LATEST RUN <span>{selected.elapsedMs} MS</span>
+                    </div>
+                    <div className="trace-card">
+                      <div className="trace-card-heading">
+                        <span className="trace-badge">
+                          <Activity size={15} />
+                        </span>
+                        <div>
+                          <strong>Answer generation</strong>
+                          <small>{question}</small>
+                        </div>
+                        <Check size={14} />
+                      </div>
+                      <div className="trace-steps">
+                        <div>
+                          <span className="step-dot" />
+                          <strong>Retrieve evidence</strong>
+                          <small>{selected.evidence.length} sections found</small>
+                        </div>
+                        <div>
+                          <span className="step-dot" />
+                          <strong>
+                            {selected.grounded ? "Generate answer" : "Evidence unavailable"}
+                          </strong>
+                          <small>
+                            {selected.grounded ? "Cloudflare Workers AI" : "No model call made"}
+                          </small>
+                        </div>
+                        <div>
+                          <span className="step-dot" />
+                          <strong>Return citations</strong>
+                          <small>{selected.citations.length} sources cited</small>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="section-label spaced">MODEL</div>
+                    <div className="detail-row">
+                      <span>Provider</span>
+                      <strong>Cloudflare Workers AI</strong>
+                    </div>
+                    <div className="detail-row">
+                      <span>Model</span>
+                      <code>{selected.model.split("/").pop()}</code>
+                    </div>
+                  </>
+                ) : null)}
+              {rightTab === "State" && (
+                <>
+                  <div className="section-label">
+                    CURRENT STATE <span>SESSION ONLY</span>
+                  </div>
+                  <div className="detail-row">
+                    <span>Messages</span>
+                    <strong>{messages.length}</strong>
+                  </div>
+                  <div className="detail-row">
+                    <span>Storage</span>
+                    <strong>Browser session</strong>
+                  </div>
+                  <p className="subtle-note">
+                    Only this tab’s conversation is shown. It is not shared with other visitors.
+                  </p>
+                </>
+              )}
+              {rightTab === "Artifacts" && (
+                <>
+                  <div className="section-label">SOURCE MATERIAL</div>
+                  {selected?.evidence.length ? (
+                    selected.evidence.map((source) => (
+                      <a
+                        className="artifact"
+                        href={source.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        key={source.id}
+                      >
+                        <FileText size={16} />
+                        <span>
+                          <strong>{source.title}</strong>
+                          <small>{source.section}</small>
+                        </span>
+                        <ExternalLink size={14} />
+                      </a>
+                    ))
+                  ) : (
+                    <div className="empty-inspector compact">
+                      <BookOpen size={23} />
+                      <h3>No sources yet</h3>
+                      <p>Sources retrieved for an answer will appear here.</p>
+                    </div>
+                  )}
+                </>
+              )}
+              {rightTab === "Sessions" && (
+                <>
+                  <div className="section-label">THIS SESSION</div>
+                  <div className="session-card">
+                    <span className="session-icon">
+                      <MessageCircle size={16} />
+                    </span>
+                    <div>
+                      <strong>Current conversation</strong>
+                      <small>{messages.length} messages · private to this tab</small>
+                    </div>
+                    <span className="session-pill">ACTIVE</span>
+                  </div>
+                  <button type="button" className="text-action" onClick={reset} disabled={busy}>
+                    <RotateCcw size={14} /> Start a new conversation
+                  </button>
+                  <p className="subtle-note">
+                    Previous conversations are not stored on the server or shared across devices.
+                  </p>
+                </>
+              )}
+              {rightTab === "Eval" && (
+                <>
+                  <div className="section-label">EVALUATION</div>
+                  <div className="empty-inspector compact">
+                    <Layers2 size={23} />
+                    <h3>No evaluation run</h3>
+                    <p>
+                      Evaluation results are not available in this interface yet. A citation alone
+                      does not verify an answer.
+                    </p>
+                  </div>
+                </>
+              )}
+            </div>
+          </>
+        )}
+      </section>
+    </main>
   );
 }
-
 createRoot(document.getElementById("root")!).render(<App />);
