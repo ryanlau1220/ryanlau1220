@@ -5,6 +5,10 @@ describe("approved evidence", () => {
   it("retrieves the relevant resume section for internship questions", () => {
     expect(retrieve("What did Ryan do at First Pavilion?").map((d) => d.id)).toContain("resume-4");
   });
+  it("prioritizes the resume summary and education for identity questions", () => {
+    const ids = retrieve("Who is Ryan and what does he focus on?").map((d) => d.id);
+    expect(ids.slice(0, 2)).toEqual(["resume-1", "resume-2"]);
+  });
   it("uses the preceding question to resolve follow-ups", () => {
     expect(
       retrieve("What did he do there?", "Tell me about First Pavilion").map((d) => d.id),

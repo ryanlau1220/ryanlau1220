@@ -357,7 +357,7 @@ a {
   align-items: center;
   gap: 6px;
 }
-.conversation-actions > button:first-child {
+.conversation-actions > .new-chat {
   background: #252525;
   border: 1px solid #303030;
   border-radius: 7px;
@@ -368,7 +368,7 @@ a {
   align-items: center;
   gap: 5px;
 }
-.conversation-actions > button:first-child:hover {
+.conversation-actions > .new-chat:hover {
   background: #343434;
   color: #f5f5f5;
 }
@@ -807,7 +807,7 @@ a {
   .conversation-heading {
     padding: 0 12px;
   }
-  .conversation-actions > button:first-child span {
+  .conversation-actions > .new-chat span {
     display: none;
   }
   .welcome {
@@ -881,7 +881,7 @@ a {
   display: inline-block;
   animation: hello-rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-.hello-world span + span {
+.hello-world :where(span + span) {
   color: #75aaff;
   background: linear-gradient(110deg, #6395d9 10%, #d6eaff 44%, #6395d9 78%);
   background-size: 220% 100%;
@@ -906,8 +906,8 @@ a {
   background: #172434;
 }
 .brand-mark {
-  background: #13253d;
-  color: #a9caff;
+  background: #292929;
+  color: #c2c2c2;
 }
 .composer:focus-within {
   border-color: #497cb4;
@@ -931,7 +931,7 @@ a {
 .tabs button.selected {
   flex: 1 1 auto;
 }
-.tabs button.selected span {
+.tabs :where(button.selected span) {
   animation: tab-label-in 0.22s ease both;
 }
 @keyframes tab-label-in {
@@ -952,4 +952,193 @@ a {
   50% {
     background-position: 0 0;
   }
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.preview-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 15px;
+  border-bottom: 1px solid #303030;
+  color: #aaa;
+  font-size: 10px;
+}
+.preview-toolbar button,
+.inline-action,
+.eval-heading button,
+.retry-button {
+  color: #a9c8f2;
+  background: #1a2738;
+  border-radius: 6px;
+  padding: 7px 9px;
+  font-size: 10px;
+}
+.preview-toolbar button:hover,
+.inline-action:hover,
+.retry-button:hover {
+  background: #263b55;
+}
+.event-navigation {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 8px;
+}
+.event-navigation button {
+  background: #242424;
+  color: #ddd;
+  padding: 6px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+}
+.inline-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 12px;
+}
+.privacy-info {
+  position: relative;
+}
+.privacy-info summary {
+  list-style: none;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  width: 32px;
+  height: 32px;
+  color: #aaa;
+  border-radius: 7px;
+}
+.privacy-info summary::-webkit-details-marker {
+  display: none;
+}
+.privacy-info summary:hover {
+  background: #303030;
+  color: white;
+}
+.privacy-info[open] > div {
+  position: absolute;
+  right: 0;
+  top: 40px;
+  z-index: 10;
+  width: min(290px, 75vw);
+  padding: 15px;
+  background: #242424;
+  border: 1px solid #414141;
+  border-radius: 10px;
+  box-shadow: 0 8px 30px #0008;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.privacy-info p {
+  color: #bbb;
+}
+.message-meta :where(button + button) {
+  margin-left: 0;
+}
+.uncertainty {
+  margin: 10px 0 0 38px;
+  color: #b6cce8;
+  font-size: 11px;
+}
+.error .retry-button {
+  margin-left: auto;
+}
+.error button:last-child {
+  margin-left: 0;
+}
+.trace-steps > button {
+  width: 100%;
+  position: relative;
+  display: block;
+  text-align: left;
+  background: transparent;
+  padding: 0 0 17px;
+}
+.trace-steps > button:last-child {
+  padding-bottom: 0;
+}
+.trace-steps :where(button:hover strong) {
+  color: #91bbf1;
+}
+.eval-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.eval-row {
+  margin-top: 12px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 8px;
+  background: #1c1c1c;
+  border: 1px solid #333;
+  color: #ddd;
+  padding: 12px;
+  border-radius: 8px;
+}
+.eval-row > span:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.eval-row strong,
+.eval-row small {
+  display: block;
+}
+.eval-row strong {
+  font-size: 11px;
+}
+.eval-row small {
+  color: #aaa;
+  margin-top: 6px;
+  line-height: 1.4;
+}
+.eval-status {
+  color: #9cbce7;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.eval-detail {
+  padding: 12px;
+  color: #aaa;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.eval-detail strong {
+  color: #ddd;
+}
+
+.evidence-link {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px;
+  color: #aaa;
+  text-decoration: none;
+}
+.evidence-link > span {
+  flex: 1;
+  min-width: 0;
+}
+.evidence-link:hover {
+  border-color: #666;
+  background: #222;
+}
+.conversation-actions > .new-chat {
+  min-height: 34px;
 }

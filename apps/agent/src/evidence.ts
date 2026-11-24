@@ -4,7 +4,7 @@ export type Evidence = (typeof documents)[number];
 export { documents };
 
 const stop = new Set(
-  "the a an is are was were what who where when how which does did do i me my about ryan his her of to in on and or with for from has have can you tell show explain uses use work worked project projects please this that it its".split(
+  "the a an is are was were what who where when how which does did do i me my about ryan he his her of to in on and or with for from has have can you tell show explain uses use work worked project projects please this that it its".split(
     " ",
   ),
 );
@@ -21,7 +21,10 @@ export function retrieve(question: string, priorQuestion = ""): Evidence[] {
   if (!words.length && /\b(who|background|introduce)\b/i.test(question))
     return documents.filter((doc) => doc.id === "resume-1" || doc.id === "resume-2");
   if (!words.length) return [];
-  return documents
+  const identity = /\b(who is ryan|who am i|about ryan|ryan.s background|introduce ryan)\b/i.test(
+    question,
+  );
+  const ranked = documents
     .map((doc) => {
       const body = `${doc.title} ${doc.section} ${doc.content}`.toLowerCase();
       const score = words.reduce((n, word) => n + (body.includes(word) ? 1 : 0), 0);
@@ -29,6 +32,10 @@ export function retrieve(question: string, priorQuestion = ""): Evidence[] {
     })
     .filter((item) => item.score > 0)
     .sort((a, b) => b.score - a.score)
-    .slice(0, 5)
     .map((item) => item.doc);
+  if (identity) {
+    const intro = documents.filter((doc) => doc.id === "resume-1" || doc.id === "resume-2");
+    return [...intro, ...ranked.filter((doc) => !intro.includes(doc))].slice(0, 5);
+  }
+  return ranked.slice(0, 5);
 }

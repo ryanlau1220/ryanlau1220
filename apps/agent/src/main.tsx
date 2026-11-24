@@ -8,12 +8,15 @@ import {
   BookOpen,
   Braces,
   Check,
-  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   CircleHelp,
   Clipboard,
+  Copy,
   ExternalLink,
   FileText,
   FlaskConical,
+  Info,
   Layers2,
   ListTree,
   LoaderCircle,
@@ -26,6 +29,7 @@ import {
   Plus,
   RotateCcw,
   Sparkles,
+  Square,
   X,
 } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
@@ -74,6 +78,10 @@ function readMessages(): Message[] {
 function App() {
   const [messages, setMessages] = useState<Message[]>(readMessages);
   const [input, setInput] = useState("");
+  const [selectedStep, setSelectedStep] = useState("Agent response");
+  const [copyStatus, setCopyStatus] = useState("");
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const requestRef = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
@@ -82,7 +90,6 @@ function App() {
   const [leftOpen, setLeftOpen] = useState(() => window.innerWidth > 760);
   const [rightOpen, setRightOpen] = useState(() => window.innerWidth > 760);
   const [chatOpen, setChatOpen] = useState(true);
-  const [expandedSource, setExpandedSource] = useState<string | null>(null);
   const threadRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const reverseAnswerIndex = [...messages].reverse().findIndex((m) => m.role === "assistant");
@@ -104,10 +111,27 @@ function App() {
     if (messages.length || busy)
       threadRef.current?.scrollTo({ top: threadRef.current.scrollHeight, behavior: "smooth" });
   }, [messages.length, busy]);
-  async function send(value: string) {
+  const eventIndices = messages.flatMap((message, index) => (message.detail ? [index] : []));
+  async function copy(value: string, key: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopyStatus("Copied");
+      setCopiedKey(key);
+    } catch {
+      setCopyStatus("Unable to copy");
+      setCopiedKey(null);
+    }
+    window.setTimeout(() => {
+      setCopyStatus("");
+      setCopiedKey((current) => (current === key ? null : current));
+    }, 2500);
+  }
+  async function send(value: string, retry = false) {
     const text = value.trim();
     if (!text || busy) return;
-    const next: Message[] = [...messages, { role: "user", content: text }];
+    const next: Message[] = retry ? messages : [...messages, { role: "user", content: text }];
+    const controller = new AbortController();
+    requestRef.current = controller;
     setMessages(next);
     setInput("");
     setError("");
@@ -116,6 +140,7 @@ function App() {
     try {
       const response = await fetch("/api/chat", {
         method: "POST",
+        signal: controller.signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           messages: next.slice(-10).map(({ role, content }) => ({ role, content })),
@@ -128,8 +153,15 @@ function App() {
         { role: "assistant", content: data.answer, detail: data },
       ]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not reach the agent.");
+      setError(
+        controller.signal.aborted
+          ? "Response stopped."
+          : err instanceof Error
+            ? err.message
+            : "Could not reach the agent.",
+      );
     } finally {
+      requestRef.current = null;
       setBusy(false);
     }
   }
@@ -141,19 +173,21 @@ function App() {
     setMessages([]);
     setSelectedIndex(null);
     setError("");
-    setExpandedSource(null);
     inputRef.current?.focus();
   }
   function inspect(index: number) {
     setSelectedIndex(index);
     setLeftOpen(true);
-    setRightOpen(true);
+    setRightOpen(window.innerWidth > 760);
     setLeftTab("Event");
   }
   return (
     <main
       className={`workspace ${!leftOpen ? "left-closed" : ""} ${!rightOpen ? "right-closed" : ""} ${!chatOpen ? "chat-closed" : ""}`}
     >
+      <span className="sr-only" role="status">
+        {copyStatus}
+      </span>
       <section className="panel inspector" aria-label="Event inspector">
         <div className="panel-heading">
           <div className="panel-title">
@@ -212,18 +246,51 @@ function App() {
               ))}
             </div>
             <div className="panel-body">
-              {activeIndex < 0 ? null : leftTab === "Event" ? (
+              {!selected ? (
+                <div className="empty-inspector compact">
+                  <Clipboard size={22} />
+                  <h3>No event selected</h3>
+                  <p>Choose a response to inspect its evidence.</p>
+                </div>
+              ) : leftTab === "Event" ? (
                 <>
                   <div className="section-label">
-                    SELECTED EVENT <span>#{Math.floor(activeIndex / 2) + 1}</span>
+                    SELECTED EVENT{" "}
+                    <span>
+                      {`${eventIndices.indexOf(activeIndex) + 1} / ${eventIndices.length}`}
+                    </span>
                   </div>
+                  {
+                    <div className="event-navigation">
+                      <button
+                        type="button"
+                        aria-label="Previous event"
+                        disabled={eventIndices.indexOf(activeIndex) <= 0}
+                        onClick={() =>
+                          setSelectedIndex(eventIndices[eventIndices.indexOf(activeIndex) - 1])
+                        }
+                      >
+                        <ChevronLeft size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Next event"
+                        disabled={eventIndices.indexOf(activeIndex) >= eventIndices.length - 1}
+                        onClick={() =>
+                          setSelectedIndex(eventIndices[eventIndices.indexOf(activeIndex) + 1])
+                        }
+                      >
+                        <ChevronRight size={15} />
+                      </button>
+                    </div>
+                  }
                   <div className="event-card">
                     <div className="event-card-top">
                       <span className="event-symbol">
                         <Sparkles size={16} />
                       </span>
                       <div>
-                        <strong>Agent response</strong>
+                        <strong>{selectedStep}</strong>
                         <small>
                           {selected?.grounded
                             ? "Evidence retrieved"
@@ -244,32 +311,21 @@ function App() {
                   <div className="section-label spaced">
                     EVIDENCE <span>{selected?.evidence.length ?? 0} SOURCES</span>
                   </div>
-                  {selected?.evidence.map((source) => (
-                    <div className="evidence-card" key={source.id}>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setExpandedSource(expandedSource === source.id ? null : source.id)
-                        }
-                        aria-expanded={expandedSource === source.id}
-                      >
-                        <FileText size={15} />
-                        <span>
-                          <strong>{source.title}</strong>
-                          <small>{source.section}</small>
-                        </span>
-                        <ChevronDown size={15} />
-                      </button>
-                      {expandedSource === source.id && (
-                        <div className="evidence-detail">
-                          <p>{source.content}</p>
-                          <a href={source.url} target="_blank" rel="noreferrer">
-                            Open source <ExternalLink size={12} />
-                          </a>
-                          <small>HASH {source.hash}</small>
-                        </div>
-                      )}
-                    </div>
+                  {selected.evidence.map((source) => (
+                    <a
+                      className="evidence-card evidence-link"
+                      key={source.id}
+                      href={source.url}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <FileText size={15} />
+                      <span>
+                        <strong>{source.title}</strong>
+                        <small>{source.section}</small>
+                      </span>
+                      <ExternalLink size={15} />
+                    </a>
                   ))}
                 </>
               ) : leftTab === "Request" ? (
@@ -278,6 +334,14 @@ function App() {
                   <div className="paper-card">
                     <span className="paper-kicker">REQUEST / USER</span>
                     <p>{question ?? "No question available."}</p>
+                    <button
+                      type="button"
+                      className="inline-action"
+                      onClick={() => void copy(question ?? "", "request")}
+                    >
+                      {copiedKey === "request" ? <Check size={13} /> : <Copy size={13} />}{" "}
+                      {copiedKey === "request" ? "Copied" : "Copy"}
+                    </button>
                   </div>
                   <p className="subtle-note">
                     The model also receives a limited recent conversation and retrieved evidence.
@@ -290,6 +354,14 @@ function App() {
                   <div className="paper-card">
                     <span className="paper-kicker">RESPONSE / ASSISTANT</span>
                     <p>{messages[activeIndex]?.content}</p>
+                    <button
+                      type="button"
+                      className="inline-action"
+                      onClick={() => void copy(messages[activeIndex]?.content ?? "", "response")}
+                    >
+                      {copiedKey === "response" ? <Check size={13} /> : <Copy size={13} />}{" "}
+                      {copiedKey === "response" ? "Copied" : "Copy"}
+                    </button>
                   </div>
                   <p className="subtle-note">
                     Citations are checked against retrieved sources; they are not a guarantee that
@@ -310,11 +382,34 @@ function App() {
                   <Sparkles size={15} />
                 </span>
                 <span>
-                  <strong>Ask about my work</strong>
+                  <strong>Ask anything about me</strong>
                 </span>
               </div>
               <div className="conversation-actions">
-                <button type="button" onClick={reset} disabled={busy} title="New conversation">
+                <details className="privacy-info">
+                  <summary aria-label="Privacy and sources" title="Privacy and sources">
+                    <Info size={16} />
+                  </summary>
+                  <div>
+                    <strong>Privacy &amp; sources</strong>
+                    <p>
+                      Chat stays in this browser tab for this session. Questions and relevant public
+                      sources are sent to Cloudflare Workers AI.
+                    </p>
+                    <p>
+                      Answers use the approved resume and repository documents. Check citations for
+                      supporting evidence.
+                    </p>
+                  </div>
+                </details>
+                <button
+                  type="button"
+                  className="new-chat"
+                  onClick={reset}
+                  disabled={busy}
+                  title="New conversation"
+                  aria-label="New chat"
+                >
                   <Plus size={16} /> <span>New chat</span>
                 </button>
                 <button
@@ -360,12 +455,31 @@ function App() {
                         </span>
                         <strong>{message.role === "user" ? "You" : "Ryan’s agent"}</strong>
                         {message.detail && (
+                          <button
+                            type="button"
+                            onClick={() => void copy(message.content, `message-${index}`)}
+                            title="Copy answer"
+                          >
+                            {copiedKey === `message-${index}` ? (
+                              <Check size={13} />
+                            ) : (
+                              <Copy size={13} />
+                            )}{" "}
+                            {copiedKey === `message-${index}` ? "Copied" : "Copy"}
+                          </button>
+                        )}
+                        {message.detail && (
                           <button type="button" onClick={() => inspect(index)}>
                             Inspect event <ExternalLink size={11} />
                           </button>
                         )}
                       </div>
                       <div className="message-content">{message.content}</div>
+                      {message.detail && !message.detail.grounded && (
+                        <p className="uncertainty">
+                          Insufficient evidence in the approved sources.
+                        </p>
+                      )}
                       {message.detail && message.detail.citations.length > 0 && (
                         <div className="citations">
                           {message.detail.citations.map((c) => (
@@ -390,6 +504,18 @@ function App() {
                 <div className="error" role="alert">
                   <CircleHelp size={16} />
                   <span>{error}</span>
+                  <button
+                    type="button"
+                    className="retry-button"
+                    onClick={() => {
+                      const last = [...messages]
+                        .reverse()
+                        .find((message) => message.role === "user");
+                      if (last) void send(last.content, true);
+                    }}
+                  >
+                    Retry
+                  </button>
                   <button type="button" onClick={() => setError("")} aria-label="Dismiss error">
                     <X size={15} />
                   </button>
@@ -421,9 +547,20 @@ function App() {
                   }}
                 />
                 <div className="composer-bottom">
-                  <button type="submit" disabled={busy} aria-label="Send question">
-                    <ArrowUp size={18} />
-                  </button>
+                  {busy ? (
+                    <button
+                      type="button"
+                      onClick={() => requestRef.current?.abort()}
+                      aria-label="Stop response"
+                      title="Stop response"
+                    >
+                      <Square size={15} />
+                    </button>
+                  ) : (
+                    <button type="submit" aria-label="Send question">
+                      <ArrowUp size={18} />
+                    </button>
+                  )}
                 </div>
               </form>
             </div>
@@ -510,12 +647,28 @@ function App() {
                         <Check size={14} />
                       </div>
                       <div className="trace-steps">
-                        <div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedStep("Retrieve evidence");
+                            setLeftTab("Event");
+                            setLeftOpen(true);
+                            if (window.innerWidth <= 760) setRightOpen(false);
+                          }}
+                        >
                           <span className="step-dot" />
                           <strong>Retrieve evidence</strong>
                           <small>{selected.evidence.length} sections found</small>
-                        </div>
-                        <div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedStep("Generate answer");
+                            setLeftTab("Response");
+                            setLeftOpen(true);
+                            if (window.innerWidth <= 760) setRightOpen(false);
+                          }}
+                        >
                           <span className="step-dot" />
                           <strong>
                             {selected.grounded ? "Generate answer" : "Evidence unavailable"}
@@ -523,12 +676,20 @@ function App() {
                           <small>
                             {selected.grounded ? "Cloudflare Workers AI" : "No model call made"}
                           </small>
-                        </div>
-                        <div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedStep("Return citations");
+                            setLeftTab("Event");
+                            setLeftOpen(true);
+                            if (window.innerWidth <= 760) setRightOpen(false);
+                          }}
+                        >
                           <span className="step-dot" />
                           <strong>Return citations</strong>
                           <small>{selected.citations.length} sources cited</small>
-                        </div>
+                        </button>
                       </div>
                     </div>
                     <div className="section-label spaced">MODEL</div>
@@ -541,7 +702,13 @@ function App() {
                       <code>{selected.model.split("/").pop()}</code>
                     </div>
                   </>
-                ) : null)}
+                ) : (
+                  <div className="empty-inspector compact">
+                    <Activity size={22} />
+                    <h3>No trace yet</h3>
+                    <p>Ask a question to see its trace.</p>
+                  </div>
+                ))}
               {rightTab === "State" && (
                 <>
                   <div className="section-label">
@@ -575,7 +742,12 @@ function App() {
                         <FileText size={16} />
                         <span>
                           <strong>{source.title}</strong>
-                          <small>{source.section}</small>
+                          <small>
+                            {source.section} ·{" "}
+                            {selected.citations.some((citation) => citation.id === source.id)
+                              ? "Retrieved & cited"
+                              : "Retrieved"}
+                          </small>
                         </span>
                         <ExternalLink size={14} />
                       </a>
@@ -612,14 +784,16 @@ function App() {
               )}
               {rightTab === "Eval" && (
                 <>
-                  <div className="section-label">EVALUATION</div>
+                  <div className="eval-heading">
+                    <div className="section-label">EVALUATION</div>
+                    <button type="button" disabled title="Evaluation is not implemented yet">
+                      Run evaluation
+                    </button>
+                  </div>
                   <div className="empty-inspector compact">
                     <Layers2 size={23} />
                     <h3>No evaluation run</h3>
-                    <p>
-                      Evaluation results are not available in this interface yet. A citation alone
-                      does not verify an answer.
-                    </p>
+                    <p>Evaluation is not available yet.</p>
                   </div>
                 </>
               )}
