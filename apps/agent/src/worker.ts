@@ -178,9 +178,9 @@ async function verifyTurnstile(token: string, ip: string, secret: string, hostna
     }
     return false;
   }
-  // Cloudflare's test keys return no action. Real tokens must come from this site's chat widget.
+  // Cloudflare's test keys return no action; accept that only on local development hosts.
   return (
-    result.action === undefined ||
+    (result.action === undefined && ["localhost", "127.0.0.1", "[::1]"].includes(hostname)) ||
     (result.action === TURNSTILE_ACTION && result.hostname === hostname)
   );
 }

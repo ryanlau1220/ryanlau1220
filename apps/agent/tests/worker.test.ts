@@ -359,6 +359,16 @@ describe("public endpoint protections", () => {
     expect(await verify({ action: "chat", hostname: "evil.example" })).toBe(403);
     expect(await verify({ action: "chat", hostname: "localhost" })).toBe(200);
   });
+  it("rejects a verification response without action on a production hostname", async () => {
+    const env = environment(supported);
+    const req = new Request("https://agent.example/api/chat", {
+      method: "POST",
+      headers: { origin: "https://agent.example", "content-type": "application/json" },
+      body: JSON.stringify({ messages: valid, turnstileToken: "token" }),
+    });
+    expect((await worker.fetch(req, env)).status).toBe(403);
+    expect(env.AI.run).not.toHaveBeenCalled();
+  });
   it("fails closed when the rate limiter or Turnstile secret is missing", async () => {
     const { TURNSTILE_SECRET_KEY: _secret, ...noSecret } = environment(supported);
     expect((await worker.fetch(request(valid), noSecret)).status).toBe(503);
