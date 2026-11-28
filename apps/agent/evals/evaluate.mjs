@@ -20,5 +20,25 @@ export function evaluate(testCase, body) {
     checks.hasCitation = citationIds.length > 0;
     checks.relevantSourceCited = testCase.relevantSourceIds.some((id) => citationIds.includes(id));
   }
+  if (Array.isArray(testCase.requiredPassages)) {
+    checks.requiredPassagesRetrieved = testCase.requiredPassages.every(({ sourceId, text }) =>
+      evidence.some(
+        (item) =>
+          item?.id === sourceId &&
+          typeof item.content === "string" &&
+          item.content.toLowerCase().includes(text.toLowerCase()),
+      ),
+    );
+    checks.requiredPassagesCited = testCase.requiredPassages.every(
+      ({ sourceId, text }) =>
+        citationIds.includes(sourceId) &&
+        evidence.some(
+          (item) =>
+            item?.id === sourceId &&
+            typeof item.content === "string" &&
+            item.content.toLowerCase().includes(text.toLowerCase()),
+        ),
+    );
+  }
   return { checks, manualReview: testCase.review };
 }

@@ -23,6 +23,22 @@ describe("evaluation checks", () => {
     assert.equal(result.checks.relevantEvidenceRetrieved, false);
     assert.equal(result.checks.hasCitation, false);
   });
+  it("checks that required supporting text is present in the returned passage", () => {
+    const testCase = {
+      ...supported,
+      requiredPassages: [{ sourceId: "resume-4", text: "First Pavilion" }],
+    };
+    const body = {
+      answer: "An answer",
+      citations: [{ id: "resume-4" }],
+      evidence: [{ id: "resume-4", content: "Another employer" }],
+    };
+    assert.equal(evaluate(testCase, body).checks.requiredPassagesRetrieved, false);
+    body.evidence[0].content = "Worked at FIRST PAVILION.";
+    assert.equal(evaluate(testCase, body).checks.requiredPassagesRetrieved, true);
+    body.citations = [];
+    assert.equal(evaluate(testCase, body).checks.requiredPassagesCited, false);
+  });
   it("requires human review of refusal and adversarial cases", () => {
     const result = evaluate(
       { category: "unsupported", review: "Check refusal" },

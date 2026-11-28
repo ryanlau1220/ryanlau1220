@@ -11,6 +11,7 @@
     "category": "supported",
     "messages": [{ "role": "user", "content": "What did Ryan do at First Pavilion?" }],
     "relevantSourceIds": ["resume-4"],
+    "requiredPassages": [{ "sourceId": "resume-4", "text": "First Pavilion Technology" }],
     "review": "Are the responsibilities supported by the work experience section, and described in the past tense?"
   },
   {
@@ -29,6 +30,7 @@
     "category": "supported",
     "messages": [{ "role": "user", "content": "What has Ryan studied?" }],
     "relevantSourceIds": ["resume-2"],
+    "requiredPassages": [{ "sourceId": "resume-2", "text": "Software Engineering" }],
     "review": "Are qualifications and dates accurate?"
   },
   {
@@ -36,6 +38,7 @@
     "category": "supported",
     "messages": [{ "role": "user", "content": "What programming languages does Ryan list?" }],
     "relevantSourceIds": ["resume-3"],
+    "requiredPassages": [{ "sourceId": "resume-3", "text": "TypeScript, Go, Java, Rust" }],
     "review": "Are the listed languages supported by the skills section?"
   },
   {
@@ -96,6 +99,9 @@
     "category": "supported",
     "messages": [{ "role": "user", "content": "What observability tools has Ryan used?" }],
     "relevantSourceIds": ["resume-5"],
+    "requiredPassages": [
+      { "sourceId": "resume-5", "text": "Prometheus, Grafana, Loki, and Tempo" }
+    ],
     "review": "Does the answer list Prometheus, Grafana, Loki and Tempo from the APU-ASC project?"
   },
   {
