@@ -10,14 +10,23 @@ declare global {
 
 let script: Promise<TurnstileApi> | undefined;
 function loadTurnstile(): Promise<TurnstileApi> {
+  if (window.turnstile) return Promise.resolve(window.turnstile);
   if (!script)
     script = new Promise<TurnstileApi>((resolve, reject) => {
       const element = document.createElement("script");
       element.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
       element.async = true;
-      element.onload = () =>
-        window.turnstile ? resolve(window.turnstile) : reject(new Error("Turnstile is missing"));
-      element.onerror = () => reject(new Error("Turnstile failed to load"));
+      element.onload = () => {
+        if (window.turnstile) resolve(window.turnstile);
+        else {
+          element.remove();
+          reject(new Error("Turnstile is missing"));
+        }
+      };
+      element.onerror = () => {
+        element.remove();
+        reject(new Error("Turnstile failed to load"));
+      };
       document.head.append(element);
     }).catch((error) => {
       script = undefined;
@@ -41,42 +50,53 @@ export function createVerifier(container: HTMLElement, sitekey: string): Verifie
   let failure: Error | undefined;
   let widget: string | undefined;
   let api: TurnstileApi | undefined;
+  let initializing = false;
   const fail = (error: Error) => {
     failure = error;
     for (const waiter of waiting.splice(0)) waiter.reject(error);
   };
-  loadTurnstile()
-    .then((turnstile) => {
-      api = turnstile;
-      widget = turnstile.render(container, {
-        sitekey,
-        action: "chat",
-        appearance: "interaction-only",
-        theme: "dark",
-        callback: (token: string) => {
-          failure = undefined;
-          const waiter = waiting.shift();
-          if (!waiter) {
-            ready = token;
-            return;
-          }
-          waiter.resolve(token);
-          if (widget) turnstile.reset(widget);
-        },
-        "expired-callback": () => {
-          ready = undefined;
-        },
-        "error-callback": () => {
-          ready = undefined;
-          fail(new Error("Verification failed. Please try again."));
-        },
+  const initialize = () => {
+    if (initializing) return;
+    initializing = true;
+    loadTurnstile()
+      .then((turnstile) => {
+        api = turnstile;
+        widget = turnstile.render(container, {
+          sitekey,
+          action: "chat",
+          appearance: "interaction-only",
+          theme: "dark",
+          callback: (token: string) => {
+            failure = undefined;
+            const waiter = waiting.shift();
+            if (!waiter) {
+              ready = token;
+              return;
+            }
+            waiter.resolve(token);
+            if (widget) turnstile.reset(widget);
+          },
+          "expired-callback": () => {
+            ready = undefined;
+          },
+          "error-callback": () => {
+            ready = undefined;
+            fail(new Error("Verification failed. Please try again."));
+          },
+        });
+        initializing = false;
+      })
+      .catch(() => {
+        api = undefined;
+        widget = undefined;
+        initializing = false;
+        fail(new Error("Verification could not load. Check your connection and try again."));
       });
-    })
-    .catch(() =>
-      fail(new Error("Verification could not load. Check your connection and try again.")),
-    );
+  };
+  initialize();
   return {
     token(signal) {
+      if (signal.aborted) return Promise.reject(new DOMException("Aborted", "AbortError"));
       if (ready) {
         const token = ready;
         ready = undefined;
@@ -88,7 +108,8 @@ export function createVerifier(container: HTMLElement, sitekey: string): Verifie
         failure = undefined;
         api.reset(widget);
       } else if (failure) {
-        return Promise.reject(failure);
+        failure = undefined;
+        initialize();
       }
       return new Promise<string>((resolve, reject) => {
         const waiter = {
