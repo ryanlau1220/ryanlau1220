@@ -1,99 +1,137 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { documents } from "../src/evidence";
-import { EMBEDDING_MODEL, retrieveEvidence } from "../src/knowledge/retrieval";
+import { chunkSources, corpusVersion, EMBEDDING_DIMENSIONS } from "../src/knowledge/chunks";
+
+const QUESTION = "What were Ryan's duties in his last role?";
+const unit = (axis: number) =>
+  Array.from({ length: EMBEDDING_DIMENSIONS }, (_, i) => (i === axis ? 1 : 0));
+// Each source points along its own axis; the question points at the work-experience section.
+const axisOf = (text: string) => {
+  const index = documents.findIndex((doc) => text.startsWith(`${doc.title}\n${doc.section}\n`));
+  return index < 0 ? documents.findIndex((doc) => doc.id === "resume-4") : index;
+};
+const embedder = () => ({
+  run: vi.fn(async (_model: string, input: { text: string[] }) => ({
+    data: input.text.map((text) => unit(axisOf(text))),
+  })),
+});
+const chunks = chunkSources(documents);
+const matchesFor = async (corpus?: string) => {
+  const version = corpus ?? (await corpusVersion(chunks));
+  return chunks.map((chunk) => ({
+    id: chunk.id,
+    score: chunk.sourceId === "resume-4" ? 0.9 : 0.1,
+    metadata: { sourceId: chunk.sourceId, chunkIndex: chunk.chunkIndex, corpus: version },
+  }));
+};
+// Each test gets a fresh module, so in-memory vectors from one test never leak into another.
+let retrieveEvidence: typeof import("../src/knowledge/retrieval").retrieveEvidence;
+beforeEach(async () => {
+  vi.resetModules();
+  ({ retrieveEvidence } = await import("../src/knowledge/retrieval"));
+});
 
 describe("knowledge retrieval", () => {
-  it("uses local keyword search when no index is configured", async () => {
+  it("uses keyword search alone when no embedding model is available", async () => {
     const result = await retrieveEvidence("What did Ryan do at First Pavilion?");
-    expect(result.mode).toBe("keyword");
+    expect(result).toMatchObject({ mode: "keyword" });
     expect(result.evidence.map((doc) => doc.id)).toContain("resume-4");
   });
-
-  it("merges semantic matches only when their source and hash are approved", async () => {
-    const document = documents.find((doc) => doc.id === "resume-4")!;
-    const result = await retrieveEvidence("workplace responsibilities", "", {
-      AI: { run: vi.fn().mockResolvedValue({ data: [[0.1, 0.2]] }) },
-      VECTOR_INDEX: {
-        query: vi.fn().mockResolvedValue({
-          matches: [
-            { id: "bad", score: 0.99, metadata: { sourceId: "private", hash: "fake" } },
-            { id: "stale", score: 0.99, metadata: { sourceId: document.id, hash: "old" } },
-            {
-              id: `${document.id}-0`,
-              score: 0.91,
-              metadata: {
-                sourceId: document.id,
-                hash: document.hash,
-                title: document.title,
-                section: document.section,
-                model: EMBEDDING_MODEL,
-                chunkIndex: 0,
-              },
-            },
-          ],
-        }),
-      },
-    });
-    expect(result.mode).toBe("hybrid");
-    expect(result.evidence.map((doc) => doc.id)).toContain(document.id);
-    expect(
-      result.evidence.find((doc) => doc.id === document.id)!.content.length,
-    ).toBeLessThanOrEqual(1200);
-    expect(
-      result.evidence.every((doc) => documents.some((approved) => approved.id === doc.id)),
-    ).toBe(true);
+  it("finds evidence that shares no keywords with the question using in-Worker vectors", async () => {
+    const result = await retrieveEvidence(QUESTION, "", { AI: embedder() });
+    expect(result).toMatchObject({ mode: "hybrid", index: "memory" });
+    expect(result.evidence[0].id).toBe("resume-4");
   });
-
-  it("falls back when the embedding service fails", async () => {
+  it("embeds the approved chunks once per Worker instance", async () => {
+    const AI = embedder();
+    await retrieveEvidence(QUESTION, "", { AI });
+    await retrieveEvidence("Where are diary photos stored?", "", { AI });
+    const batches = AI.run.mock.calls.filter(([, input]) => input.text.length > 1);
+    expect(batches).toHaveLength(1);
+    expect(batches[0][1].text).toHaveLength(chunks.length);
+  });
+  it("uses Vectorize when every match comes from the deployed sources", async () => {
+    const AI = embedder();
+    const query = vi.fn().mockResolvedValue({ matches: await matchesFor() });
+    const result = await retrieveEvidence(QUESTION, "", { AI, VECTOR_INDEX: { query } });
+    expect(result).toMatchObject({ mode: "hybrid", index: "vectorize" });
+    expect(result.note).toBeUndefined();
+    expect(result.evidence[0].id).toBe("resume-4");
+    // Only the question is embedded; the index already holds the chunk vectors.
+    expect(AI.run).toHaveBeenCalledTimes(1);
+  });
+  it("falls back to in-Worker vectors when the index was built from other sources", async () => {
+    const query = vi.fn().mockResolvedValue({ matches: await matchesFor("old-corpus") });
+    const result = await retrieveEvidence(QUESTION, "", {
+      AI: embedder(),
+      VECTOR_INDEX: { query },
+    });
+    expect(result).toMatchObject({ mode: "hybrid", index: "memory", note: "index out of date" });
+    expect(result.evidence[0].id).toBe("resume-4");
+  });
+  it("falls back when the index is empty, has unknown vectors, or fails", async () => {
+    const unknown = [{ id: "private-0", score: 0.99, metadata: { corpus: "x" } }];
+    for (const query of [
+      vi.fn().mockResolvedValue({ matches: [] }),
+      vi.fn().mockResolvedValue({ matches: unknown }),
+      vi.fn().mockRejectedValue(new Error("unavailable")),
+    ]) {
+      const result = await retrieveEvidence(QUESTION, "", {
+        AI: embedder(),
+        VECTOR_INDEX: { query },
+      });
+      expect(result.index).toBe("memory");
+      expect(result.note).toMatch(/index (out of date|unavailable)/);
+      expect(result.evidence.every((doc) => documents.some((d) => d.id === doc.id))).toBe(true);
+    }
+  });
+  it("keeps keyword search when the embedding model fails", async () => {
     const result = await retrieveEvidence("What did Ryan do at First Pavilion?", "", {
       AI: { run: vi.fn().mockRejectedValue(new Error("unavailable")) },
-      VECTOR_INDEX: { query: vi.fn() },
     });
-    expect(result.mode).toBe("keyword");
+    expect(result).toMatchObject({ mode: "keyword", note: "semantic search unavailable" });
     expect(result.evidence.map((doc) => doc.id)).toContain("resume-4");
   });
+  it("drops semantic matches below the threshold", async () => {
+    const query = vi.fn().mockResolvedValue({ matches: await matchesFor() });
+    const env = { AI: embedder(), VECTOR_INDEX: { query } };
+    expect((await retrieveEvidence(QUESTION, "", env)).mode).toBe("hybrid");
+    const strict = await retrieveEvidence(QUESTION, "", { ...env, VECTOR_SCORE_THRESHOLD: "0.95" });
+    expect(strict).toMatchObject({ mode: "keyword", index: "vectorize" });
+    const invalid = await retrieveEvidence(QUESTION, "", { ...env, VECTOR_SCORE_THRESHOLD: "x" });
+    expect(invalid.mode).toBe("hybrid");
+  });
+  it("returns approved text, never text from the index", async () => {
+    const query = vi.fn().mockResolvedValue({ matches: await matchesFor() });
+    const result = await retrieveEvidence(QUESTION, "", {
+      AI: embedder(),
+      VECTOR_INDEX: { query },
+    });
+    for (const doc of result.evidence) {
+      const approved = documents.find((d) => d.id === doc.id)!;
+      expect(approved.content).toContain(doc.content);
+      expect(doc.url).toBe(approved.url);
+    }
+  });
+});
 
-  it("accepts an observed 0.70 semantic score by default and permits a stricter cutoff", async () => {
-    const document = documents.find((doc) => doc.id === "resume-4")!;
-    const env = {
-      AI: { run: vi.fn().mockResolvedValue({ data: [[0.1, 0.2]] }) },
-      VECTOR_INDEX: {
-        query: vi.fn().mockResolvedValue({
-          matches: [
-            {
-              id: `${document.id}-0`,
-              score: 0.7,
-              metadata: {
-                sourceId: document.id,
-                hash: document.hash,
-                title: document.title,
-                section: document.section,
-                model: EMBEDDING_MODEL,
-                chunkIndex: 0,
-              },
-            },
-          ],
-        }),
-      },
-    };
-    expect((await retrieveEvidence("Which organization employed Ryan?", "", env)).mode).toBe(
-      "hybrid",
+describe("chunking", () => {
+  it("gives every chunk a stable unique ID within Vectorize limits", () => {
+    const ids = chunks.map((chunk) => chunk.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.every((id) => new TextEncoder().encode(id).byteLength <= 64)).toBe(true);
+  });
+  it("covers long sources with overlapping windows and no empty tail", () => {
+    const long = { id: "long", title: "T", section: "S", content: "x".repeat(2500) };
+    const parts = chunkSources([long]);
+    expect(parts.map((part) => part.content.length)).toEqual([1200, 1200, 500]);
+    expect(parts.every((part) => part.text.startsWith("T\nS\n"))).toBe(true);
+  });
+  it("changes the corpus version when any source text changes", async () => {
+    const edited = documents.map((doc, i) =>
+      i === 0 ? { ...doc, content: `${doc.content}!` } : doc,
     );
-    expect(
-      (
-        await retrieveEvidence("Which organization employed Ryan?", "", {
-          ...env,
-          VECTOR_SCORE_THRESHOLD: "0.75",
-        })
-      ).mode,
-    ).toBe("keyword");
-    expect(
-      (
-        await retrieveEvidence("Which organization employed Ryan?", "", {
-          ...env,
-          VECTOR_SCORE_THRESHOLD: "invalid",
-        })
-      ).mode,
-    ).toBe("hybrid");
+    expect(await corpusVersion(chunkSources(edited))).not.toBe(await corpusVersion(chunks));
+    expect(await corpusVersion(chunkSources(documents))).toBe(await corpusVersion(chunks));
   });
 });

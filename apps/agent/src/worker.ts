@@ -6,7 +6,7 @@ import {
   MAX_MESSAGES,
 } from "./conversation";
 import type { Evidence } from "./evidence";
-import { retrieveEvidence } from "./knowledge/retrieval";
+import { type Retrieval, retrieveEvidence } from "./knowledge/retrieval";
 
 type WorkerEnv = {
   AI: {
@@ -61,6 +61,17 @@ type ProgressEvent = Step & {
 const RETRIEVAL: Step = { id: "retrieval", type: "retrieval", label: "Retrieve evidence" };
 const GENERATION: Step = { id: "generation", type: "model", label: "Generate answer" };
 const VALIDATION: Step = { id: "validation", type: "validation", label: "Validate citations" };
+
+/** Say which search paths produced the evidence, and why a preferred path was skipped. */
+function describeRetrieval({ evidence, mode, index, note }: Retrieval) {
+  const path =
+    mode === "hybrid"
+      ? `keyword + ${index === "vectorize" ? "Vectorize" : "in-Worker vectors"}`
+      : index
+        ? "keyword (no close semantic match)"
+        : "keyword only";
+  return [`${evidence.length} sources`, path, note].filter(Boolean).join(" · ");
+}
 
 /** Parse the model's JSON. Returns null when the model declined to cite anything. */
 function parseAnswer(raw: string, evidence: Evidence[]) {
@@ -190,7 +201,7 @@ async function handleRequest(
   const { evidence } = await step(
     RETRIEVAL,
     () => retrieveEvidence(question, previous, env),
-    (result) => `${result.evidence.length} sources · ${result.mode} search`,
+    describeRetrieval,
   );
   if (!evidence.length)
     return json({

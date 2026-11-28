@@ -6,5 +6,8 @@
   // enable_request_signal lets the Worker stop model calls when a client disconnects.
   "compatibility_flags": ["nodejs_compat", "enable_request_signal"],
   "assets": { "binding": "ASSETS", "not_found_handling": "single-page-application" },
-  "ai": { "binding": "AI", "remote": true }
+  "ai": { "binding": "AI", "remote": true },
+  // Vectorize has no local simulation, so development also reads the real index.
+  // Rebuild it with `pnpm index` after the approved sources change.
+  "vectorize": [{ "binding": "VECTOR_INDEX", "index_name": "ryan-agent-knowledge", "remote": true }]
 }

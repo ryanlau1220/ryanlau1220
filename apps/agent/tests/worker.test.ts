@@ -17,9 +17,30 @@ function request(messages: unknown, origin = "http://localhost:3002") {
 }
 
 const valid = [{ role: "user", content: "What did Ryan do at First Pavilion?" }];
-function environment(response: unknown) {
-  return { AI: { run: vi.fn().mockResolvedValue(response) }, ASSETS: { fetch: vi.fn() } };
+const MODEL = "@cf/google/gemma-4-26b-a4b-it";
+const unit = (axis: number) => Array.from({ length: 1024 }, (_, i) => (i === axis ? 1 : 0));
+/** Answers embedding calls with vectors and model calls with `model`. */
+function ai(model: (input: unknown, options?: { signal?: AbortSignal }) => unknown, queryAxis = 0) {
+  return vi.fn(async (name: string, input: unknown, options?: { signal?: AbortSignal }) => {
+    if (name === MODEL) return model(input, options);
+    // The approved chunks are embedded in one batch and each question alone.
+    const { text } = input as { text: string[] };
+    return { data: text.map(() => unit(text.length > 1 ? 0 : queryAxis)) };
+  });
 }
+function environment(response: unknown, queryAxis = 0) {
+  return { AI: { run: ai(() => response, queryAxis) }, ASSETS: { fetch: vi.fn() } };
+}
+const modelCalls = (run: ReturnType<typeof ai>) =>
+  run.mock.calls.filter(([name]) => name === MODEL);
+const hangUntilAborted = (seen: (signal?: AbortSignal) => void) =>
+  ai(
+    (_input, options) =>
+      new Promise((_resolve, reject) => {
+        seen(options?.signal);
+        options?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+      }),
+  );
 
 describe("chat endpoint", () => {
   it("streams measured progress before the final validated answer", async () => {
@@ -69,20 +90,16 @@ describe("chat endpoint", () => {
     let signal: AbortSignal | undefined;
     const env = {
       AI: {
-        run: vi.fn(
-          (_model: string, _input: unknown, options?: { signal?: AbortSignal }) =>
-            new Promise((_resolve, reject) => {
-              signal = options?.signal;
-              signal?.addEventListener("abort", () => reject(new Error("aborted")));
-            }),
-        ),
+        run: hangUntilAborted((seen) => {
+          signal = seen;
+        }),
       },
       ASSETS: { fetch: vi.fn() },
     };
     const req = request(valid);
     req.headers.set("accept", "text/event-stream");
     const reader = (await worker.fetch(req, env)).body!.getReader();
-    await vi.waitFor(() => expect(env.AI.run).toHaveBeenCalled());
+    await vi.waitFor(() => expect(modelCalls(env.AI.run)).toHaveLength(1));
     expect(signal?.aborted).toBe(false);
     await reader.cancel();
     expect(signal?.aborted).toBe(true);
@@ -92,13 +109,9 @@ describe("chat endpoint", () => {
     let signal: AbortSignal | undefined;
     const env = {
       AI: {
-        run: vi.fn(
-          (_model: string, _input: unknown, options?: { signal?: AbortSignal }) =>
-            new Promise((_resolve, reject) => {
-              signal = options?.signal;
-              signal?.addEventListener("abort", () => reject(new Error("aborted")));
-            }),
-        ),
+        run: hangUntilAborted((seen) => {
+          signal = seen;
+        }),
       },
       ASSETS: { fetch: vi.fn() },
     };
@@ -112,7 +125,7 @@ describe("chat endpoint", () => {
       }),
       env,
     );
-    await vi.waitFor(() => expect(env.AI.run).toHaveBeenCalled());
+    await vi.waitFor(() => expect(modelCalls(env.AI.run)).toHaveLength(1));
     client.abort();
     expect((await pending).status).toBe(503);
     expect(signal?.aborted).toBe(true);
@@ -165,18 +178,21 @@ describe("chat endpoint", () => {
       }),
     });
     const response = await worker.fetch(request(valid), env);
-    const body = (await response.json()) as { events: { type: string; elapsedMs: number }[] };
+    const body = (await response.json()) as {
+      events: { type: string; elapsedMs: number; detail?: string }[];
+    };
     expect(body.events.map((event) => event.type)).toEqual(["retrieval", "model", "validation"]);
+    expect(body.events[0].detail).toBe("5 sources · keyword + in-Worker vectors");
     expect(body.events.every((event) => event.elapsedMs >= 0)).toBe(true);
   });
-  it("refuses unsupported questions without calling the model", async () => {
-    const env = environment({});
+  it("refuses without calling the model when no source is close to the question", async () => {
+    const env = environment({}, 1);
     const response = await worker.fetch(
       request([{ role: "user", content: "What was Ryan's salary?" }]),
       env,
     );
     expect(((await response.json()) as { grounded: boolean }).grounded).toBe(false);
-    expect(env.AI.run).not.toHaveBeenCalled();
+    expect(modelCalls(env.AI.run)).toHaveLength(0);
   });
   it("rejects cross-origin requests and malformed messages", async () => {
     const env = environment({});

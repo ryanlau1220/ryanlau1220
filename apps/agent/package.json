@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "ingest": "node scripts/ingest.mjs",
+    "index": "pnpm ingest && node scripts/sync-vector-index.mjs",
     "dev": "pnpm ingest && vite --port 3002 --strictPort",
     "build": "pnpm ingest && vite build",
     "typecheck": "pnpm ingest && tsc --noEmit",
