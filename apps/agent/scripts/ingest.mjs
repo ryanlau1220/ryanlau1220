@@ -63,10 +63,23 @@ const sources = [
 ];
 for (const [id, title, section, path, url] of sources) {
   let content = readFileSync(resolve(root, path), "utf8");
-  if (id === "diary") content = content.split("## Local development")[0];
-  if (id === "portfolio")
-    content = content.split("## Safeguards included")[1]?.split("## Site URLs")[0] ?? "";
-  if (id === "workspace") content = content.split("## Dependency release-age window")[0];
+  if (id === "diary") {
+    if (!content.includes("## Local development"))
+      throw new Error(`Source boundary not found: ${path}`);
+    content = content.split("## Local development")[0];
+  }
+  if (id === "portfolio") {
+    const start = content.indexOf("## Safeguards included");
+    const end = content.indexOf("## Site URLs", start + 1);
+    if (start < 0 || end < 0) throw new Error(`Source boundaries not found: ${path}`);
+    content = content.slice(start + "## Safeguards included".length, end);
+  }
+  if (id === "workspace") {
+    if (!content.includes("## Dependency release-age window"))
+      throw new Error(`Source boundary not found: ${path}`);
+    content = content.split("## Dependency release-age window")[0];
+  }
+  if (!content.trim()) throw new Error(`Approved source is empty: ${path}`);
   docs.push({ id, title, section, url, content: content.trim() });
 }
 const output = `${JSON.stringify(
