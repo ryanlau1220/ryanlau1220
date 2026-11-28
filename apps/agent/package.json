@@ -11,9 +11,6 @@
     "eval": "node evals/run.mjs"
   },
   "dependencies": {
-    "@earendil-works/pi-agent-core": "1.6.0",
-    "@earendil-works/pi-ai": "1.6.0",
-    "agents": "0.34.0",
     "lucide-react": "^0.545.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"

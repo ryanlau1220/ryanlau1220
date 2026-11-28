@@ -1,4 +1,3 @@
-import { generateWithPi } from "./agent/pi";
 import {
   type ChatMessage,
   CONTEXT_MESSAGES,
@@ -14,7 +13,6 @@ type WorkerEnv = {
     run: (model: string, input: unknown, options?: { signal?: AbortSignal }) => Promise<unknown>;
   };
   ASSETS: { fetch: (request: Request) => Promise<Response> };
-  USE_PI?: string;
   VECTOR_SCORE_THRESHOLD?: string;
   VECTOR_INDEX?: {
     query: (
@@ -95,14 +93,6 @@ async function generate(
   messages: ChatMessage[],
   signal?: AbortSignal,
 ): Promise<string> {
-  if (env.USE_PI === "true")
-    return generateWithPi({
-      binding: env.AI as Parameters<typeof generateWithPi>[0]["binding"],
-      model: MODEL,
-      system,
-      messages,
-      signal,
-    });
   const result = await env.AI.run(
     MODEL,
     {

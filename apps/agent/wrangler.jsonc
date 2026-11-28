@@ -6,7 +6,5 @@
   // enable_request_signal lets the Worker stop model calls when a client disconnects.
   "compatibility_flags": ["nodejs_compat", "enable_request_signal"],
   "assets": { "binding": "ASSETS", "not_found_handling": "single-page-application" },
-  "ai": { "binding": "AI", "remote": true },
-  // Set to "true" to use the experimental in-memory Pi adapter.
-  "vars": { "USE_PI": "false" }
+  "ai": { "binding": "AI", "remote": true }
 }
