@@ -20,6 +20,12 @@ export function retrieve(question: string, priorQuestion = ""): Evidence[] {
   const words = [...new Set([...query, ...(contextual ? terms(priorQuestion).slice(0, 8) : [])])];
   if (!words.length && /\b(who|background|introduce)\b/i.test(question))
     return documents.filter((doc) => doc.id === "resume-1" || doc.id === "resume-2");
+  if (
+    /\b(stud(?:y|ied|ies)|education|educational|degree|university|college|qualification)\b/i.test(
+      question,
+    )
+  )
+    words.push("education");
   if (!words.length) return [];
   const identity = /\b(who is ryan|who am i|about ryan|ryan.s background|introduce ryan)\b/i.test(
     question,
