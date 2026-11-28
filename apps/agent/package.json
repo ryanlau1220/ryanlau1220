@@ -9,7 +9,8 @@
     "build": "pnpm ingest && vite build",
     "typecheck": "pnpm ingest && tsc --noEmit",
     "test": "pnpm ingest && vitest run --config tests/vitest.config.ts && node --test evals/evaluate.test.mjs",
-    "eval": "node evals/run.mjs"
+    "eval": "node evals/run.mjs",
+    "eval:retrieval": "pnpm ingest && node evals/retrieval.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.545.0",

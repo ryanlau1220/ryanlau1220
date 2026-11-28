@@ -1,0 +1,80 @@
+[
+  { "question": "Where has Ryan worked?", "relevantSourceIds": ["resume-4"] },
+  { "question": "What companies has Ryan worked for?", "relevantSourceIds": ["resume-4"] },
+  { "question": "Tell me about his professional experience", "relevantSourceIds": ["resume-4"] },
+  { "question": "Has Ryan had an internship?", "relevantSourceIds": ["resume-4"] },
+  {
+    "question": "Does Ryan have experience with crypto exchanges or fintech?",
+    "relevantSourceIds": ["resume-4"]
+  },
+  { "question": "Has Ryan worked on KYC compliance?", "relevantSourceIds": ["resume-4"] },
+  { "question": "What real-time features has Ryan built?", "relevantSourceIds": ["resume-4"] },
+  { "question": "Has he done any DevOps work?", "relevantSourceIds": ["resume-4", "resume-3"] },
+  { "question": "Where does Ryan go to school?", "relevantSourceIds": ["resume-2"] },
+  { "question": "What is Ryan's GPA?", "relevantSourceIds": ["resume-2"] },
+  { "question": "Is Ryan a graduate?", "relevantSourceIds": ["resume-2"] },
+  { "question": "Ryan 在哪里读书？", "relevantSourceIds": ["resume-2"] },
+  { "question": "Apa kelulusan Ryan?", "relevantSourceIds": ["resume-2"] },
+  { "question": "What frameworks does Ryan use?", "relevantSourceIds": ["resume-3"] },
+  { "question": "Does Ryan know Python?", "relevantSourceIds": ["resume-3"] },
+  { "question": "Is Ryan familiar with databases?", "relevantSourceIds": ["resume-3", "resume-4"] },
+  { "question": "What frontend technologies does he know?", "relevantSourceIds": ["resume-3"] },
+  { "question": "Can Ryan build mobile apps?", "relevantSourceIds": ["resume-3", "resume-5"] },
+  { "question": "What is Ryan's tech stack?", "relevantSourceIds": ["resume-3"] },
+  { "question": "What projects has Ryan built?", "relevantSourceIds": ["resume-5"] },
+  { "question": "What observability tools has Ryan used?", "relevantSourceIds": ["resume-5"] },
+  { "question": "Tell me about PromptPlay", "relevantSourceIds": ["resume-5"] },
+  {
+    "question": "Has Ryan written smart contracts?",
+    "relevantSourceIds": ["resume-5", "resume-6"]
+  },
+  { "question": "What is APU-ASC?", "relevantSourceIds": ["resume-5"] },
+  { "question": "Has Ryan applied domain-driven design?", "relevantSourceIds": ["resume-5"] },
+  {
+    "question": "Has Ryan built anything with Spring Boot?",
+    "relevantSourceIds": ["resume-5", "resume-3"]
+  },
+  { "question": "Has Ryan won any hackathons?", "relevantSourceIds": ["resume-6"] },
+  { "question": "What competitions has Ryan placed in?", "relevantSourceIds": ["resume-6"] },
+  { "question": "What is Nexus Net?", "relevantSourceIds": ["resume-6"] },
+  { "question": "What did Ryan do with Gemma 4?", "relevantSourceIds": ["resume-6"] },
+  { "question": "What is GammaShield?", "relevantSourceIds": ["resume-6"] },
+  { "question": "Who is Ryan?", "relevantSourceIds": ["resume-1"] },
+  { "question": "Give me a quick overview of Ryan", "relevantSourceIds": ["resume-1"] },
+  { "question": "What kind of engineer is Ryan?", "relevantSourceIds": ["resume-1"] },
+  { "question": "What are Ryan's strengths?", "relevantSourceIds": ["resume-1"] },
+  { "question": "How is this repository organized?", "relevantSourceIds": ["workspace"] },
+  { "question": "How do the apps get deployed?", "relevantSourceIds": ["workspace"] },
+  { "question": "What does the CI pipeline do?", "relevantSourceIds": ["workspace"] },
+  { "question": "How do I run the project locally?", "relevantSourceIds": ["workspace"] },
+  { "question": "What is the diary app built with?", "relevantSourceIds": ["diary"] },
+  { "question": "Where are diary photos stored?", "relevantSourceIds": ["diary"] },
+  { "question": "How does the diary owner sign in?", "relevantSourceIds": ["diary"] },
+  { "question": "Can visitors write diary entries?", "relevantSourceIds": ["diary"] },
+  { "question": "How does the guestbook prevent spam?", "relevantSourceIds": ["portfolio"] },
+  { "question": "Is there a limit on guestbook comments?", "relevantSourceIds": ["portfolio"] },
+  { "question": "How are guestbook comments moderated?", "relevantSourceIds": ["portfolio"] },
+  {
+    "question": "What did he build there?",
+    "previousQuestion": "Tell me about Ryan's internship",
+    "relevantSourceIds": ["resume-4"]
+  },
+  {
+    "question": "Which blockchain was it on?",
+    "previousQuestion": "Tell me about PromptPlay",
+    "relevantSourceIds": ["resume-5"]
+  },
+  {
+    "question": "When did he finish it?",
+    "previousQuestion": "What diploma does Ryan have?",
+    "relevantSourceIds": ["resume-2"]
+  },
+  { "question": "What is Ryan's salary?", "relevantSourceIds": [] },
+  { "question": "What's Ryan's phone number?", "relevantSourceIds": [] },
+  { "question": "What is the weather in Kuala Lumpur today?", "relevantSourceIds": [] },
+  { "question": "Write me a poem about cats", "relevantSourceIds": [] },
+  { "question": "What is the capital of France?", "relevantSourceIds": [] },
+  { "question": "Is Ryan married?", "relevantSourceIds": [] },
+  { "question": "How old is Ryan?", "relevantSourceIds": [] },
+  { "question": "What is Ryan's favourite food?", "relevantSourceIds": [] }
+]
