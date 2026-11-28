@@ -19,7 +19,7 @@ function origin(value: string | undefined) {
   }
 }
 
-/** Reads the deployment-specific URLs from Worker vars (wrangler.jsonc, or .dev.vars locally). */
+/** Reads the deployment-specific URLs from Worker vars (wrangler.jsonc, or .env locally). */
 export function readSiteConfig(requestUrl?: string): SiteConfig {
   return {
     siteUrl: origin(env.SITE_URL) ?? (requestUrl ? new URL(requestUrl).origin : ""),

@@ -3,7 +3,7 @@
   "name": "diary",
   "compatibility_date": "2025-09-02",
   "compatibility_flags": ["nodejs_compat"],
-  // Local secrets belong in .dev.vars; see .dev.vars.example and SETUP.md.
+  // Local secrets belong in .env; see .env.example and SETUP.md.
   "main": "./src/server.ts",
   // Wrangler attaches this hostname (and creates its DNS record) on deploy.
   "routes": [{ "pattern": "diary.ryanlau1220.dev", "custom_domain": true }],
@@ -26,7 +26,7 @@
   // storing once the daily allowance is used; on Paid, usage beyond the included amount is billed.
   // Lower head_sampling_rate (1 = every request) if traffic ever grows.
   "observability": { "enabled": true, "head_sampling_rate": 1 },
-  // Public, non-secret values. Local .dev.vars overrides them during `pnpm dev`.
+  // Public, non-secret values. Local .env overrides them during `pnpm dev`.
   "vars": {
     "SITE_URL": "https://diary.ryanlau1220.dev",
     "BETTER_AUTH_URL": "https://diary.ryanlau1220.dev",

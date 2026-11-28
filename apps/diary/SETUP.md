@@ -17,7 +17,7 @@ Photos are served through the Worker at `/photos/…`, so the bucket stays priva
 From `apps/diary`:
 
 ```sh
-cp .dev.vars.example .dev.vars   # then fill in the values below
+cp .env.example .env             # then fill in the values below
 pnpm db:migrate:local
 pnpm seed:local                  # first entry + its photo
 pnpm dev                         # http://localhost:3001
@@ -37,7 +37,7 @@ created.
 1. Create a GitHub OAuth app at <https://github.com/settings/developers> → **New OAuth App**.
    - Homepage URL: `http://localhost:3001`
    - Authorization callback URL: `http://localhost:3001/api/auth/callback/github`
-2. Put its client ID and a generated client secret in `.dev.vars` as `GITHUB_CLIENT_ID` and
+2. Put its client ID and a generated client secret in `.env` as `GITHUB_CLIENT_ID` and
    `GITHUB_CLIENT_SECRET`.
 3. `BETTER_AUTH_SECRET` must be a random value: `openssl rand -hex 32`.
 4. `OWNER_GITHUB_ID` is your numeric GitHub ID: `gh api user --jq .id`.
@@ -53,7 +53,7 @@ pnpm exec wrangler secret put OWNER_GITHUB_ID
 ```
 
 `SITE_URL`, `BETTER_AUTH_URL` and `CF_ANALYTICS_TOKEN` are public values under `vars` in
-`wrangler.jsonc`. Local `.dev.vars` overrides the two URLs during `pnpm dev`. The analytics
+`wrangler.jsonc`. Local `.env` overrides the two URLs during `pnpm dev`. The analytics
 beacon is never loaded by `pnpm dev`, so the token needs no local value.
 
 ## Schema changes

@@ -28,11 +28,11 @@ needs no resource; it is defined under `ratelimits` in `wrangler.jsonc`.
 From `apps/agent`:
 
 ```sh
-cp .dev.vars.example .dev.vars
+cp .env.example .env
 pnpm dev                         # http://localhost:3002
 ```
 
-`.dev.vars` uses Cloudflare's published Turnstile test keys. They always pass and work on any
+`.env` uses Cloudflare's published Turnstile test keys. They always pass and work on any
 hostname, so the chat works locally without the production widget. Local requests skip the AI
 Gateway so testing does not use its hourly limit; set `AI_GATEWAY_ID=my-agent` to test it.
 

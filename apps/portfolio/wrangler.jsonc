@@ -3,7 +3,7 @@
   "name": "portfolio",
   "compatibility_date": "2025-09-02",
   "compatibility_flags": ["nodejs_compat"],
-  // Local secrets belong in .dev.vars; production setup is documented in SETUP.md.
+  // Local secrets belong in .env; production setup is documented in SETUP.md.
   "main": "./src/server.ts",
   // Lets src/routes/resume.ts read public/ files; the Vite plugin fills in the directory.
   "assets": {
@@ -21,7 +21,7 @@
   // storing once the daily allowance is used; on Paid, usage beyond the included amount is billed.
   // Lower head_sampling_rate (1 = every request) if traffic ever grows.
   "observability": { "enabled": true, "head_sampling_rate": 1 },
-  // Public, non-secret values. Local .dev.vars overrides them during `pnpm dev`.
+  // Public, non-secret values. Local .env overrides them during `pnpm dev`.
   "vars": {
     "SITE_URL": "https://ryanlau1220.dev",
     "DIARY_URL": "https://diary.ryanlau1220.dev",

@@ -1,7 +1,7 @@
 export const SITE_NAME = "Ryan's Diary";
 export const SITE_DESCRIPTION =
   "A storybook diary of the events Ryan Lau attended: key takeaways, photographs, and how each moment felt.";
-/** Normalizes SITE_URL (from wrangler.jsonc vars or .dev.vars) to a bare origin. */
+/** Normalizes SITE_URL (from wrangler.jsonc vars or .env) to a bare origin. */
 export function siteOrigin(value: string | undefined, fallbackRequestUrl?: string) {
   try {
     return new URL((value ?? "").trim()).origin;

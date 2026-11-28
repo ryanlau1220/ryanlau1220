@@ -44,7 +44,7 @@ function LoginPage() {
           </button>
         ) : (
           <p className="mt-6 font-story text-lg text-ink">
-            Sign-in is not configured. Add the GitHub OAuth values to .dev.vars.
+            Sign-in is not configured. Add the GitHub OAuth values to .env.
           </p>
         )}
         {failed ? (

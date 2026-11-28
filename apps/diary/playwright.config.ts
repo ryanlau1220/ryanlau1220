@@ -3,7 +3,7 @@ import { readTestEnv } from "./tests/helpers/session";
 
 // Worker variables for the test server, from tests/test.env. They go in as `--var` flags: that is
 // what sets Worker variables (`--env-file` would only configure wrangler itself), and they take
-// precedence over any real .dev.vars on a developer's machine, so tests behave the same everywhere.
+// precedence over any real .env on a developer's machine, so tests behave the same everywhere.
 const workerVars = Object.entries(readTestEnv())
   .map(([name, value]) => `--var '${name}:${value}'`)
   .join(" ");

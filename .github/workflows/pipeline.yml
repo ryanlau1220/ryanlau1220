@@ -24,7 +24,7 @@ jobs:
       # A manual run validates and deploys every app.
       portfolio: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.portfolio == 'true' }}
       diary: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.diary == 'true' }}
-      agent: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.agent == 'true' }}
+      agent: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.agent == 'true' || steps.filter.outputs.agent_sources == 'true' }}
     steps:
       - name: Check out source
         uses: actions/checkout@v7
@@ -33,17 +33,12 @@ jobs:
         id: filter
         uses: dorny/paths-filter@v4
         with:
-          # "some-with-excludes" lets the "!" doc patterns subtract, so a README or SETUP.md
-          # change never flags an app (the default "some" quantifier ignores exclusions).
+          # "some-with-excludes" lets the "!" pattern subtract, so a Markdown-only change never
+          # flags an app (the default "some" quantifier ignores exclusions).
           predicate-quantifier: some-with-excludes
           filters: |
             docs: &docs
-              - "!**/README.md"
-              - "!**/readme.md"
-              - "!apps/portfolio/SETUP.md"
-              - "!apps/portfolio/src/data/credential-logo-sources.md"
-              - "!apps/diary/SETUP.md"
-              - "!apps/agent/SETUP.md"
+              - "!**/*.md"
             shared: &shared
               - "apps/packages/**"
               - "apps/package.json"
@@ -60,18 +55,17 @@ jobs:
               - *shared
               - *docs
               - "apps/diary/**"
-            # The agent answers from documents in other folders, so changes to them redeploy it.
-            # It cannot reuse *docs, which excludes two of those documents.
             agent:
               - *shared
+              - *docs
               - "apps/agent/**"
+              - "apps/portfolio/public/Ryan Lau_Resume.pdf"
+            # The agent answers from these documents, so editing one redeploys it with the new text.
+            # They need their own filter because *docs would exclude them.
+            agent_sources:
               - "apps/WORKSPACE.md"
               - "apps/diary/SETUP.md"
               - "apps/portfolio/SETUP.md"
-              - "apps/portfolio/public/Ryan Lau_Resume.pdf"
-              - "!**/README.md"
-              - "!**/readme.md"
-              - "!apps/agent/SETUP.md"
 
   validate:
     name: Validate apps

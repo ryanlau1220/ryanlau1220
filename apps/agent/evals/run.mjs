@@ -36,7 +36,7 @@ if (!["http:", "https:"].includes(url.protocol)) {
 }
 const cases = JSON.parse(await readFile(new URL("./cases.json", import.meta.url), "utf8"));
 // Cloudflare's Turnstile test keys accept this token, so evaluate a local Worker that uses them
-// (see .dev.vars.example). A Worker with a real secret key rejects it.
+// (see .env.example). A Worker with a real secret key rejects it.
 const TEST_TOKEN = "XXXX.DUMMY.TOKEN.XXXX";
 const selected = option("--case") ? cases.filter((item) => item.id === option("--case")) : cases;
 if (!selected.length) {
