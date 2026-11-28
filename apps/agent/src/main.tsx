@@ -37,6 +37,7 @@ import { createRoot } from "react-dom/client";
 import { type Answer, isAnswer, readChatResponse, type StreamStatus } from "./chat-stream";
 import { requestHistory } from "./conversation";
 import "./style.css";
+import { pageVerifier } from "./turnstile";
 
 type Message = { role: "user" | "assistant"; content: string; detail?: Answer };
 const isMessage = (value: unknown): value is Message => {
@@ -86,6 +87,8 @@ function App() {
   const requestRef = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<StreamStatus[]>([]);
+  const [verifying, setVerifying] = useState(false);
+  const turnstileRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState("");
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [leftTab, setLeftTab] = useState<LeftTab>("Event");
@@ -106,6 +109,10 @@ function App() {
     activeIndex >= 0
       ? [...messages.slice(0, activeIndex)].reverse().find((m) => m.role === "user")?.content
       : undefined;
+  useEffect(() => {
+    // Start verification early so a token is usually ready before the first question.
+    pageVerifier(turnstileRef.current).catch(() => undefined);
+  }, []);
   useEffect(() => {
     try {
       sessionStorage.setItem(storageKey, JSON.stringify(messages));
@@ -146,13 +153,18 @@ function App() {
     setSelectedIndex(null);
     setSelectedEventId(null);
     try {
+      setVerifying(true);
+      const turnstileToken = await (await pageVerifier(turnstileRef.current)).token(
+        controller.signal,
+      );
+      setVerifying(false);
       let response: Response;
       try {
         response = await fetch("/api/chat", {
           method: "POST",
           signal: controller.signal,
           headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-          body: JSON.stringify({ messages: requestHistory(next) }),
+          body: JSON.stringify({ messages: requestHistory(next), turnstileToken }),
         });
       } catch {
         throw new Error("Couldn't reach the agent. Check your connection and try again.");
@@ -183,6 +195,7 @@ function App() {
     } finally {
       requestRef.current = null;
       setBusy(false);
+      setVerifying(false);
       setProgress([]);
     }
   }
@@ -426,7 +439,12 @@ function App() {
                     <strong>Privacy &amp; sources</strong>
                     <p>
                       Chat stays in this browser tab for this session. Questions and relevant public
-                      sources are sent to Cloudflare Workers AI.
+                      sources are sent to Cloudflare Workers AI to write each answer; this site does
+                      not keep them.
+                    </p>
+                    <p>
+                      Cloudflare Turnstile checks your browser for automated abuse, and your network
+                      address is used briefly to limit how quickly questions can be sent.
                     </p>
                     <p>
                       Answers use the approved resume and repository documents. Check citations for
@@ -552,7 +570,7 @@ function App() {
                       ) : (
                         <li className="thinking-step started">
                           <LoaderCircle className="spin step-icon" size={14} aria-hidden="true" />
-                          <span>Sending question…</span>
+                          <span>{verifying ? "Verifying your browser…" : "Sending question…"}</span>
                         </li>
                       )}
                     </ol>
@@ -844,6 +862,8 @@ function App() {
           </>
         )}
       </section>
+      {/* Outside the panels so collapsing them never removes the widget. */}
+      <div className="turnstile" ref={turnstileRef} />
     </main>
   );
 }

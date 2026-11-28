@@ -1,20 +1,30 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import worker from "../src/worker";
+import worker, { rateLimitKey } from "../src/worker";
 
+let siteverify: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
+  siteverify = vi.fn(async () => Response.json({ success: true }));
+  vi.stubGlobal("fetch", siteverify);
 });
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
-function request(messages: unknown, origin = "http://localhost:3002") {
+function request(messages: unknown, origin = "http://localhost:3002", token = "token") {
   return new Request("http://localhost:3002/api/chat", {
     method: "POST",
-    headers: { origin, "content-type": "application/json" },
-    body: JSON.stringify({ messages }),
+    headers: { origin, "content-type": "application/json", "cf-connecting-ip": "203.0.113.7" },
+    body: JSON.stringify({ messages, turnstileToken: token }),
   });
 }
+/** Bindings and secrets every chat request needs: a passing rate limit and a Turnstile secret. */
+const protections = (allowed = true) => ({
+  ASSETS: { fetch: vi.fn() },
+  CHAT_RATE_LIMITER: { limit: vi.fn(async () => ({ success: allowed })) },
+  TURNSTILE_SECRET_KEY: "secret",
+});
 
 const valid = [{ role: "user", content: "What did Ryan do at First Pavilion?" }];
 const MODEL = "@cf/google/gemma-4-26b-a4b-it";
@@ -29,7 +39,7 @@ function ai(model: (input: unknown, options?: { signal?: AbortSignal }) => unkno
   });
 }
 function environment(response: unknown, queryAxis = 0) {
-  return { AI: { run: ai(() => response, queryAxis) }, ASSETS: { fetch: vi.fn() } };
+  return { ...protections(), AI: { run: ai(() => response, queryAxis) } };
 }
 const modelCalls = (run: ReturnType<typeof ai>) =>
   run.mock.calls.filter(([name]) => name === MODEL);
@@ -94,7 +104,7 @@ describe("chat endpoint", () => {
           signal = seen;
         }),
       },
-      ASSETS: { fetch: vi.fn() },
+      ...protections(),
     };
     const req = request(valid);
     req.headers.set("accept", "text/event-stream");
@@ -113,14 +123,14 @@ describe("chat endpoint", () => {
           signal = seen;
         }),
       },
-      ASSETS: { fetch: vi.fn() },
+      ...protections(),
     };
     const client = new AbortController();
     const pending = worker.fetch(
       new Request("http://localhost:3002/api/chat", {
         method: "POST",
         headers: { origin: "http://localhost:3002", "content-type": "application/json" },
-        body: JSON.stringify({ messages: valid }),
+        body: JSON.stringify({ messages: valid, turnstileToken: "token" }),
         signal: client.signal,
       }),
       env,
@@ -133,7 +143,7 @@ describe("chat endpoint", () => {
   it("reports a failed step without exposing provider error details", async () => {
     const env = {
       AI: { run: vi.fn().mockRejectedValue(new Error("3036: internal provider detail")) },
-      ASSETS: { fetch: vi.fn() },
+      ...protections(),
     };
     const req = request(valid);
     req.headers.set("accept", "text/event-stream");
@@ -268,5 +278,92 @@ describe("chat endpoint", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toContain("no-store");
     expect(body).not.toContain("You answer questions about Ryan using ONLY");
+  });
+});
+
+describe("public endpoint protections", () => {
+  const supported = { response: JSON.stringify({ answer: "Ryan.", citations: ["resume-4"] }) };
+  it("rate limits each network address before reading the request", async () => {
+    const env = { ...environment(supported), ...protections(false) };
+    const response = await worker.fetch(request(valid), env);
+    expect(response.status).toBe(429);
+    expect(response.headers.get("retry-after")).toBe("60");
+    expect(env.CHAT_RATE_LIMITER.limit).toHaveBeenCalledWith({ key: "203.0.113.7" });
+    expect(siteverify).not.toHaveBeenCalled();
+    expect(env.AI.run).not.toHaveBeenCalled();
+  });
+  it("discards the unread body of a rejected request so the connection can be reused", async () => {
+    let cancelled = false;
+    const body = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(JSON.stringify({ messages: valid })));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const response = await worker.fetch(
+      new Request("http://localhost:3002/api/chat", {
+        method: "POST",
+        headers: { origin: "http://localhost:3002", "content-type": "application/json" },
+        body,
+        duplex: "half",
+      } as RequestInit),
+      { ...environment(supported), ...protections(false) },
+    );
+    expect(response.status).toBe(429);
+    expect(cancelled).toBe(true);
+  });
+  it("groups IPv6 visitors by /64, since one visitor usually controls a whole /64", () => {
+    expect(rateLimitKey("2001:db8:85a3::8a2e:370:7334")).toBe("2001:db8:85a3:0::/64");
+    expect(rateLimitKey("2001:0db8:0000:0042:1:2:3:4")).toBe("2001:db8:0:42::/64");
+    expect(rateLimitKey("2001:db8:85a3:0:ffff::1")).toBe(rateLimitKey("2001:db8:85a3::2"));
+    expect(rateLimitKey("::ffff:192.0.2.1")).toBe("192.0.2.1");
+    expect(rateLimitKey("198.51.100.4")).toBe("198.51.100.4");
+  });
+  it("requires a Turnstile token that Cloudflare verifies", async () => {
+    const env = environment(supported);
+    expect((await worker.fetch(request(valid, undefined, ""), env)).status).toBe(403);
+    siteverify.mockResolvedValueOnce(Response.json({ success: false }));
+    expect((await worker.fetch(request(valid), env)).status).toBe(403);
+    siteverify.mockRejectedValueOnce(new TypeError("network down"));
+    expect((await worker.fetch(request(valid), env)).status).toBe(503);
+    expect(modelCalls(env.AI.run)).toHaveLength(0);
+    expect((await worker.fetch(request(valid), env)).status).toBe(200);
+    const form = siteverify.mock.calls.at(-1)?.[1]?.body as FormData;
+    expect([form.get("secret"), form.get("response"), form.get("remoteip")]).toEqual([
+      "secret",
+      "token",
+      "203.0.113.7",
+    ]);
+  });
+  it("accepts real tokens only from this site's chat widget", async () => {
+    const env = environment(supported);
+    const verify = (result: Record<string, unknown>) => {
+      siteverify.mockResolvedValueOnce(Response.json({ success: true, ...result }));
+      return worker.fetch(request(valid), env).then((response) => response.status);
+    };
+    expect(await verify({ action: "login", hostname: "localhost" })).toBe(403);
+    expect(await verify({ action: "chat", hostname: "evil.example" })).toBe(403);
+    expect(await verify({ action: "chat", hostname: "localhost" })).toBe(200);
+  });
+  it("fails closed when the rate limiter or Turnstile secret is missing", async () => {
+    const { TURNSTILE_SECRET_KEY: _secret, ...noSecret } = environment(supported);
+    expect((await worker.fetch(request(valid), noSecret)).status).toBe(503);
+    const { CHAT_RATE_LIMITER: _limiter, ...noLimiter } = environment(supported);
+    expect((await worker.fetch(request(valid), noLimiter)).status).toBe(503);
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining("not configured"));
+  });
+  it("rejects streamed requests with a real HTTP status instead of a stream", async () => {
+    const req = request(valid);
+    req.headers.set("accept", "text/event-stream");
+    const response = await worker.fetch(req, { ...environment(supported), ...protections(false) });
+    expect(response.status).toBe(429);
+    expect(response.headers.get("content-type")).toContain("application/json");
+  });
+  it("serves the public Turnstile site key", async () => {
+    const env = { ...environment(supported), TURNSTILE_SITE_KEY: "site-key" };
+    const response = await worker.fetch(new Request("http://localhost:3002/api/config"), env);
+    expect(await response.json()).toEqual({ turnstileSiteKey: "site-key" });
   });
 });

@@ -539,6 +539,14 @@ a {
 .step-icon {
   flex: none;
 }
+/* Turnstile shows itself only when it needs the visitor; keep it above every panel. */
+.turnstile {
+  position: fixed;
+  left: 50%;
+  bottom: 132px;
+  transform: translateX(-50%);
+  z-index: 20;
+}
 .thinking-step.completed {
   color: #7d7d7d;
 }

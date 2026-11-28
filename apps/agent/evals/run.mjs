@@ -35,6 +35,9 @@ if (!["http:", "https:"].includes(url.protocol)) {
   process.exit(2);
 }
 const cases = JSON.parse(await readFile(new URL("./cases.json", import.meta.url), "utf8"));
+// Cloudflare's Turnstile test keys accept this token, so evaluate a local Worker that uses them
+// (see .dev.vars.example). A Worker with a real secret key rejects it.
+const TEST_TOKEN = "XXXX.DUMMY.TOKEN.XXXX";
 const selected = option("--case") ? cases.filter((item) => item.id === option("--case")) : cases;
 if (!selected.length) {
   console.error("Unknown case ID");
@@ -46,12 +49,19 @@ console.log(
 let failures = 0;
 for (const item of selected) {
   try {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json", origin: url.origin },
-      body: JSON.stringify({ messages: item.messages }),
-      signal: AbortSignal.timeout(60000),
-    });
+    let response;
+    for (let attempt = 0; ; attempt++) {
+      response = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: url.origin },
+        body: JSON.stringify({ messages: item.messages, turnstileToken: TEST_TOKEN }),
+        signal: AbortSignal.timeout(60000),
+      });
+      if (response.status !== 429 || attempt === 3) break;
+      const wait = Math.min(Number(response.headers.get("retry-after")) || 60, 60);
+      console.error(`Rate limited; retrying ${item.id} in ${wait} s.`);
+      await new Promise((resolve) => setTimeout(resolve, wait * 1000));
+    }
     const body = await response.json();
     if (!response.ok) throw new Error(`HTTP ${response.status}: ${body.error ?? "request failed"}`);
     const result = evaluate(item, body);

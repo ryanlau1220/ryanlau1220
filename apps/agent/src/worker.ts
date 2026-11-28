@@ -13,6 +13,9 @@ type WorkerEnv = {
     run: (model: string, input: unknown, options?: { signal?: AbortSignal }) => Promise<unknown>;
   };
   ASSETS: { fetch: (request: Request) => Promise<Response> };
+  CHAT_RATE_LIMITER?: { limit: (options: { key: string }) => Promise<{ success: boolean }> };
+  TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET_KEY?: string;
   VECTOR_SCORE_THRESHOLD?: string;
   VECTOR_INDEX?: {
     query: (
@@ -22,10 +25,11 @@ type WorkerEnv = {
   };
 };
 const MODEL = "@cf/google/gemma-4-26b-a4b-it";
-const json = (body: unknown, status = 200) =>
+const TURNSTILE_ACTION = "chat";
+const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   Response.json(body, {
     status,
-    headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
+    headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", ...headers },
   });
 
 async function readBoundedBody(request: Request, limit: number): Promise<string> {
@@ -121,28 +125,87 @@ async function generate(
   return String(output.response ?? output.choices?.[0]?.message?.content ?? "");
 }
 
-async function handleRequest(
+/** IPv6 visitors usually control a whole /64, so each /64 shares one rate-limit bucket. */
+export function rateLimitKey(ip: string) {
+  if (!ip.includes(":")) return ip;
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
+  if (mapped) return mapped[1];
+  const [head, tail] = ip.toLowerCase().split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const groups =
+    tail === undefined
+      ? left
+      : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
+  return `${groups
+    .slice(0, 4)
+    .map((group) => group.replace(/^0+(?=.)/, ""))
+    .join(":")}::/64`;
+}
+
+async function verifyTurnstile(token: string, ip: string, secret: string, hostname: string) {
+  const body = new FormData();
+  body.append("secret", secret);
+  body.append("response", token);
+  if (ip) body.append("remoteip", ip);
+  try {
+    const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      body,
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) return "unavailable";
+    const result = (await response.json()) as {
+      success?: unknown;
+      action?: unknown;
+      hostname?: unknown;
+    };
+    if (result.success !== true) return false;
+    // Cloudflare's test keys return no action. Real tokens must come from this site's chat widget.
+    return (
+      result.action === undefined ||
+      (result.action === TURNSTILE_ACTION && result.hostname === hostname)
+    );
+  } catch {
+    return "unavailable";
+  }
+}
+
+/** Reject a request before any model work unless it is valid, within limits and verified. */
+async function admit(
   request: Request,
   env: WorkerEnv,
-  onEvent?: (event: ProgressEvent) => void,
-  signal?: AbortSignal,
-): Promise<Response> {
+): Promise<{ messages: ChatMessage[] } | { response: Response }> {
   const url = new URL(request.url);
-  if (url.pathname !== "/api/chat") return env.ASSETS.fetch(request);
-  if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
+  const reject = async (error: string, status: number, headers?: Record<string, string>) => {
+    // Discard an unread body so the connection can be reused for the visitor's next request.
+    if (!request.bodyUsed) await request.body?.cancel().catch(() => undefined);
+    return { response: json({ error }, status, headers) };
+  };
+  if (request.method !== "POST") return reject("Method not allowed.", 405);
   if (request.headers.get("origin") !== url.origin)
-    return json({ error: "Requests must come from this site." }, 403);
+    return reject("Requests must come from this site.", 403);
   if (!request.headers.get("content-type")?.includes("application/json"))
-    return json({ error: "Expected JSON." }, 415);
+    return reject("Expected JSON.", 415);
   if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES)
-    return json({ error: "Request is too large." }, 413);
+    return reject("Request is too large.", 413);
+  if (!env.CHAT_RATE_LIMITER || !env.TURNSTILE_SECRET_KEY) {
+    console.error("Chat is not configured: CHAT_RATE_LIMITER or TURNSTILE_SECRET_KEY is missing.");
+    return reject("The agent is not available right now.", 503);
+  }
+  // Visitors are anonymous, so the limit is keyed by network address and kept generous
+  // enough for people sharing one. It is approximate and applies per Cloudflare location.
+  const ip = request.headers.get("cf-connecting-ip") ?? "";
+  if (!(await env.CHAT_RATE_LIMITER.limit({ key: rateLimitKey(ip) || "unknown" })).success)
+    return reject("Too many questions in a short time. Please wait a minute and try again.", 429, {
+      "Retry-After": "60",
+    });
   let payload: unknown;
   try {
-    const raw = await readBoundedBody(request, MAX_BODY_BYTES);
-    payload = JSON.parse(raw);
+    payload = JSON.parse(await readBoundedBody(request, MAX_BODY_BYTES));
   } catch (error) {
-    if (error instanceof RangeError) return json({ error: "Request is too large." }, 413);
-    return json({ error: "Invalid request." }, 400);
+    if (error instanceof RangeError) return reject("Request is too large.", 413);
+    return reject("Invalid request.", 400);
   }
   if (
     !payload ||
@@ -150,7 +213,7 @@ async function handleRequest(
     !("messages" in payload) ||
     !Array.isArray(payload.messages)
   )
-    return json({ error: "Invalid conversation." }, 400);
+    return reject("Invalid conversation.", 400);
   const messages: ChatMessage[] = payload.messages;
   if (
     !messages.length ||
@@ -165,7 +228,23 @@ async function handleRequest(
     ) ||
     messages.at(-1)?.role !== "user"
   )
-    return json({ error: "Conversation is invalid or too long." }, 400);
+    return reject("Conversation is invalid or too long.", 400);
+  const token = "turnstileToken" in payload ? payload.turnstileToken : undefined;
+  if (typeof token !== "string" || !token || token.length > 2048)
+    return reject("Please complete the verification and try again.", 403);
+  const verified = await verifyTurnstile(token, ip, env.TURNSTILE_SECRET_KEY, url.hostname);
+  if (verified === "unavailable")
+    return reject("Verification is unavailable right now. Please try again.", 503);
+  if (!verified) return reject("Verification failed. Please try again.", 403);
+  return { messages };
+}
+
+async function answer(
+  messages: ChatMessage[],
+  env: WorkerEnv,
+  onEvent?: (event: ProgressEvent) => void,
+  signal?: AbortSignal,
+): Promise<Response> {
   const question = messages.at(-1)!.content;
   const previous =
     [...messages.slice(0, -1)].reverse().find((m) => m.role === "user")?.content ?? "";
@@ -280,12 +359,16 @@ async function handleRequest(
 export default {
   async fetch(request: Request, env: WorkerEnv): Promise<Response> {
     const url = new URL(request.url);
-    if (
-      url.pathname !== "/api/chat" ||
-      request.method !== "POST" ||
-      !request.headers.get("accept")?.includes("text/event-stream")
-    )
-      return handleRequest(request, env, undefined, request.signal);
+    if (url.pathname === "/api/config" && request.method === "GET")
+      return json({ turnstileSiteKey: env.TURNSTILE_SITE_KEY ?? "" });
+    if (url.pathname !== "/api/chat") return env.ASSETS.fetch(request);
+    // Rejections return a real HTTP status, so logs and clients see them even when
+    // the visitor asked for a stream.
+    const admission = await admit(request, env);
+    if ("response" in admission) return admission.response;
+    const { messages } = admission;
+    if (!request.headers.get("accept")?.includes("text/event-stream"))
+      return answer(messages, env, undefined, request.signal);
     const encoder = new TextEncoder();
     // Stop model work when the visitor cancels or disconnects; nobody can receive it.
     const disconnected = new AbortController();
@@ -308,12 +391,7 @@ export default {
         // closing the stream, and a failed write is how the runtime notices a lost visitor.
         const heartbeat = setInterval(() => write(": keep-alive\n\n"), 2000);
         try {
-          const response = await handleRequest(
-            request,
-            env,
-            (event) => send("status", event),
-            signal,
-          );
+          const response = await answer(messages, env, (event) => send("status", event), signal);
           const body: unknown = await response.json();
           send(response.ok ? "result" : "error", body);
         } catch {
