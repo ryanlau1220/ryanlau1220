@@ -150,11 +150,11 @@ try {
       streak = (await inSync()) ? streak + 1 : 0;
       if (streak < 3) await new Promise((resolve) => setTimeout(resolve, 5000));
     }
-    console.log(
-      streak >= 3
-        ? `Verified: the index serves corpus ${corpus}.`
-        : "Vectorize is still applying the changes. The Worker uses its in-memory vectors until every match it sees has the new corpus.",
-    );
+    if (streak < 3)
+      throw new Error(
+        "Vectorize did not serve the complete corpus consistently before the verification deadline.",
+      );
+    console.log(`Verified: the index serves corpus ${corpus}.`);
   }
 } finally {
   await dispose();

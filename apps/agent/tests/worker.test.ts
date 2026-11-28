@@ -378,10 +378,12 @@ describe("public endpoint protections", () => {
     const response = await worker.fetch(new Request("http://localhost:3002/api/config"), env);
     expect(await response.json()).toEqual({ turnstileSiteKey: "site-key" });
   });
-  it("sends only the answer model through the AI Gateway", async () => {
+  it("sends answer and embedding calls through the AI Gateway", async () => {
     const env = { ...environment(supported), AI_GATEWAY_ID: "my-agent" };
     expect((await worker.fetch(request(valid), env)).status).toBe(200);
-    for (const [name, , options] of env.AI.run.mock.calls)
-      expect(options?.gateway).toEqual(name === MODEL ? { id: "my-agent" } : undefined);
+    expect(env.AI.run.mock.calls.some(([name]) => name === MODEL)).toBe(true);
+    expect(env.AI.run.mock.calls.some(([name]) => name !== MODEL)).toBe(true);
+    for (const [, , options] of env.AI.run.mock.calls)
+      expect(options?.gateway).toEqual({ id: "my-agent" });
   });
 });

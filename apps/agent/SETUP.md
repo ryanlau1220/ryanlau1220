@@ -20,7 +20,8 @@ pnpm exec wrangler vectorize create agent-knowledge --dimensions=1024 --metric=c
 ```
 
 The gateway is configured in the dashboard: 100 requests per hour on a sliding window, with logs
-and caching off. Only answer model calls go through it; embedding calls do not. The rate limiter
+and caching off. Answer and embedding calls both go through it; the quota counts each call,
+so one question can consume multiple requests, especially when rebuilding in-memory vectors. The rate limiter
 needs no resource; it is defined under `ratelimits` in `wrangler.jsonc`.
 
 ## Local development
@@ -83,7 +84,7 @@ Worker serves only `agent.ryanlau1220.dev`; `workers_dev` is off.
 - Same-origin requests only.
 - 10 requests per minute per network address, with IPv6 grouped by /64. The limit is approximate
   and applies separately in each Cloudflare location.
-- At most 100 answer model calls per hour across all visitors, enforced by the AI Gateway.
+- At most 100 gateway model requests per hour across all visitors, including embedding calls.
 - Requests are limited to 10 messages, 2,000 characters per message and 16,000 bytes in total.
   Answers are limited to 650 tokens.
 - Answers may cite only sources that were retrieved for the question.

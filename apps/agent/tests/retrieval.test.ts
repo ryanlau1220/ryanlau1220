@@ -24,6 +24,18 @@ const matchesFor = async (corpus?: string) => {
     metadata: { sourceId: chunk.sourceId, chunkIndex: chunk.chunkIndex, corpus: version },
   }));
 };
+const indexFor = (
+  query: (
+    vector: number[],
+    options: { topK: number; returnMetadata: "all" },
+  ) => Promise<{ matches: { id: string; score: number; metadata?: Record<string, unknown> }[] }>,
+) => ({
+  query,
+  getByIds: vi.fn(async (ids: string[]) => {
+    const corpus = await corpusVersion(chunks);
+    return ids.map((id) => ({ id, metadata: { corpus } }));
+  }),
+});
 // Each test gets a fresh module, so in-memory vectors from one test never leak into another.
 let retrieveEvidence: typeof import("../src/knowledge/retrieval").retrieveEvidence;
 beforeEach(async () => {
@@ -50,10 +62,19 @@ describe("knowledge retrieval", () => {
     expect(batches).toHaveLength(1);
     expect(batches[0][1].text).toHaveLength(chunks.length);
   });
+  it("does not share in-flight Workers AI calls across concurrent requests", async () => {
+    const AI = embedder();
+    await Promise.all([
+      retrieveEvidence(QUESTION, "", { AI }),
+      retrieveEvidence(QUESTION, "", { AI }),
+    ]);
+    const batches = AI.run.mock.calls.filter(([, input]) => input.text.length > 1);
+    expect(batches).toHaveLength(2);
+  });
   it("uses Vectorize when every match comes from the deployed sources", async () => {
     const AI = embedder();
     const query = vi.fn().mockResolvedValue({ matches: await matchesFor() });
-    const result = await retrieveEvidence(QUESTION, "", { AI, VECTOR_INDEX: { query } });
+    const result = await retrieveEvidence(QUESTION, "", { AI, VECTOR_INDEX: indexFor(query) });
     expect(result).toMatchObject({ mode: "hybrid", index: "vectorize" });
     expect(result.note).toBeUndefined();
     expect(result.evidence[0].id).toBe("resume-4");
@@ -64,7 +85,7 @@ describe("knowledge retrieval", () => {
     const query = vi.fn().mockResolvedValue({ matches: await matchesFor("old-corpus") });
     const result = await retrieveEvidence(QUESTION, "", {
       AI: embedder(),
-      VECTOR_INDEX: { query },
+      VECTOR_INDEX: indexFor(query),
     });
     expect(result).toMatchObject({ mode: "hybrid", index: "memory", note: "index out of date" });
     expect(result.evidence[0].id).toBe("resume-4");
@@ -78,7 +99,7 @@ describe("knowledge retrieval", () => {
     ]) {
       const result = await retrieveEvidence(QUESTION, "", {
         AI: embedder(),
-        VECTOR_INDEX: { query },
+        VECTOR_INDEX: indexFor(query),
       });
       expect(result.index).toBe("memory");
       expect(result.note).toMatch(/index (out of date|unavailable)/);
@@ -94,7 +115,7 @@ describe("knowledge retrieval", () => {
   });
   it("drops semantic matches below the threshold", async () => {
     const query = vi.fn().mockResolvedValue({ matches: await matchesFor() });
-    const env = { AI: embedder(), VECTOR_INDEX: { query } };
+    const env = { AI: embedder(), VECTOR_INDEX: indexFor(query) };
     expect((await retrieveEvidence(QUESTION, "", env)).mode).toBe("hybrid");
     const strict = await retrieveEvidence(QUESTION, "", { ...env, VECTOR_SCORE_THRESHOLD: "0.95" });
     expect(strict).toMatchObject({ mode: "keyword", index: "vectorize" });
@@ -105,13 +126,31 @@ describe("knowledge retrieval", () => {
     const query = vi.fn().mockResolvedValue({ matches: await matchesFor() });
     const result = await retrieveEvidence(QUESTION, "", {
       AI: embedder(),
-      VECTOR_INDEX: { query },
+      VECTOR_INDEX: indexFor(query),
     });
     for (const doc of result.evidence) {
       const approved = documents.find((d) => d.id === doc.id)!;
       expect(approved.content).toContain(doc.content);
       expect(doc.url).toBe(approved.url);
     }
+  });
+  it("falls back if a relevant chunk is missing even when all returned matches are current", async () => {
+    const query = vi.fn().mockResolvedValue({ matches: await matchesFor() });
+    const VECTOR_INDEX = indexFor(query);
+    VECTOR_INDEX.getByIds.mockImplementation(async (ids) => {
+      const corpus = await corpusVersion(chunks);
+      return ids.filter((id) => id !== chunks[0].id).map((id) => ({ id, metadata: { corpus } }));
+    });
+    const result = await retrieveEvidence(QUESTION, "", { AI: embedder(), VECTOR_INDEX });
+    expect(result).toMatchObject({ index: "memory", note: "index out of date" });
+    expect(query).not.toHaveBeenCalled();
+  });
+  it("routes embedding requests through the configured AI Gateway", async () => {
+    const AI = embedder();
+    await retrieveEvidence(QUESTION, "", { AI, AI_GATEWAY_ID: "budget" });
+    expect(AI.run).toHaveBeenCalledWith(expect.any(String), expect.any(Object), {
+      gateway: { id: "budget" },
+    });
   });
 });
 

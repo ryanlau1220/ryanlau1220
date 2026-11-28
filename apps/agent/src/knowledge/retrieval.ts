@@ -8,18 +8,26 @@ import {
   isEmbedding,
 } from "./chunks";
 
-type Embedder = { run: (model: string, input: { text: string[] }) => Promise<unknown> };
+type Embedder = {
+  run: (
+    model: string,
+    input: { text: string[] },
+    options?: { gateway?: { id: string } },
+  ) => Promise<unknown>;
+};
 type Match = { id: string; score: number; metadata?: Record<string, unknown> };
 type VectorIndex = {
   query: (
     vector: number[],
     options: { topK: number; returnMetadata: "all" },
   ) => Promise<{ matches: Match[] }>;
+  getByIds: (ids: string[]) => Promise<{ id: string; metadata?: Record<string, unknown> }[]>;
 };
 export type RetrievalEnvironment = {
   AI?: Embedder;
   VECTOR_INDEX?: VectorIndex;
   VECTOR_SCORE_THRESHOLD?: string;
+  AI_GATEWAY_ID?: string;
 };
 export type Retrieval = {
   evidence: Evidence[];
@@ -40,15 +48,19 @@ const chunks = chunkSources(documents);
 const chunksById = new Map(chunks.map((chunk) => [chunk.id, chunk]));
 const sources = new Map(documents.map((document) => [document.id, document]));
 let version: Promise<string> | undefined;
-let memoryVectors: Promise<number[][]> | undefined;
+let memoryVectors: number[][] | undefined;
 
 type Scored = { chunk: Chunk; score: number };
 
-async function embed(ai: Embedder, texts: string[]): Promise<number[][]> {
+async function embed(ai: Embedder, texts: string[], gateway?: string): Promise<number[][]> {
   const vectors: number[][] = [];
   for (let offset = 0; offset < texts.length; offset += BATCH_SIZE) {
     const batch = texts.slice(offset, offset + BATCH_SIZE);
-    const response = (await ai.run(EMBEDDING_MODEL, { text: batch })) as { data?: unknown };
+    const response = (await ai.run(
+      EMBEDDING_MODEL,
+      { text: batch },
+      gateway ? { gateway: { id: gateway } } : undefined,
+    )) as { data?: unknown };
     const data = response?.data;
     if (!Array.isArray(data) || data.length !== batch.length || !data.every(isEmbedding))
       throw new Error("Invalid embedding response");
@@ -58,16 +70,14 @@ async function embed(ai: Embedder, texts: string[]): Promise<number[][]> {
 }
 
 /** Exact search over the approved chunks, which are embedded once per Worker instance. */
-async function searchMemory(ai: Embedder, vector: number[]): Promise<Scored[]> {
+async function searchMemory(ai: Embedder, vector: number[], gateway?: string): Promise<Scored[]> {
   if (!memoryVectors)
-    memoryVectors = embed(
+    memoryVectors = await embed(
       ai,
       chunks.map((chunk) => chunk.text),
-    ).catch((error) => {
-      memoryVectors = undefined;
-      throw error;
-    });
-  const vectors = await memoryVectors;
+      gateway,
+    );
+  const vectors = memoryVectors;
   return chunks.map((chunk, index) => ({ chunk, score: cosine(vector, vectors[index]) }));
 }
 
@@ -77,10 +87,17 @@ async function searchMemory(ai: Embedder, vector: number[]): Promise<Scored[]> {
  */
 async function searchIndex(index: VectorIndex, vector: number[]): Promise<Scored[] | undefined> {
   if (!version) version = corpusVersion(chunks);
-  const [{ matches }, deployed] = await Promise.all([
-    index.query(vector, { topK: 20, returnMetadata: "all" }),
-    version,
-  ]);
+  const deployed = await version;
+  // Validate the entire expected corpus, not only top matches: a newly deployed
+  // corpus can otherwise appear current while missing its most relevant chunks.
+  for (let offset = 0; offset < chunks.length; offset += 20) {
+    const expected = chunks.slice(offset, offset + 20);
+    const found = await index.getByIds(expected.map((chunk) => chunk.id));
+    const byId = new Map(found.map((item) => [item.id, item]));
+    if (expected.some((chunk) => byId.get(chunk.id)?.metadata?.corpus !== deployed))
+      return undefined;
+  }
+  const { matches } = await index.query(vector, { topK: 20, returnMetadata: "all" });
   const scored: Scored[] = [];
   for (const match of matches) {
     const chunk = chunksById.get(match.id);
@@ -111,7 +128,7 @@ export async function retrieveEvidence(
   let index: Retrieval["index"];
   let note: string | undefined;
   try {
-    const [vector] = await embed(env.AI, [query]);
+    const [vector] = await embed(env.AI, [query], env.AI_GATEWAY_ID);
     if (env.VECTOR_INDEX) {
       try {
         scored = await searchIndex(env.VECTOR_INDEX, vector);
@@ -122,7 +139,7 @@ export async function retrieveEvidence(
       }
     }
     if (!scored) {
-      scored = await searchMemory(env.AI, vector);
+      scored = await searchMemory(env.AI, vector, env.AI_GATEWAY_ID);
       index = "memory";
     }
   } catch {
@@ -145,7 +162,9 @@ export async function retrieveEvidence(
     ranking.forEach((doc, rank) => {
       const prior = fused.get(doc.id);
       fused.set(doc.id, {
-        doc: prior?.doc ?? doc,
+        // Keep the full approved source if keyword search selected it; the
+        // strongest semantic chunk may omit an exact match elsewhere.
+        doc: prior && ranking === keyword ? doc : (prior?.doc ?? doc),
         score: (prior?.score ?? 0) + 1 / (60 + rank + 1),
       });
     });

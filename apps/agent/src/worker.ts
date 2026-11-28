@@ -23,6 +23,7 @@ type WorkerEnv = {
   AI_GATEWAY_ID?: string;
   VECTOR_SCORE_THRESHOLD?: string;
   VECTOR_INDEX?: {
+    getByIds: (ids: string[]) => Promise<{ id: string; metadata?: Record<string, unknown> }[]>;
     query: (
       vector: number[],
       options: { topK: number; returnMetadata: "all" },
@@ -271,7 +272,7 @@ async function answer(
   async function step<T>(
     info: Step,
     work: () => Promise<T> | T,
-    describe?: (result: T) => string,
+    describeResult?: (result: T) => string,
     failure?: string,
   ): Promise<T> {
     const stepStarted = Date.now();
@@ -282,7 +283,7 @@ async function answer(
         ...info,
         status: "completed",
         elapsedMs: Date.now() - stepStarted,
-        detail: describe?.(result),
+        detail: describeResult?.(result),
       });
       return result;
     } catch (error) {
