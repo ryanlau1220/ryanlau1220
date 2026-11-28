@@ -196,7 +196,6 @@ function App() {
       requestRef.current = null;
       setBusy(false);
       setVerifying(false);
-      setProgress([]);
     }
   }
   function submit(event: FormEvent) {
@@ -207,6 +206,7 @@ function App() {
     setMessages([]);
     setSelectedIndex(null);
     setError("");
+    setProgress([]);
     inputRef.current?.focus();
   }
   function inspect(index: number) {
@@ -543,17 +543,19 @@ function App() {
                       )}
                     </article>
                   ))}
-                  {busy && (
+                  {(busy || (error && progress.length > 0)) && (
                     <ol className="thinking" aria-label="Progress">
                       {progress.length ? (
                         progress.map((step) => (
                           <li className={`thinking-step ${step.status}`} key={step.id}>
-                            {step.status === "started" ? (
+                            {step.status === "started" && busy ? (
                               <LoaderCircle
                                 className="spin step-icon"
                                 size={14}
                                 aria-hidden="true"
                               />
+                            ) : step.status === "started" ? (
+                              <CircleHelp className="step-icon" size={14} aria-hidden="true" />
                             ) : step.status === "failed" ? (
                               <X className="step-icon" size={14} aria-hidden="true" />
                             ) : (
@@ -562,7 +564,9 @@ function App() {
                             <span>
                               {step.label}
                               {step.status === "started"
-                                ? "…"
+                                ? busy
+                                  ? "…"
+                                  : " · started; outcome unavailable"
                                 : `${step.detail ? ` · ${step.detail}` : ""}${step.elapsedMs != null ? ` · ${step.elapsedMs} ms` : ""}${step.status === "failed" ? " · failed" : ""}`}
                             </span>
                           </li>
