@@ -1,0 +1,30 @@
+// Serve the built client only. Tests intercept every API and external verification call.
+
+import { readFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { extname, join, resolve } from "node:path";
+
+const root = resolve("dist/client");
+const mime = {
+  ".html": "text/html",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".svg": "image/svg+xml",
+  ".woff2": "font/woff2",
+};
+createServer(async (request, response) => {
+  const pathname = new URL(request.url, "http://localhost").pathname;
+  const path = resolve(join(root, pathname === "/" ? "index.html" : pathname));
+  if (!path.startsWith(`${root}/`)) {
+    response.writeHead(403).end();
+    return;
+  }
+  try {
+    const content = await readFile(path);
+    response
+      .writeHead(200, { "content-type": mime[extname(path)] ?? "application/octet-stream" })
+      .end(content);
+  } catch {
+    response.writeHead(404).end();
+  }
+}).listen(3102, "127.0.0.1");

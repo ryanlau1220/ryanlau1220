@@ -9,6 +9,7 @@
     "build": "pnpm ingest && vite build",
     "typecheck": "pnpm ingest && tsc --noEmit",
     "test": "pnpm ingest && vitest run --config tests/vitest.config.ts && node --test evals/evaluate.test.mjs",
+    "test:e2e": "pnpm run build && playwright test",
     "eval": "node evals/run.mjs",
     "eval:retrieval": "pnpm ingest && node evals/retrieval.mjs"
   },
@@ -19,6 +20,7 @@
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.26.0",
+    "@playwright/test": "^1.61.1",
     "@types/node": "^22.10.2",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",

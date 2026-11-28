@@ -108,12 +108,12 @@ jobs:
 
       - name: Resolve Playwright version
         id: playwright
-        if: needs.changes.outputs.portfolio == 'true' || needs.changes.outputs.diary == 'true'
+        if: needs.changes.outputs.portfolio == 'true' || needs.changes.outputs.diary == 'true' || needs.changes.outputs.agent == 'true'
         run: echo "version=$(pnpm --filter portfolio-app exec node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
 
       - name: Cache Playwright browser
         id: playwright-cache
-        if: needs.changes.outputs.portfolio == 'true' || needs.changes.outputs.diary == 'true'
+        if: needs.changes.outputs.portfolio == 'true' || needs.changes.outputs.diary == 'true' || needs.changes.outputs.agent == 'true'
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
@@ -122,13 +122,13 @@ jobs:
       # The cache holds the browser binaries, not the apt system libraries, so always install deps.
       - name: Install Playwright browser (cached)
         if: |
-          (needs.changes.outputs.portfolio == 'true' || needs.changes.outputs.diary == 'true')
+          (needs.changes.outputs.portfolio == 'true' || needs.changes.outputs.diary == 'true' || needs.changes.outputs.agent == 'true')
           && steps.playwright-cache.outputs.cache-hit == 'true'
         run: pnpm --filter portfolio-app exec playwright install-deps chromium
 
       - name: Install Playwright browser (full)
         if: |
-          (needs.changes.outputs.portfolio == 'true' || needs.changes.outputs.diary == 'true')
+          (needs.changes.outputs.portfolio == 'true' || needs.changes.outputs.diary == 'true' || needs.changes.outputs.agent == 'true')
           && steps.playwright-cache.outputs.cache-hit != 'true'
         run: pnpm --filter portfolio-app exec playwright install --with-deps chromium
 
@@ -140,6 +140,10 @@ jobs:
         if: needs.changes.outputs.diary == 'true'
         run: pnpm --filter diary-app exec playwright test
 
+      - name: Run agent browser smoke tests
+        if: needs.changes.outputs.agent == 'true'
+        run: pnpm --filter personal-agent exec playwright test
+
       - name: Upload browser test results
         if: failure()
         uses: actions/upload-artifact@v7
@@ -148,6 +152,7 @@ jobs:
           path: |
             apps/portfolio/test-results/
             apps/diary/test-results/
+            apps/agent/test-results/
           if-no-files-found: ignore
           retention-days: 7
 
