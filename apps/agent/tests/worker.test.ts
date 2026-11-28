@@ -330,6 +330,16 @@ describe("public endpoint protections", () => {
     expect((await worker.fetch(request(valid), env)).status).toBe(403);
     siteverify.mockRejectedValueOnce(new TypeError("network down"));
     expect((await worker.fetch(request(valid), env)).status).toBe(503);
+    // A wrong secret is a server fault: report it as unavailable and say why in the logs.
+    siteverify.mockResolvedValueOnce(
+      Response.json({ success: false, "error-codes": ["invalid-input-secret"] }, { status: 400 }),
+    );
+    expect((await worker.fetch(request(valid), env)).status).toBe(503);
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining("invalid-input-secret"));
+    siteverify.mockResolvedValueOnce(
+      Response.json({ success: false, "error-codes": ["invalid-input-response"] }),
+    );
+    expect((await worker.fetch(request(valid), env)).status).toBe(403);
     expect(modelCalls(env.AI.run)).toHaveLength(0);
     expect((await worker.fetch(request(valid), env)).status).toBe(200);
     const form = siteverify.mock.calls.at(-1)?.[1]?.body as FormData;

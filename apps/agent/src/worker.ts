@@ -154,27 +154,34 @@ async function verifyTurnstile(token: string, ip: string, secret: string, hostna
   body.append("secret", secret);
   body.append("response", token);
   if (ip) body.append("remoteip", ip);
+  let result: { success?: unknown; action?: unknown; hostname?: unknown; "error-codes"?: unknown };
   try {
     const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
       method: "POST",
       body,
       signal: AbortSignal.timeout(5000),
     });
-    if (!response.ok) return "unavailable";
-    const result = (await response.json()) as {
-      success?: unknown;
-      action?: unknown;
-      hostname?: unknown;
-    };
-    if (result.success !== true) return false;
-    // Cloudflare's test keys return no action. Real tokens must come from this site's chat widget.
-    return (
-      result.action === undefined ||
-      (result.action === TURNSTILE_ACTION && result.hostname === hostname)
+    result = await response.json();
+  } catch (error) {
+    console.error(
+      `Turnstile verification failed: ${error instanceof Error ? error.name : "error"}`,
     );
-  } catch {
     return "unavailable";
   }
+  if (result.success !== true) {
+    const codes = Array.isArray(result["error-codes"]) ? result["error-codes"].map(String) : [];
+    // A rejected secret or a Turnstile fault is our problem, not the visitor's token.
+    if (codes.some((code) => code.endsWith("-secret") || code === "internal-error")) {
+      console.error(`Turnstile rejected the verification request: ${codes.join(", ")}`);
+      return "unavailable";
+    }
+    return false;
+  }
+  // Cloudflare's test keys return no action. Real tokens must come from this site's chat widget.
+  return (
+    result.action === undefined ||
+    (result.action === TURNSTILE_ACTION && result.hostname === hostname)
+  );
 }
 
 /** Reject a request before any model work unless it is valid, within limits and verified. */
