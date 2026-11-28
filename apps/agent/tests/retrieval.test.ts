@@ -52,4 +52,48 @@ describe("knowledge retrieval", () => {
     expect(result.mode).toBe("keyword");
     expect(result.evidence.map((doc) => doc.id)).toContain("resume-4");
   });
+
+  it("accepts an observed 0.70 semantic score by default and permits a stricter cutoff", async () => {
+    const document = documents.find((doc) => doc.id === "resume-4")!;
+    const env = {
+      AI: { run: vi.fn().mockResolvedValue({ data: [[0.1, 0.2]] }) },
+      VECTOR_INDEX: {
+        query: vi.fn().mockResolvedValue({
+          matches: [
+            {
+              id: `${document.id}-0`,
+              score: 0.7,
+              metadata: {
+                sourceId: document.id,
+                hash: document.hash,
+                title: document.title,
+                section: document.section,
+                model: EMBEDDING_MODEL,
+                chunkIndex: 0,
+              },
+            },
+          ],
+        }),
+      },
+    };
+    expect((await retrieveEvidence("Which organization employed Ryan?", "", env)).mode).toBe(
+      "hybrid",
+    );
+    expect(
+      (
+        await retrieveEvidence("Which organization employed Ryan?", "", {
+          ...env,
+          VECTOR_SCORE_THRESHOLD: "0.75",
+        })
+      ).mode,
+    ).toBe("keyword");
+    expect(
+      (
+        await retrieveEvidence("Which organization employed Ryan?", "", {
+          ...env,
+          VECTOR_SCORE_THRESHOLD: "invalid",
+        })
+      ).mode,
+    ).toBe("hybrid");
+  });
 });

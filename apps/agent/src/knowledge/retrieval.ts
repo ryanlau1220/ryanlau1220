@@ -6,6 +6,7 @@ export const EMBEDDING_MODEL = "@cf/baai/bge-base-en-v1.5";
 
 type Match = { id: string; score: number; metadata?: Record<string, unknown> };
 export type RetrievalEnvironment = {
+  VECTOR_SCORE_THRESHOLD?: string;
   AI?: { run: (model: string, input: { text: string[] }) => Promise<unknown> };
   VECTOR_INDEX?: {
     query: (
@@ -28,6 +29,12 @@ export async function retrieveEvidence(
   if (!env.AI || !env.VECTOR_INDEX) return { evidence: keyword, mode: "keyword" };
 
   try {
+    const configuredThreshold = env.VECTOR_SCORE_THRESHOLD?.trim();
+    const parsedThreshold = configuredThreshold ? Number(configuredThreshold) : NaN;
+    const threshold =
+      Number.isFinite(parsedThreshold) && parsedThreshold >= -1 && parsedThreshold <= 1
+        ? parsedThreshold
+        : 0.6;
     const followup = /\b(it|its|they|them|that|those|he|his|there)\b/i.test(question);
     const query = followup && priorQuestion ? `${priorQuestion}\n${question}` : question;
     const response = (await env.AI.run(EMBEDDING_MODEL, { text: [query] })) as {
@@ -57,7 +64,8 @@ export async function retrieveEvidence(
         Number.isSafeInteger(chunkIndex) &&
         chunkIndex >= 0 &&
         match.id === `${document.id}-${chunkIndex}` &&
-        match.score >= 0.75 &&
+        Number.isFinite(match.score) &&
+        match.score >= threshold &&
         !semantic.some((doc) => doc.id === document.id)
       ) {
         const sourceText = `${document.title}\n${document.section}\n${document.content}`;
