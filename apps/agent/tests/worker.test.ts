@@ -155,7 +155,10 @@ describe("chat endpoint", () => {
     );
     expect(stream.trim().split("\n\n").at(-1)).toMatch(/^event: error/);
     expect(stream).not.toContain("internal provider detail");
-    expect(console.error).toHaveBeenCalledWith(expect.stringContaining("3036"));
+    expect(console.error).toHaveBeenCalledWith("Answer generation failed.");
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(
+      "internal provider detail",
+    );
   });
   it("rejects an answer containing a mix of valid and invented citation IDs", async () => {
     const env = environment({
@@ -280,6 +283,13 @@ describe("chat endpoint", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toContain("no-store");
     expect(body).not.toContain("You answer questions about Ryan using ONLY");
+  });
+  it("does not log visitor text echoed by malformed model output", async () => {
+    const sensitive = "private-visitor-text-45";
+    const env = environment({ response: `{"answer":"${sensitive}", broken}` });
+    expect((await worker.fetch(request(valid), env)).status).toBe(503);
+    expect(console.error).toHaveBeenCalledWith("Answer invalid JSON.");
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(sensitive);
   });
 });
 

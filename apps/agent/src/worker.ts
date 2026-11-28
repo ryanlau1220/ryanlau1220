@@ -163,17 +163,18 @@ async function verifyTurnstile(token: string, ip: string, secret: string, hostna
       signal: AbortSignal.timeout(5000),
     });
     result = await response.json();
-  } catch (error) {
-    console.error(
-      `Turnstile verification failed: ${error instanceof Error ? error.name : "error"}`,
-    );
+  } catch {
+    console.error("Turnstile verification unavailable.");
     return "unavailable";
   }
   if (result.success !== true) {
     const codes = Array.isArray(result["error-codes"]) ? result["error-codes"].map(String) : [];
     // A rejected secret or a Turnstile fault is our problem, not the visitor's token.
-    if (codes.some((code) => code.endsWith("-secret") || code === "internal-error")) {
-      console.error(`Turnstile rejected the verification request: ${codes.join(", ")}`);
+    const serverErrors = codes.filter((code) =>
+      ["missing-input-secret", "invalid-input-secret", "internal-error"].includes(code),
+    );
+    if (serverErrors.length) {
+      console.error(`Turnstile rejected the verification request: ${serverErrors.join(", ")}`);
       return "unavailable";
     }
     return false;
@@ -316,11 +317,9 @@ async function answer(
     raw = await step(GENERATION, () =>
       generate(env, system, messages.slice(-CONTEXT_MESSAGES), signal),
     );
-  } catch (error) {
-    if (!signal?.aborted)
-      console.error(
-        `Answer generation failed: ${error instanceof Error ? error.message.slice(0, 200) : "unknown error"}`,
-      );
+  } catch {
+    // Provider errors may contain the prompt or a visitor's question.
+    if (!signal?.aborted) console.error("Answer generation failed.");
     return json(
       { error: "The agent couldn't produce an answer right now. Please try again." },
       503,
@@ -336,9 +335,9 @@ async function answer(
       "Answer failed citation checks",
     );
   } catch (error) {
-    // Model output can echo visitor input, so only the failure reason is logged.
+    // JSON parser errors may quote invalid model output, including visitor input.
     console.error(
-      `Answer validation failed: ${error instanceof Error ? error.message : "unknown error"}`,
+      error instanceof SyntaxError ? "Answer invalid JSON." : "Answer validation failed.",
     );
     return json({ error: "The agent couldn't produce a verified answer. Please try again." }, 503);
   }
