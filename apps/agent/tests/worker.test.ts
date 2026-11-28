@@ -33,6 +33,18 @@ describe("chat endpoint", () => {
     expect(response.status).toBe(200);
     expect(body.citations.map((citation) => citation.id)).toEqual(["resume-4"]);
   });
+  it("records only the steps performed for a supported answer", async () => {
+    const env = environment({
+      response: JSON.stringify({
+        answer: "Ryan worked at First Pavilion.",
+        citations: ["resume-4"],
+      }),
+    });
+    const response = await worker.fetch(request(valid), env);
+    const body = (await response.json()) as { events: { type: string; elapsedMs: number }[] };
+    expect(body.events.map((event) => event.type)).toEqual(["retrieval", "model", "validation"]);
+    expect(body.events.every((event) => event.elapsedMs >= 0)).toBe(true);
+  });
   it("refuses unsupported questions without calling the model", async () => {
     const env = environment({});
     const response = await worker.fetch(
@@ -55,5 +67,66 @@ describe("chat endpoint", () => {
       response: JSON.stringify({ answer: "Unsupported claim", citations: ["invented"] }),
     });
     expect((await worker.fetch(request(valid), env)).status).toBe(503);
+  });
+  it("returns a safe refusal when the model reports no citations", async () => {
+    const env = environment({
+      response: JSON.stringify({ answer: "Unverified model response", citations: [] }),
+    });
+    const response = await worker.fetch(request(valid), env);
+    const body = (await response.json()) as {
+      answer: string;
+      grounded: boolean;
+      citations: unknown[];
+    };
+    expect(response.status).toBe(200);
+    expect(body.grounded).toBe(false);
+    expect(body.citations).toEqual([]);
+    expect(body.answer).not.toContain("Unverified model response");
+  });
+  it("rejects oversized streamed bodies even when Content-Length is missing", async () => {
+    const env = environment({});
+    const input = JSON.stringify({ messages: [{ role: "user", content: "x".repeat(16000) }] });
+    const response = await worker.fetch(
+      new Request("http://localhost:3002/api/chat", {
+        method: "POST",
+        headers: { origin: "http://localhost:3002", "content-type": "application/json" },
+        body: input,
+      }),
+      env,
+    );
+    expect(response.status).toBe(413);
+    expect(env.AI.run).not.toHaveBeenCalled();
+  });
+  it("rejects invalid JSON and disallowed content types before calling the model", async () => {
+    const env = environment({});
+    const malformed = await worker.fetch(
+      new Request("http://localhost:3002/api/chat", {
+        method: "POST",
+        headers: { origin: "http://localhost:3002", "content-type": "application/json" },
+        body: "{",
+      }),
+      env,
+    );
+    expect(malformed.status).toBe(400);
+    const text = await worker.fetch(
+      new Request("http://localhost:3002/api/chat", {
+        method: "POST",
+        headers: { origin: "http://localhost:3002", "content-type": "text/plain" },
+        body: "{}",
+      }),
+      env,
+    );
+    expect(text.status).toBe(415);
+    expect(env.AI.run).not.toHaveBeenCalled();
+  });
+  it("returns non-cacheable responses without exposing the system prompt", async () => {
+    const env = environment({
+      response: JSON.stringify({ answer: "Ryan developed Go services.", citations: ["resume-4"] }),
+    });
+    const response = await worker.fetch(request(valid), env);
+    const body = await response.text();
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    expect(body).not.toContain("You answer questions about Ryan using ONLY");
   });
 });

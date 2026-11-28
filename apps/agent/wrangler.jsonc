@@ -5,5 +5,7 @@
   "compatibility_date": "2025-09-02",
   "compatibility_flags": ["nodejs_compat"],
   "assets": { "binding": "ASSETS", "not_found_handling": "single-page-application" },
-  "ai": { "binding": "AI", "remote": true }
+  "ai": { "binding": "AI", "remote": true },
+  // Set to "true" to use the experimental in-memory Pi adapter.
+  "vars": { "USE_PI": "false" }
 }
