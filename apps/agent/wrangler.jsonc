@@ -5,6 +5,9 @@
   "compatibility_date": "2025-09-02",
   // enable_request_signal lets the Worker stop model calls when a client disconnects.
   "compatibility_flags": ["nodejs_compat", "enable_request_signal"],
+  "routes": [{ "pattern": "agent.ryanlau1220.dev", "custom_domain": true }],
+  // Serve only on the custom domain, where the Turnstile widget's hostname check applies.
+  "workers_dev": false,
   "assets": { "binding": "ASSETS", "not_found_handling": "single-page-application" },
   "ai": { "binding": "AI", "remote": true },
   // Vectorize has no local simulation, so development also reads the real index.
@@ -22,5 +25,8 @@
     // Answer model calls go through this AI Gateway, which caps them account-wide
     // (configured in the dashboard: 100 requests per hour, sliding; logs and cache off).
     "AI_GATEWAY_ID": "my-agent"
-  }
+  },
+  // Errors are logged without visitor text. Invocation logs are off because they record
+  // request details for every visitor.
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } }
 }
