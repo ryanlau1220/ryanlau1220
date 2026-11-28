@@ -135,7 +135,11 @@ export function createVerifier(container: HTMLElement, sitekey: string): Verifie
 
 let shared: Promise<Verifier> | undefined;
 /** The page's verifier, created on first use with the site key the Worker serves. */
-export function pageVerifier(container: HTMLElement | null): Promise<Verifier> {
+export function pageVerifier(
+  container: HTMLElement | null,
+  signal?: AbortSignal,
+): Promise<Verifier> {
+  if (signal?.aborted) return Promise.reject(new DOMException("Aborted", "AbortError"));
   if (!shared)
     shared = fetch("/api/config")
       .then((response) => response.json())
@@ -150,5 +154,21 @@ export function pageVerifier(container: HTMLElement | null): Promise<Verifier> {
           ? error
           : new Error("Couldn't reach the agent. Check your connection and try again.");
       });
-  return shared;
+  if (!signal) return shared;
+  // A visitor may stop before configuration arrives. Cancel their wait without
+  // aborting the shared initialization used by the next request.
+  return new Promise((resolve, reject) => {
+    const abort = () => reject(new DOMException("Aborted", "AbortError"));
+    signal.addEventListener("abort", abort, { once: true });
+    shared!.then(
+      (verifier) => {
+        signal.removeEventListener("abort", abort);
+        resolve(verifier);
+      },
+      (error: unknown) => {
+        signal.removeEventListener("abort", abort);
+        reject(error);
+      },
+    );
+  });
 }

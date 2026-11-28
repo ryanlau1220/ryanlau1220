@@ -26,6 +26,18 @@ const flush = async () => {
 const container = {} as HTMLElement;
 
 describe("Turnstile verifier", () => {
+  it("allows cancellation while waiting for shared site configuration", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
+    const { pageVerifier } = await import("../src/turnstile");
+    const controller = new AbortController();
+    const pending = pageVerifier(container, controller.signal);
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+  });
+
   it("rejects an already-aborted request without waiting for the widget", async () => {
     const { createVerifier } = await import("../src/turnstile");
     const verifier = createVerifier(container, "site-key");

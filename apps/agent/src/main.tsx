@@ -154,9 +154,9 @@ function App() {
     setSelectedEventId(null);
     try {
       setVerifying(true);
-      const turnstileToken = await (await pageVerifier(turnstileRef.current)).token(
-        controller.signal,
-      );
+      const turnstileToken = await (
+        await pageVerifier(turnstileRef.current, controller.signal)
+      ).token(controller.signal);
       setVerifying(false);
       let response: Response;
       try {
