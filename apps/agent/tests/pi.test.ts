@@ -39,6 +39,33 @@ describe("non-durable Pi adapter", () => {
     expect(sent).toContain("What does he build?");
     expect(body?.tools).toBeUndefined();
   });
+  it("aborts the model request when the caller's signal fires", async () => {
+    let seen: AbortSignal | undefined;
+    let started!: () => void;
+    const running = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    const binding = {
+      run: (_model: string, _input: unknown, options?: { signal?: AbortSignal }) =>
+        new Promise((_resolve, reject) => {
+          seen = options?.signal;
+          seen?.addEventListener("abort", () => reject(new Error("aborted")));
+          started();
+        }),
+    };
+    const caller = new AbortController();
+    const pending = generateWithPi({
+      binding: binding as never,
+      model,
+      system: "test",
+      messages: [{ role: "user", content: "hi" }],
+      signal: caller.signal,
+    });
+    await running;
+    caller.abort();
+    await expect(pending).rejects.toThrow();
+    expect(seen?.aborted).toBe(true);
+  });
   it("fails closed on provider errors", async () => {
     const binding = { run: async () => new Response("unavailable", { status: 503 }) };
     await expect(

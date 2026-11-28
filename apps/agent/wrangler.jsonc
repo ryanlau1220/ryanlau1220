@@ -3,7 +3,8 @@
   "name": "ryan-personal-agent",
   "main": "src/worker.ts",
   "compatibility_date": "2025-09-02",
-  "compatibility_flags": ["nodejs_compat"],
+  // enable_request_signal lets the Worker stop model calls when a client disconnects.
+  "compatibility_flags": ["nodejs_compat", "enable_request_signal"],
   "assets": { "binding": "ASSETS", "not_found_handling": "single-page-application" },
   "ai": { "binding": "AI", "remote": true },
   // Set to "true" to use the experimental in-memory Pi adapter.

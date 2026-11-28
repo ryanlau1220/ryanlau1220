@@ -65,6 +65,58 @@ describe("chat endpoint", () => {
     ]);
     expect(frames.at(-1)).toMatch(/^event: result/);
   });
+  it("stops the model call when the visitor disconnects from the stream", async () => {
+    let signal: AbortSignal | undefined;
+    const env = {
+      AI: {
+        run: vi.fn(
+          (_model: string, _input: unknown, options?: { signal?: AbortSignal }) =>
+            new Promise((_resolve, reject) => {
+              signal = options?.signal;
+              signal?.addEventListener("abort", () => reject(new Error("aborted")));
+            }),
+        ),
+      },
+      ASSETS: { fetch: vi.fn() },
+    };
+    const req = request(valid);
+    req.headers.set("accept", "text/event-stream");
+    const reader = (await worker.fetch(req, env)).body!.getReader();
+    await vi.waitFor(() => expect(env.AI.run).toHaveBeenCalled());
+    expect(signal?.aborted).toBe(false);
+    await reader.cancel();
+    expect(signal?.aborted).toBe(true);
+    expect(console.error).not.toHaveBeenCalled();
+  });
+  it("stops the model call when a JSON client disconnects", async () => {
+    let signal: AbortSignal | undefined;
+    const env = {
+      AI: {
+        run: vi.fn(
+          (_model: string, _input: unknown, options?: { signal?: AbortSignal }) =>
+            new Promise((_resolve, reject) => {
+              signal = options?.signal;
+              signal?.addEventListener("abort", () => reject(new Error("aborted")));
+            }),
+        ),
+      },
+      ASSETS: { fetch: vi.fn() },
+    };
+    const client = new AbortController();
+    const pending = worker.fetch(
+      new Request("http://localhost:3002/api/chat", {
+        method: "POST",
+        headers: { origin: "http://localhost:3002", "content-type": "application/json" },
+        body: JSON.stringify({ messages: valid }),
+        signal: client.signal,
+      }),
+      env,
+    );
+    await vi.waitFor(() => expect(env.AI.run).toHaveBeenCalled());
+    client.abort();
+    expect((await pending).status).toBe(503);
+    expect(signal?.aborted).toBe(true);
+  });
   it("reports a failed step without exposing provider error details", async () => {
     const env = {
       AI: { run: vi.fn().mockRejectedValue(new Error("3036: internal provider detail")) },

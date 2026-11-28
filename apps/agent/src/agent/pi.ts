@@ -10,10 +10,12 @@ export async function generateWithPi(options: {
   model: string;
   system: string;
   messages: ChatMessage[];
+  signal?: AbortSignal;
 }): Promise<string> {
   if (!options.messages.length || options.messages.at(-1)?.role !== "user") {
     throw new Error("Pi requires a final user message");
   }
+  if (options.signal?.aborted) throw new Error("Pi request was aborted");
   const ai = createAI({ binding: options.binding });
   const now = Date.now();
   const previous: AgentMessage[] = options.messages.slice(0, -1).map((message) =>
@@ -48,7 +50,14 @@ export async function generateWithPi(options: {
     streamFn: (model, context, streamOptions) =>
       ai.streamFn(model, context, { ...streamOptions, maxTokens: 650, temperature: 0.1 }),
   });
-  await agent.prompt(options.messages.at(-1)!.content);
+  // The agent passes its own signal to the model request, so aborting it stops generation.
+  const abort = () => agent.abort();
+  options.signal?.addEventListener("abort", abort, { once: true });
+  try {
+    await agent.prompt(options.messages.at(-1)!.content);
+  } finally {
+    options.signal?.removeEventListener("abort", abort);
+  }
   const reply = agent.state.messages.at(-1);
   if (
     agent.state.errorMessage ||
