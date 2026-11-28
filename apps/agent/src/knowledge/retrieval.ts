@@ -12,7 +12,7 @@ type Embedder = {
   run: (
     model: string,
     input: { text: string[] },
-    options?: { gateway?: { id: string } },
+    options?: { gateway?: { id: string }; signal?: AbortSignal },
   ) => Promise<unknown>;
 };
 type Match = { id: string; score: number; metadata?: Record<string, unknown> };
@@ -52,15 +52,24 @@ let memoryVectors: number[][] | undefined;
 
 type Scored = { chunk: Chunk; score: number };
 
-async function embed(ai: Embedder, texts: string[], gateway?: string): Promise<number[][]> {
+async function embed(
+  ai: Embedder,
+  texts: string[],
+  gateway?: string,
+  signal?: AbortSignal,
+): Promise<number[][]> {
   const vectors: number[][] = [];
   for (let offset = 0; offset < texts.length; offset += BATCH_SIZE) {
+    signal?.throwIfAborted();
     const batch = texts.slice(offset, offset + BATCH_SIZE);
     const response = (await ai.run(
       EMBEDDING_MODEL,
       { text: batch },
-      gateway ? { gateway: { id: gateway } } : undefined,
+      gateway || signal
+        ? { ...(gateway ? { gateway: { id: gateway } } : {}), ...(signal ? { signal } : {}) }
+        : undefined,
     )) as { data?: unknown };
+    signal?.throwIfAborted();
     const data = response?.data;
     if (!Array.isArray(data) || data.length !== batch.length || !data.every(isEmbedding))
       throw new Error("Invalid embedding response");
@@ -70,12 +79,19 @@ async function embed(ai: Embedder, texts: string[], gateway?: string): Promise<n
 }
 
 /** Exact search over the approved chunks, which are embedded once per Worker instance. */
-async function searchMemory(ai: Embedder, vector: number[], gateway?: string): Promise<Scored[]> {
+async function searchMemory(
+  ai: Embedder,
+  vector: number[],
+  gateway?: string,
+  signal?: AbortSignal,
+): Promise<Scored[]> {
+  signal?.throwIfAborted();
   if (!memoryVectors)
     memoryVectors = await embed(
       ai,
       chunks.map((chunk) => chunk.text),
       gateway,
+      signal,
     );
   const vectors = memoryVectors;
   return chunks.map((chunk, index) => ({ chunk, score: cosine(vector, vectors[index]) }));
@@ -85,19 +101,28 @@ async function searchMemory(ai: Embedder, vector: number[], gateway?: string): P
  * Use Vectorize only when every match was built from the sources deployed with this Worker.
  * Text and links always come from the approved sources, never from the index.
  */
-async function searchIndex(index: VectorIndex, vector: number[]): Promise<Scored[] | undefined> {
+async function searchIndex(
+  index: VectorIndex,
+  vector: number[],
+  signal?: AbortSignal,
+): Promise<Scored[] | undefined> {
+  signal?.throwIfAborted();
   if (!version) version = corpusVersion(chunks);
   const deployed = await version;
+  signal?.throwIfAborted();
   // Validate the entire expected corpus, not only top matches: a newly deployed
   // corpus can otherwise appear current while missing its most relevant chunks.
   for (let offset = 0; offset < chunks.length; offset += 20) {
+    signal?.throwIfAborted();
     const expected = chunks.slice(offset, offset + 20);
     const found = await index.getByIds(expected.map((chunk) => chunk.id));
+    signal?.throwIfAborted();
     const byId = new Map(found.map((item) => [item.id, item]));
     if (expected.some((chunk) => byId.get(chunk.id)?.metadata?.corpus !== deployed))
       return undefined;
   }
   const { matches } = await index.query(vector, { topK: 20, returnMetadata: "all" });
+  signal?.throwIfAborted();
   const scored: Scored[] = [];
   for (const match of matches) {
     const chunk = chunksById.get(match.id);
@@ -113,7 +138,9 @@ export async function retrieveEvidence(
   question: string,
   priorQuestion = "",
   env: RetrievalEnvironment = {},
+  signal?: AbortSignal,
 ): Promise<Retrieval> {
+  signal?.throwIfAborted();
   const keyword = retrieve(question, priorQuestion);
   if (!env.AI) return { evidence: keyword, mode: "keyword" };
   const configured = Number(env.VECTOR_SCORE_THRESHOLD?.trim() || Number.NaN);
@@ -128,21 +155,25 @@ export async function retrieveEvidence(
   let index: Retrieval["index"];
   let note: string | undefined;
   try {
-    const [vector] = await embed(env.AI, [query], env.AI_GATEWAY_ID);
+    const [vector] = await embed(env.AI, [query], env.AI_GATEWAY_ID, signal);
     if (env.VECTOR_INDEX) {
       try {
-        scored = await searchIndex(env.VECTOR_INDEX, vector);
+        scored = await searchIndex(env.VECTOR_INDEX, vector, signal);
         if (scored) index = "vectorize";
         else note = "index out of date";
-      } catch {
+      } catch (error) {
+        signal?.throwIfAborted();
+        if (error instanceof Error && error.name === "AbortError") throw error;
         note = "index unavailable";
       }
     }
     if (!scored) {
-      scored = await searchMemory(env.AI, vector, env.AI_GATEWAY_ID);
+      scored = await searchMemory(env.AI, vector, env.AI_GATEWAY_ID, signal);
       index = "memory";
     }
-  } catch {
+  } catch (error) {
+    signal?.throwIfAborted();
+    if (error instanceof Error && error.name === "AbortError") throw error;
     // Keyword search still answers if the embedding model is unavailable.
     return { evidence: keyword, mode: "keyword", note: "semantic search unavailable" };
   }

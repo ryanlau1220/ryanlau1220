@@ -293,7 +293,7 @@ async function answer(
   }
   const { evidence } = await step(
     RETRIEVAL,
-    () => retrieveEvidence(question, previous, env),
+    () => retrieveEvidence(question, previous, env, signal),
     describeRetrieval,
   );
   if (!evidence.length)

@@ -152,6 +152,46 @@ describe("knowledge retrieval", () => {
       gateway: { id: "budget" },
     });
   });
+  it("does not begin retrieval when the request is already aborted", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const AI = embedder();
+    await expect(retrieveEvidence(QUESTION, "", { AI }, controller.signal)).rejects.toMatchObject({
+      name: "AbortError",
+    });
+    expect(AI.run).not.toHaveBeenCalled();
+  });
+  it("passes the cancellation signal to Workers AI and does not fall back after abort", async () => {
+    const controller = new AbortController();
+    const AI = {
+      run: vi.fn(async () => {
+        controller.abort();
+        throw new DOMException("Aborted", "AbortError");
+      }),
+    };
+    await expect(
+      retrieveEvidence(QUESTION, "", { AI, AI_GATEWAY_ID: "budget" }, controller.signal),
+    ).rejects.toMatchObject({ name: "AbortError" });
+    expect(AI.run).toHaveBeenCalledWith(expect.any(String), expect.any(Object), {
+      gateway: { id: "budget" },
+      signal: controller.signal,
+    });
+  });
+  it("does not query or build fallback vectors when cancelled during index verification", async () => {
+    const controller = new AbortController();
+    const AI = embedder();
+    const query = vi.fn();
+    const VECTOR_INDEX = indexFor(query);
+    VECTOR_INDEX.getByIds.mockImplementation(async () => {
+      controller.abort();
+      return [];
+    });
+    await expect(
+      retrieveEvidence(QUESTION, "", { AI, VECTOR_INDEX }, controller.signal),
+    ).rejects.toMatchObject({ name: "AbortError" });
+    expect(query).not.toHaveBeenCalled();
+    expect(AI.run).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("chunking", () => {
