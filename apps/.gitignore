@@ -21,3 +21,4 @@ references/
 test-results/
 playwright-report/
 blob-report/
+tmp/
