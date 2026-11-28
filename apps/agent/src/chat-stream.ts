@@ -1,4 +1,4 @@
-type StreamStatus = {
+export type StreamStatus = {
   id: string;
   type: string;
   label: string;
@@ -6,16 +6,75 @@ type StreamStatus = {
   elapsedMs?: number;
   detail?: string;
 };
+export type Citation = { id: string; title: string; section: string; url: string };
+export type Evidence = Citation & { content: string; hash: string };
+export type Answer = {
+  answer: string;
+  citations: Citation[];
+  evidence: Evidence[];
+  model: string;
+  elapsedMs: number;
+  grounded: boolean;
+  events?: StreamStatus[];
+};
+
+type Fields = Record<string, unknown>;
+const isObject = (value: unknown): value is Fields => !!value && typeof value === "object";
+const isString = (value: unknown): value is string => typeof value === "string";
+export const isStatus = (value: unknown): value is StreamStatus =>
+  isObject(value) &&
+  isString(value.id) &&
+  isString(value.type) &&
+  isString(value.label) &&
+  (value.status === "started" || value.status === "completed" || value.status === "failed") &&
+  (value.elapsedMs === undefined || typeof value.elapsedMs === "number") &&
+  (value.detail === undefined || isString(value.detail));
+const isCitation = (value: unknown): value is Citation =>
+  isObject(value) &&
+  isString(value.id) &&
+  isString(value.title) &&
+  isString(value.section) &&
+  isString(value.url) &&
+  value.url.startsWith("https://");
+/** The UI renders every field of an answer, so anything else is rejected. */
+export const isAnswer = (value: unknown): value is Answer =>
+  isObject(value) &&
+  isString(value.answer) &&
+  Array.isArray(value.citations) &&
+  value.citations.every(isCitation) &&
+  Array.isArray(value.evidence) &&
+  value.evidence.every(
+    (item) =>
+      isCitation(item) && isString((item as Fields).content) && isString((item as Fields).hash),
+  ) &&
+  isString(value.model) &&
+  typeof value.elapsedMs === "number" &&
+  typeof value.grounded === "boolean" &&
+  (value.events === undefined || (Array.isArray(value.events) && value.events.every(isStatus)));
+
+const errorText = (data: unknown) =>
+  isObject(data) && isString(data.error) && data.error.trim() ? data.error : undefined;
+const unavailable = (status: number) =>
+  `The agent is unavailable (HTTP ${status}). Please try again.`;
+const MALFORMED = "The agent sent a malformed response. Please try again.";
+const INCOMPLETE = "The agent sent an incomplete answer. Please try again.";
 
 /** Consume only complete, validated answers; progress never contains model tokens. */
 export async function readChatResponse<T>(
   response: Response,
   onStatus: (event: StreamStatus) => void,
+  isResult: (data: unknown) => data is T,
 ): Promise<T> {
   if (!response.ok || !response.headers.get("content-type")?.includes("text/event-stream")) {
-    const data = await response.json();
-    if (!response.ok) throw new Error(data?.error || "Something went wrong.");
-    return data as T;
+    let data: unknown;
+    try {
+      data = await response.json();
+    } catch {
+      throw new Error(response.ok ? MALFORMED : unavailable(response.status));
+    }
+    if (!response.ok) throw new Error(errorText(data) ?? unavailable(response.status));
+    if (!isResult(data)) throw new Error(INCOMPLETE);
+    return data;
   }
   if (!response.body) throw new Error("The response stream is unavailable.");
   const reader = response.body.getReader();
@@ -30,30 +89,28 @@ export async function readChatResponse<T>(
       if (line.startsWith("data:")) lines.push(line.slice(5).trimStart());
     }
     if (!lines.length) return;
-    const data: unknown = JSON.parse(lines.join("\n"));
-    if (name === "error") {
-      const error = data as { error?: unknown };
-      throw new Error(typeof error?.error === "string" ? error.error : "Something went wrong.");
+    let data: unknown;
+    try {
+      data = JSON.parse(lines.join("\n"));
+    } catch {
+      throw new Error(MALFORMED);
     }
-    if (name === "result") result = data as T;
-    if (
-      name === "status" &&
-      data &&
-      typeof data === "object" &&
-      "label" in data &&
-      typeof data.label === "string" &&
-      "id" in data &&
-      typeof data.id === "string" &&
-      "type" in data &&
-      typeof data.type === "string" &&
-      "status" in data &&
-      (data.status === "started" || data.status === "completed" || data.status === "failed")
-    )
-      onStatus(data as StreamStatus);
+    if (name === "error") throw new Error(errorText(data) ?? "Something went wrong.");
+    if (name === "result") {
+      if (!isResult(data)) throw new Error(INCOMPLETE);
+      result = data;
+    }
+    if (name === "status" && isStatus(data)) onStatus(data);
   };
   try {
     while (true) {
-      const { done, value } = await reader.read();
+      let chunk: ReadableStreamReadResult<Uint8Array>;
+      try {
+        chunk = await reader.read();
+      } catch {
+        throw new Error("The connection to the agent was interrupted. Please try again.");
+      }
+      const { done, value } = chunk;
       buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
       if (buffer.length > 262144) throw new Error("The response stream is too large.");
       let end = /\r?\n\r?\n/.exec(buffer);
@@ -66,6 +123,10 @@ export async function readChatResponse<T>(
     }
     if (result === undefined) throw new Error("The response ended before an answer was ready.");
     return result;
+  } catch (error) {
+    // Close the connection so the Worker stops work nobody will read.
+    await reader.cancel().catch(() => undefined);
+    throw error;
   } finally {
     reader.releaseLock();
   }

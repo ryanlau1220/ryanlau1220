@@ -34,30 +34,20 @@ import {
 } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { readChatResponse } from "./chat-stream";
+import { type Answer, isAnswer, readChatResponse, type StreamStatus } from "./chat-stream";
 import { requestHistory } from "./conversation";
 import "./style.css";
 
-type Citation = { id: string; title: string; section: string; url: string };
-type Evidence = Citation & { content: string; hash: string };
-type TraceEvent = {
-  id: string;
-  type: string;
-  label: string;
-  status: "started" | "completed" | "failed";
-  elapsedMs?: number;
-  detail?: string;
-};
-type Answer = {
-  answer: string;
-  citations: Citation[];
-  evidence: Evidence[];
-  model: string;
-  elapsedMs: number;
-  grounded: boolean;
-  events?: TraceEvent[];
-};
 type Message = { role: "user" | "assistant"; content: string; detail?: Answer };
+const isMessage = (value: unknown): value is Message => {
+  if (!value || typeof value !== "object") return false;
+  const { role, content, detail } = value as Partial<Message>;
+  return (
+    (role === "user" || role === "assistant") &&
+    typeof content === "string" &&
+    (detail === undefined || isAnswer(detail))
+  );
+};
 type LeftTab = "Event" | "Request" | "Response";
 type RightTab = "Trace" | "State" | "Artifacts" | "Sessions" | "Eval";
 const leftTabs = [
@@ -81,7 +71,8 @@ const storageKey = "ryan-agent-session-v1";
 function readMessages(): Message[] {
   try {
     const data: unknown = JSON.parse(sessionStorage.getItem(storageKey) ?? "[]");
-    return Array.isArray(data) ? data : [];
+    // Stored data can be stale or edited, and rendering malformed entries would crash the app.
+    return Array.isArray(data) ? data.filter(isMessage) : [];
   } catch {
     return [];
   }
@@ -94,7 +85,7 @@ function App() {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const requestRef = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState<TraceEvent[]>([]);
+  const [progress, setProgress] = useState<StreamStatus[]>([]);
   const [error, setError] = useState("");
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [leftTab, setLeftTab] = useState<LeftTab>("Event");
@@ -155,19 +146,27 @@ function App() {
     setSelectedIndex(null);
     setSelectedEventId(null);
     try {
-      const response = await fetch("/api/chat", {
-        method: "POST",
-        signal: controller.signal,
-        headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-        body: JSON.stringify({ messages: requestHistory(next) }),
-      });
-      const data = await readChatResponse<Answer>(response, (event) =>
-        // A finished step replaces its "started" entry, keeping the order steps began in.
-        setProgress((steps) =>
-          steps.some((step) => step.id === event.id)
-            ? steps.map((step) => (step.id === event.id ? event : step))
-            : [...steps, event],
-        ),
+      let response: Response;
+      try {
+        response = await fetch("/api/chat", {
+          method: "POST",
+          signal: controller.signal,
+          headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+          body: JSON.stringify({ messages: requestHistory(next) }),
+        });
+      } catch {
+        throw new Error("Couldn't reach the agent. Check your connection and try again.");
+      }
+      const data = await readChatResponse(
+        response,
+        (event) =>
+          // A finished step replaces its "started" entry, keeping the order steps began in.
+          setProgress((steps) =>
+            steps.some((step) => step.id === event.id)
+              ? steps.map((step) => (step.id === event.id ? event : step))
+              : [...steps, event],
+          ),
+        isAnswer,
       );
       setMessages((previous) => [
         ...previous,
