@@ -55,4 +55,19 @@ describe("request history", () => {
     expect(history[0].role).toBe("user");
     expect(history.at(-1)?.content).toBe("最后的问题");
   });
+  it("accounts for the verification token when limiting the request body", () => {
+    const token = "t".repeat(2000);
+    const long = "研".repeat(MAX_MESSAGE_CHARS);
+    const history = requestHistory(
+      [
+        { role: "user", content: long },
+        { role: "assistant", content: long },
+        { role: "user", content: long },
+      ],
+      token,
+    );
+    const payload = JSON.stringify({ messages: history, turnstileToken: token });
+    expect(new TextEncoder().encode(payload).byteLength).toBeLessThanOrEqual(MAX_BODY_BYTES);
+    expect(history.at(-1)?.content).toBe(long);
+  });
 });

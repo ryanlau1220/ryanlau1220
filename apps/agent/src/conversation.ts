@@ -8,14 +8,15 @@ export const CONTEXT_MESSAGES = 6;
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 
 const encoder = new TextEncoder();
-const size = (messages: ChatMessage[]) => encoder.encode(JSON.stringify({ messages })).byteLength;
+const size = (messages: ChatMessage[], turnstileToken: string) =>
+  encoder.encode(JSON.stringify({ messages, turnstileToken })).byteLength;
 
 /**
  * Select stored history that always passes request validation. Questions that were
  * stopped or failed (a user turn without a reply) are skipped, long answers are
  * clipped, and the oldest turns are dropped until the request fits.
  */
-export function requestHistory(messages: ChatMessage[]): ChatMessage[] {
+export function requestHistory(messages: ChatMessage[], turnstileToken = ""): ChatMessage[] {
   let history = messages
     .filter(
       (message, index) =>
@@ -25,7 +26,10 @@ export function requestHistory(messages: ChatMessage[]): ChatMessage[] {
     )
     .slice(-CONTEXT_MESSAGES)
     .map(({ role, content }) => ({ role, content: content.slice(0, MAX_MESSAGE_CHARS) }));
-  while (history.length > 1 && (history[0].role !== "user" || size(history) > MAX_BODY_BYTES))
+  while (
+    history.length > 1 &&
+    (history[0].role !== "user" || size(history, turnstileToken) > MAX_BODY_BYTES)
+  )
     history = history.slice(1);
   return history;
 }

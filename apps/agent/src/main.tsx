@@ -183,7 +183,7 @@ function App() {
           method: "POST",
           signal: controller.signal,
           headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-          body: JSON.stringify({ messages: requestHistory(next), turnstileToken }),
+          body: JSON.stringify({ messages: requestHistory(next, turnstileToken), turnstileToken }),
         });
       } catch {
         throw new Error("Couldn't reach the agent. Check your connection and try again.");
