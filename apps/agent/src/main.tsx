@@ -44,7 +44,7 @@ type TraceEvent = {
   id: string;
   type: string;
   label: string;
-  status: "completed" | "failed";
+  status: "started" | "completed" | "failed";
   elapsedMs?: number;
   detail?: string;
 };
@@ -94,7 +94,7 @@ function App() {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const requestRef = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState("");
+  const [progress, setProgress] = useState<TraceEvent[]>([]);
   const [error, setError] = useState("");
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [leftTab, setLeftTab] = useState<LeftTab>("Event");
@@ -151,7 +151,7 @@ function App() {
     setInput("");
     setError("");
     setBusy(true);
-    setProgress("");
+    setProgress([]);
     setSelectedIndex(null);
     setSelectedEventId(null);
     try {
@@ -161,7 +161,14 @@ function App() {
         headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
         body: JSON.stringify({ messages: requestHistory(next) }),
       });
-      const data = await readChatResponse<Answer>(response, (event) => setProgress(event.label));
+      const data = await readChatResponse<Answer>(response, (event) =>
+        // A finished step replaces its "started" entry, keeping the order steps began in.
+        setProgress((steps) =>
+          steps.some((step) => step.id === event.id)
+            ? steps.map((step) => (step.id === event.id ? event : step))
+            : [...steps, event],
+        ),
+      );
       setMessages((previous) => [
         ...previous,
         { role: "assistant", content: data.answer, detail: data },
@@ -177,7 +184,7 @@ function App() {
     } finally {
       requestRef.current = null;
       setBusy(false);
-      setProgress("");
+      setProgress([]);
     }
   }
   function submit(event: FormEvent) {
@@ -322,8 +329,12 @@ function App() {
                     <div className="event-meta">
                       <span>TYPE</span>
                       <code>{selectedEvent?.type ?? "unavailable"}</code>
-                      <span>MODEL</span>
-                      <code>{selected?.model ?? "—"}</code>
+                      {selectedEvent?.type === "model" && (
+                        <>
+                          <span>MODEL</span>
+                          <code>{selected.model}</code>
+                        </>
+                      )}
                       <span>DURATION</span>
                       <code>
                         {selectedEvent?.elapsedMs != null ? `${selectedEvent.elapsedMs} ms` : "—"}
@@ -516,10 +527,36 @@ function App() {
                     </article>
                   ))}
                   {busy && (
-                    <div className="thinking">
-                      <LoaderCircle className="spin" size={16} />{" "}
-                      {progress || "Looking through the sources…"}
-                    </div>
+                    <ol className="thinking" aria-label="Progress">
+                      {progress.length ? (
+                        progress.map((step) => (
+                          <li className={`thinking-step ${step.status}`} key={step.id}>
+                            {step.status === "started" ? (
+                              <LoaderCircle
+                                className="spin step-icon"
+                                size={14}
+                                aria-hidden="true"
+                              />
+                            ) : step.status === "failed" ? (
+                              <X className="step-icon" size={14} aria-hidden="true" />
+                            ) : (
+                              <Check className="step-icon" size={14} aria-hidden="true" />
+                            )}
+                            <span>
+                              {step.label}
+                              {step.status === "started"
+                                ? "…"
+                                : `${step.detail ? ` · ${step.detail}` : ""}${step.elapsedMs != null ? ` · ${step.elapsedMs} ms` : ""}${step.status === "failed" ? " · failed" : ""}`}
+                            </span>
+                          </li>
+                        ))
+                      ) : (
+                        <li className="thinking-step started">
+                          <LoaderCircle className="spin step-icon" size={14} aria-hidden="true" />
+                          <span>Sending question…</span>
+                        </li>
+                      )}
+                    </ol>
                   )}
                 </div>
               )}
@@ -656,7 +693,8 @@ function App() {
                 (selected ? (
                   <>
                     <div className="section-label">
-                      LATEST RUN <span>{selected.elapsedMs} MS</span>
+                      {activeIndex === lastAnswerIndex ? "LATEST RUN" : "SELECTED RUN"}{" "}
+                      <span>{selected.elapsedMs} MS</span>
                     </div>
                     <div className="trace-card">
                       <div className="trace-card-heading">

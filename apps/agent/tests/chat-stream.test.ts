@@ -25,6 +25,19 @@ describe("chat response stream", () => {
     ).toEqual({ answer: "Safe" });
     expect(events).toEqual(["Retrieved"]);
   });
+  it("reports steps that have started as well as finished", async () => {
+    const statuses: string[] = [];
+    await readChatResponse<{ answer: string }>(
+      new Response(
+        'event: status\ndata: {"id":"g","type":"model","label":"Generate","status":"started"}\n\n' +
+          'event: status\ndata: {"id":"g","type":"model","label":"Generate","status":"completed","elapsedMs":5}\n\n' +
+          'event: result\ndata: {"answer":"Done"}\n\n',
+        { headers: { "content-type": "text/event-stream" } },
+      ),
+      (event) => statuses.push(event.status),
+    );
+    expect(statuses).toEqual(["started", "completed"]);
+  });
   it("rejects a truncated stream and propagates errors", async () => {
     await expect(
       readChatResponse(

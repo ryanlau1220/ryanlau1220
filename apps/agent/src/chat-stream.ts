@@ -2,7 +2,7 @@ type StreamStatus = {
   id: string;
   type: string;
   label: string;
-  status: "completed" | "failed";
+  status: "started" | "completed" | "failed";
   elapsedMs?: number;
   detail?: string;
 };
@@ -47,7 +47,7 @@ export async function readChatResponse<T>(
       "type" in data &&
       typeof data.type === "string" &&
       "status" in data &&
-      (data.status === "completed" || data.status === "failed")
+      (data.status === "started" || data.status === "completed" || data.status === "failed")
     )
       onStatus(data as StreamStatus);
   };

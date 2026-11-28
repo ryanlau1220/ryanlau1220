@@ -525,9 +525,25 @@ a {
   font-size: 12px;
   color: #aaa;
   display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 0 38px;
+  padding: 0;
+  list-style: none;
+}
+.thinking-step {
+  display: flex;
   align-items: center;
   gap: 8px;
-  margin-left: 38px;
+}
+.step-icon {
+  flex: none;
+}
+.thinking-step.completed {
+  color: #7d7d7d;
+}
+.thinking-step.failed {
+  color: #d99a9a;
 }
 .spin {
   animation: none;

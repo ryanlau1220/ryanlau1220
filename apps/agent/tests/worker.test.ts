@@ -1,5 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/worker";
+
+beforeEach(() => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 function request(messages: unknown, origin = "http://localhost:3002") {
   return new Request("http://localhost:3002/api/chat", {
@@ -31,6 +38,47 @@ describe("chat endpoint", () => {
     expect(stream).toContain("event: result");
     expect(stream.indexOf("event: status")).toBeLessThan(stream.indexOf("event: result"));
     expect(stream).toContain("resume-4");
+  });
+  it("reports each step when it starts and when it finishes", async () => {
+    const env = environment({
+      response: JSON.stringify({
+        answer: "Ryan worked at First Pavilion.",
+        citations: ["resume-4"],
+      }),
+    });
+    const req = request(valid);
+    req.headers.set("accept", "text/event-stream");
+    const frames = (await (await worker.fetch(req, env)).text()).trim().split("\n\n");
+    const steps = frames
+      .filter((frame) => frame.startsWith("event: status"))
+      .map((frame) => {
+        const event = JSON.parse(frame.split("data: ")[1]);
+        return `${event.id}:${event.status}`;
+      });
+    expect(steps).toEqual([
+      "retrieval:started",
+      "retrieval:completed",
+      "generation:started",
+      "generation:completed",
+      "validation:started",
+      "validation:completed",
+    ]);
+    expect(frames.at(-1)).toMatch(/^event: result/);
+  });
+  it("reports a failed step without exposing provider error details", async () => {
+    const env = {
+      AI: { run: vi.fn().mockRejectedValue(new Error("3036: internal provider detail")) },
+      ASSETS: { fetch: vi.fn() },
+    };
+    const req = request(valid);
+    req.headers.set("accept", "text/event-stream");
+    const stream = await (await worker.fetch(req, env)).text();
+    expect(stream).toContain(
+      '"id":"generation","type":"model","label":"Generate answer","status":"failed"',
+    );
+    expect(stream.trim().split("\n\n").at(-1)).toMatch(/^event: error/);
+    expect(stream).not.toContain("internal provider detail");
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining("3036"));
   });
   it("rejects an answer containing a mix of valid and invented citation IDs", async () => {
     const env = environment({
