@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { readChatResponse } from "./chat-stream";
 import "./style.css";
 
 type Citation = { id: string; title: string; section: string; url: string };
@@ -92,6 +93,7 @@ function App() {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const requestRef = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [leftTab, setLeftTab] = useState<LeftTab>("Event");
@@ -148,19 +150,19 @@ function App() {
     setInput("");
     setError("");
     setBusy(true);
+    setProgress("");
     setSelectedIndex(null);
     setSelectedEventId(null);
     try {
       const response = await fetch("/api/chat", {
         method: "POST",
         signal: controller.signal,
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
         body: JSON.stringify({
           messages: next.slice(-10).map(({ role, content }) => ({ role, content })),
         }),
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Something went wrong.");
+      const data = await readChatResponse<Answer>(response, (event) => setProgress(event.label));
       setMessages((previous) => [
         ...previous,
         { role: "assistant", content: data.answer, detail: data },
@@ -176,6 +178,7 @@ function App() {
     } finally {
       requestRef.current = null;
       setBusy(false);
+      setProgress("");
     }
   }
   function submit(event: FormEvent) {
@@ -515,7 +518,8 @@ function App() {
                   ))}
                   {busy && (
                     <div className="thinking">
-                      <LoaderCircle className="spin" size={16} /> Looking through the sources…
+                      <LoaderCircle className="spin" size={16} />{" "}
+                      {progress || "Looking through the sources…"}
                     </div>
                   )}
                 </div>

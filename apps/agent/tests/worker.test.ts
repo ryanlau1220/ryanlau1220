@@ -15,6 +15,23 @@ function environment(response: unknown) {
 }
 
 describe("chat endpoint", () => {
+  it("streams measured progress before the final validated answer", async () => {
+    const env = environment({
+      response: JSON.stringify({
+        answer: "Ryan worked at First Pavilion.",
+        citations: ["resume-4"],
+      }),
+    });
+    const req = request(valid);
+    req.headers.set("accept", "text/event-stream");
+    const response = await worker.fetch(req, env);
+    expect(response.headers.get("content-type")).toContain("text/event-stream");
+    const stream = await response.text();
+    expect(stream).toContain("event: status");
+    expect(stream).toContain("event: result");
+    expect(stream.indexOf("event: status")).toBeLessThan(stream.indexOf("event: result"));
+    expect(stream).toContain("resume-4");
+  });
   it("rejects an answer containing a mix of valid and invented citation IDs", async () => {
     const env = environment({
       choices: [
