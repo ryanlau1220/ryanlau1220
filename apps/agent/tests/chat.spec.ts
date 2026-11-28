@@ -143,3 +143,33 @@ test("stops an in-flight response without showing an answer", async ({ page }) =
   await expect(page.getByText(answer.answer)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Send question" })).toBeVisible();
 });
+
+test("inspector tabs support keyboard navigation and identify their panels", async ({
+  page,
+}, testInfo) => {
+  await mockVerification(page);
+  await page.goto("/");
+  if (testInfo.project.name === "mobile-chromium") {
+    await page.getByRole("button", { name: "Expand event inspector" }).click();
+  }
+  const event = page.getByRole("tab", { name: "Event", exact: true });
+  await event.focus();
+  await page.keyboard.press("ArrowRight");
+  const request = page.getByRole("tab", { name: "Request", exact: true });
+  await expect(request).toBeFocused();
+  await expect(request).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tabpanel", { name: "Request" })).toBeVisible();
+  await page.keyboard.press("End");
+  await expect(page.getByRole("tab", { name: "Response", exact: true })).toBeFocused();
+  if (testInfo.project.name === "mobile-chromium") {
+    await page.getByRole("button", { name: "Collapse event inspector" }).click();
+    await page.getByRole("button", { name: "Expand agent details" }).click();
+  }
+  const trace = page.getByRole("tab", { name: "Trace", exact: true });
+  await trace.focus();
+  await page.keyboard.press("End");
+  await expect(page.getByRole("tab", { name: "Eval", exact: true })).toBeFocused();
+  await expect(page.getByRole("tabpanel", { name: "Eval" })).toBeVisible();
+  await page.keyboard.press("Home");
+  await expect(trace).toBeFocused();
+});

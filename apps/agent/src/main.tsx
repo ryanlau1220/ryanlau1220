@@ -32,12 +32,31 @@ import {
   Square,
   X,
 } from "lucide-react";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { type Answer, isAnswer, readChatResponse, type StreamStatus } from "./chat-stream";
 import { requestHistory } from "./conversation";
 import "./style.css";
 import { pageVerifier } from "./turnstile";
+
+/** Move focus and selection together, as expected for an automatic tab list. */
+function navigateTabs(event: KeyboardEvent<HTMLButtonElement>) {
+  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+  const tabs = Array.from(
+    event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [],
+  );
+  const index = tabs.indexOf(event.currentTarget);
+  if (index < 0 || !tabs.length) return;
+  const next =
+    event.key === "Home"
+      ? 0
+      : event.key === "End"
+        ? tabs.length - 1
+        : (index + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+  event.preventDefault();
+  tabs[next].focus();
+  tabs[next].click();
+}
 
 type Message = { role: "user" | "assistant"; content: string; detail?: Answer };
 const isMessage = (value: unknown): value is Message => {
@@ -268,11 +287,15 @@ function App() {
                 <button
                   type="button"
                   role="tab"
+                  id={`event-tab-${tab.toLowerCase()}`}
+                  aria-controls="event-tabpanel"
                   aria-selected={leftTab === tab}
+                  tabIndex={leftTab === tab ? 0 : -1}
                   aria-label={tab}
                   title={tab}
                   className={leftTab === tab ? "selected" : ""}
                   onClick={() => setLeftTab(tab)}
+                  onKeyDown={navigateTabs}
                   key={tab}
                 >
                   <Icon size={15} aria-hidden="true" />
@@ -280,7 +303,12 @@ function App() {
                 </button>
               ))}
             </div>
-            <div className="panel-body">
+            <div
+              className="panel-body"
+              role="tabpanel"
+              id="event-tabpanel"
+              aria-labelledby={`event-tab-${leftTab.toLowerCase()}`}
+            >
               {!selected ? (
                 <div className="empty-inspector compact">
                   <Clipboard size={22} />
@@ -697,11 +725,15 @@ function App() {
                 <button
                   type="button"
                   role="tab"
+                  id={`agent-tab-${tab.toLowerCase()}`}
+                  aria-controls="agent-tabpanel"
                   aria-selected={rightTab === tab}
+                  tabIndex={rightTab === tab ? 0 : -1}
                   aria-label={tab}
                   title={tab}
                   className={rightTab === tab ? "selected" : ""}
                   onClick={() => setRightTab(tab)}
+                  onKeyDown={navigateTabs}
                   key={tab}
                 >
                   <Icon size={15} aria-hidden="true" />
@@ -709,7 +741,12 @@ function App() {
                 </button>
               ))}
             </div>
-            <div className="panel-body">
+            <div
+              className="panel-body"
+              role="tabpanel"
+              id="agent-tabpanel"
+              aria-labelledby={`agent-tab-${rightTab.toLowerCase()}`}
+            >
               {rightTab === "Trace" &&
                 (selected ? (
                   <>

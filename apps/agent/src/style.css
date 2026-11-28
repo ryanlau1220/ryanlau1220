@@ -813,6 +813,7 @@ a {
   .workspace .inspector:has(.panel-body),
   .workspace .observatory:has(.panel-body) {
     position: absolute;
+    z-index: 5;
     top: 0;
     bottom: 0;
     width: min(340px, 85vw);
