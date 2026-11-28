@@ -35,6 +35,7 @@ import {
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { readChatResponse } from "./chat-stream";
+import { requestHistory } from "./conversation";
 import "./style.css";
 
 type Citation = { id: string; title: string; section: string; url: string };
@@ -158,9 +159,7 @@ function App() {
         method: "POST",
         signal: controller.signal,
         headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-        body: JSON.stringify({
-          messages: next.slice(-10).map(({ role, content }) => ({ role, content })),
-        }),
+        body: JSON.stringify({ messages: requestHistory(next) }),
       });
       const data = await readChatResponse<Answer>(response, (event) => setProgress(event.label));
       setMessages((previous) => [

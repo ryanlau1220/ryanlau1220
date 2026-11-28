@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import {
+  type ChatMessage,
+  CONTEXT_MESSAGES,
+  MAX_BODY_BYTES,
+  MAX_MESSAGE_CHARS,
+  requestHistory,
+} from "../src/conversation";
+
+const turn = (index: number): ChatMessage[] => [
+  { role: "user", content: `Question ${index}` },
+  { role: "assistant", content: `Answer ${index}` },
+];
+const bytes = (messages: ChatMessage[]) =>
+  new TextEncoder().encode(JSON.stringify({ messages })).byteLength;
+
+describe("request history", () => {
+  it("sends only the recent turns the model receives, starting with a question", () => {
+    const history = requestHistory([
+      ...Array.from({ length: 8 }, (_, i) => turn(i)).flat(),
+      { role: "user", content: "Latest" },
+    ]);
+    expect(history.length).toBeLessThanOrEqual(CONTEXT_MESSAGES);
+    expect(history[0].role).toBe("user");
+    expect(history.at(-1)).toEqual({ role: "user", content: "Latest" });
+  });
+  it("clips long answers that the Worker would otherwise reject", () => {
+    const history = requestHistory([
+      { role: "user", content: "Tell me everything" },
+      { role: "assistant", content: "a".repeat(MAX_MESSAGE_CHARS + 600) },
+      { role: "user", content: "And then?" },
+    ]);
+    expect(history.every((message) => message.content.length <= MAX_MESSAGE_CHARS)).toBe(true);
+    expect(history).toHaveLength(3);
+  });
+  it("skips questions that were stopped before an answer", () => {
+    expect(
+      requestHistory([
+        ...turn(1),
+        { role: "user", content: "Stopped question" },
+        { role: "user", content: "New question" },
+      ]).map((message) => message.content),
+    ).toEqual(["Question 1", "Answer 1", "New question"]);
+  });
+  it("drops the oldest turns until multibyte text fits the request limit", () => {
+    const long = "研".repeat(MAX_MESSAGE_CHARS);
+    const history = requestHistory([
+      { role: "user", content: long },
+      { role: "assistant", content: long },
+      { role: "user", content: long },
+      { role: "assistant", content: long },
+      { role: "user", content: "最后的问题" },
+    ]);
+    expect(bytes(history)).toBeLessThanOrEqual(MAX_BODY_BYTES);
+    expect(history[0].role).toBe("user");
+    expect(history.at(-1)?.content).toBe("最后的问题");
+  });
+});

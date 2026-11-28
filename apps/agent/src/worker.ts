@@ -1,7 +1,13 @@
 import { generateWithPi } from "./agent/pi";
+import {
+  CONTEXT_MESSAGES,
+  type ChatMessage,
+  MAX_BODY_BYTES,
+  MAX_MESSAGE_CHARS,
+  MAX_MESSAGES,
+} from "./conversation";
 import { retrieveEvidence } from "./knowledge/retrieval";
 
-type Message = { role: "user" | "assistant"; content: string };
 type WorkerEnv = {
   AI: { run: (model: string, input: unknown) => Promise<unknown> };
   ASSETS: { fetch: (request: Request) => Promise<Response> };
@@ -65,11 +71,11 @@ async function handleRequest(
     return json({ error: "Requests must come from this site." }, 403);
   if (!request.headers.get("content-type")?.includes("application/json"))
     return json({ error: "Expected JSON." }, 415);
-  if (Number(request.headers.get("content-length") ?? 0) > 16000)
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES)
     return json({ error: "Request is too large." }, 413);
   let payload: unknown;
   try {
-    const raw = await readBoundedBody(request, 16000);
+    const raw = await readBoundedBody(request, MAX_BODY_BYTES);
     payload = JSON.parse(raw);
   } catch (error) {
     if (error instanceof RangeError) return json({ error: "Request is too large." }, 413);
@@ -82,17 +88,17 @@ async function handleRequest(
     !Array.isArray(payload.messages)
   )
     return json({ error: "Invalid conversation." }, 400);
-  const messages: Message[] = payload.messages;
+  const messages: ChatMessage[] = payload.messages;
   if (
     !messages.length ||
-    messages.length > 10 ||
+    messages.length > MAX_MESSAGES ||
     messages.some(
       (m) =>
         !m ||
         !["user", "assistant"].includes(m.role) ||
         typeof m.content !== "string" ||
         !m.content.trim() ||
-        m.content.length > 2000,
+        m.content.length > MAX_MESSAGE_CHARS,
     ) ||
     messages.at(-1)?.role !== "user"
   )
@@ -146,7 +152,7 @@ async function handleRequest(
         binding: env.AI as Parameters<typeof generateWithPi>[0]["binding"],
         model: MODEL,
         system,
-        messages: messages.slice(-6),
+        messages: messages.slice(-CONTEXT_MESSAGES),
       });
     } else {
       const result = await env.AI.run(MODEL, {
@@ -155,7 +161,7 @@ async function handleRequest(
             role: "system",
             content: system,
           },
-          ...messages.slice(-6),
+          ...messages.slice(-CONTEXT_MESSAGES),
         ],
         max_completion_tokens: 650,
         chat_template_kwargs: { enable_thinking: false },
