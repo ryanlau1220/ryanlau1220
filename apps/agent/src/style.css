@@ -1142,3 +1142,18 @@ a {
 .conversation-actions > .new-chat {
   min-height: 34px;
 }
+
+/* Keep the conversation controls reachable when the center column is narrow. */
+.conversation-heading > div:first-child {
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+.conversation-heading > div:first-child > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.conversation-actions {
+  flex: none;
+}

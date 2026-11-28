@@ -38,6 +38,14 @@ import "./style.css";
 
 type Citation = { id: string; title: string; section: string; url: string };
 type Evidence = Citation & { content: string; hash: string };
+type TraceEvent = {
+  id: string;
+  type: string;
+  label: string;
+  status: "completed" | "failed";
+  elapsedMs?: number;
+  detail?: string;
+};
 type Answer = {
   answer: string;
   citations: Citation[];
@@ -45,6 +53,7 @@ type Answer = {
   model: string;
   elapsedMs: number;
   grounded: boolean;
+  events?: TraceEvent[];
 };
 type Message = { role: "user" | "assistant"; content: string; detail?: Answer };
 type LeftTab = "Event" | "Request" | "Response";
@@ -78,7 +87,7 @@ function readMessages(): Message[] {
 function App() {
   const [messages, setMessages] = useState<Message[]>(readMessages);
   const [input, setInput] = useState("");
-  const [selectedStep, setSelectedStep] = useState("Agent response");
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [copyStatus, setCopyStatus] = useState("");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const requestRef = useRef<AbortController | null>(null);
@@ -96,6 +105,9 @@ function App() {
   const lastAnswerIndex = reverseAnswerIndex < 0 ? -1 : messages.length - reverseAnswerIndex - 1;
   const activeIndex = selectedIndex ?? lastAnswerIndex;
   const selected = messages[activeIndex]?.detail;
+  const traceEvents = Array.isArray(selected?.events) ? selected.events : [];
+  const selectedEvent =
+    traceEvents.find((event) => event.id === selectedEventId) ?? traceEvents.at(-1);
   const question =
     activeIndex >= 0
       ? [...messages.slice(0, activeIndex)].reverse().find((m) => m.role === "user")?.content
@@ -137,6 +149,7 @@ function App() {
     setError("");
     setBusy(true);
     setSelectedIndex(null);
+    setSelectedEventId(null);
     try {
       const response = await fetch("/api/chat", {
         method: "POST",
@@ -177,6 +190,7 @@ function App() {
   }
   function inspect(index: number) {
     setSelectedIndex(index);
+    setSelectedEventId(null);
     setLeftOpen(true);
     setRightOpen(window.innerWidth > 760);
     setLeftTab("Event");
@@ -290,22 +304,28 @@ function App() {
                         <Sparkles size={16} />
                       </span>
                       <div>
-                        <strong>{selectedStep}</strong>
+                        <strong>{selectedEvent?.label ?? "Answer"}</strong>
                         <small>
-                          {selected?.grounded
-                            ? "Evidence retrieved"
-                            : "No supporting evidence found"}
+                          {selectedEvent
+                            ? (selectedEvent.detail ?? selectedEvent.status)
+                            : "No recorded event details"}
                         </small>
                       </div>
-                      <Check size={15} />
+                      {selectedEvent?.status === "failed" ? (
+                        <X size={15} />
+                      ) : selectedEvent ? (
+                        <Check size={15} />
+                      ) : null}
                     </div>
                     <div className="event-meta">
                       <span>TYPE</span>
-                      <code>answer</code>
+                      <code>{selectedEvent?.type ?? "unavailable"}</code>
                       <span>MODEL</span>
                       <code>{selected?.model ?? "—"}</code>
                       <span>DURATION</span>
-                      <code>{selected?.elapsedMs ?? 0} ms</code>
+                      <code>
+                        {selectedEvent?.elapsedMs != null ? `${selectedEvent.elapsedMs} ms` : "—"}
+                      </code>
                     </div>
                   </div>
                   <div className="section-label spaced">
@@ -641,61 +661,43 @@ function App() {
                           <Activity size={15} />
                         </span>
                         <div>
-                          <strong>Answer generation</strong>
+                          <strong>Agent run</strong>
                           <small>{question}</small>
                         </div>
                         <Check size={14} />
                       </div>
                       <div className="trace-steps">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedStep("Retrieve evidence");
-                            setLeftTab("Event");
-                            setLeftOpen(true);
-                            if (window.innerWidth <= 760) setRightOpen(false);
-                          }}
-                        >
-                          <span className="step-dot" />
-                          <strong>Retrieve evidence</strong>
-                          <small>{selected.evidence.length} sections found</small>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedStep("Generate answer");
-                            setLeftTab("Response");
-                            setLeftOpen(true);
-                            if (window.innerWidth <= 760) setRightOpen(false);
-                          }}
-                        >
-                          <span className="step-dot" />
-                          <strong>
-                            {selected.grounded ? "Generate answer" : "Evidence unavailable"}
-                          </strong>
-                          <small>
-                            {selected.grounded ? "Cloudflare Workers AI" : "No model call made"}
-                          </small>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedStep("Return citations");
-                            setLeftTab("Event");
-                            setLeftOpen(true);
-                            if (window.innerWidth <= 760) setRightOpen(false);
-                          }}
-                        >
-                          <span className="step-dot" />
-                          <strong>Return citations</strong>
-                          <small>{selected.citations.length} sources cited</small>
-                        </button>
+                        {traceEvents.length ? (
+                          traceEvents.map((event) => (
+                            <button
+                              type="button"
+                              key={event.id}
+                              onClick={() => {
+                                setSelectedEventId(event.id);
+                                setLeftTab("Event");
+                                setLeftOpen(true);
+                                if (window.innerWidth <= 760) setRightOpen(false);
+                              }}
+                            >
+                              <span className="step-dot" />
+                              <strong>{event.label}</strong>
+                              <small>
+                                {event.detail ?? event.status}
+                                {event.elapsedMs != null ? ` · ${event.elapsedMs} ms` : ""}
+                              </small>
+                            </button>
+                          ))
+                        ) : (
+                          <p className="subtle-note">No recorded steps for this response.</p>
+                        )}
                       </div>
                     </div>
                     <div className="section-label spaced">MODEL</div>
                     <div className="detail-row">
                       <span>Provider</span>
-                      <strong>Cloudflare Workers AI</strong>
+                      <strong>
+                        {selected.model === "none" ? "No model call" : "Cloudflare Workers AI"}
+                      </strong>
                     </div>
                     <div className="detail-row">
                       <span>Model</span>
@@ -770,7 +772,7 @@ function App() {
                     </span>
                     <div>
                       <strong>Current conversation</strong>
-                      <small>{messages.length} messages · private to this tab</small>
+                      <small>{messages.length} messages · in this browser tab</small>
                     </div>
                     <span className="session-pill">ACTIVE</span>
                   </div>
@@ -778,7 +780,8 @@ function App() {
                     <RotateCcw size={14} /> Start a new conversation
                   </button>
                   <p className="subtle-note">
-                    Previous conversations are not stored on the server or shared across devices.
+                    This browser tab keeps the current conversation for the session. Requests are
+                    sent to the agent service.
                   </p>
                 </>
               )}
