@@ -15,7 +15,7 @@ function environment(response: unknown) {
 }
 
 describe("chat endpoint", () => {
-  it("only returns citations from retrieved sources", async () => {
+  it("rejects an answer containing a mix of valid and invented citation IDs", async () => {
     const env = environment({
       choices: [
         {
@@ -27,6 +27,13 @@ describe("chat endpoint", () => {
           },
         },
       ],
+    });
+    const response = await worker.fetch(request(valid), env);
+    expect(response.status).toBe(503);
+  });
+  it("returns citations when every ID was retrieved", async () => {
+    const env = environment({
+      response: JSON.stringify({ answer: "Ryan developed Go services.", citations: ["resume-4"] }),
     });
     const response = await worker.fetch(request(valid), env);
     const body = (await response.json()) as { citations: { id: string }[] };

@@ -191,7 +191,9 @@ export default {
           events,
         });
       }
-      if (!cited.length) throw new Error("Missing citations");
+      const approvedIds = new Set(evidence.map((source) => source.id));
+      if (parsed.citations.some((id) => typeof id !== "string" || !approvedIds.has(id)))
+        throw new Error("Invalid citations");
       events.push({
         id: "validation",
         type: "validation",
