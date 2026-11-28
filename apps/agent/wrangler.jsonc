@@ -18,6 +18,9 @@
   ],
   "vars": {
     // Public. The matching secret is set with `wrangler secret put TURNSTILE_SECRET_KEY`.
-    "TURNSTILE_SITE_KEY": "0x4AAAAAAGXUHwtHA6r8FGKJ"
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGXUHwtHA6r8FGKJ",
+    // Answer model calls go through this AI Gateway, which caps them account-wide
+    // (configured in the dashboard: 100 requests per hour, sliding; logs and cache off).
+    "AI_GATEWAY_ID": "my-agent"
   }
 }

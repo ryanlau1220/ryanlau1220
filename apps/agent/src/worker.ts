@@ -10,12 +10,17 @@ import { type Retrieval, retrieveEvidence } from "./knowledge/retrieval";
 
 type WorkerEnv = {
   AI: {
-    run: (model: string, input: unknown, options?: { signal?: AbortSignal }) => Promise<unknown>;
+    run: (
+      model: string,
+      input: unknown,
+      options?: { signal?: AbortSignal; gateway?: { id: string } },
+    ) => Promise<unknown>;
   };
   ASSETS: { fetch: (request: Request) => Promise<Response> };
   CHAT_RATE_LIMITER?: { limit: (options: { key: string }) => Promise<{ success: boolean }> };
   TURNSTILE_SITE_KEY?: string;
   TURNSTILE_SECRET_KEY?: string;
+  AI_GATEWAY_ID?: string;
   VECTOR_SCORE_THRESHOLD?: string;
   VECTOR_INDEX?: {
     query: (
@@ -116,7 +121,8 @@ async function generate(
       chat_template_kwargs: { enable_thinking: false },
       temperature: 0.1,
     },
-    { signal },
+    // The gateway applies the account-wide rate limit and records usage analytics.
+    { signal, ...(env.AI_GATEWAY_ID ? { gateway: { id: env.AI_GATEWAY_ID } } : {}) },
   );
   const output = result as {
     response?: unknown;

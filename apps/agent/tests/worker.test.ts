@@ -31,12 +31,14 @@ const MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const unit = (axis: number) => Array.from({ length: 1024 }, (_, i) => (i === axis ? 1 : 0));
 /** Answers embedding calls with vectors and model calls with `model`. */
 function ai(model: (input: unknown, options?: { signal?: AbortSignal }) => unknown, queryAxis = 0) {
-  return vi.fn(async (name: string, input: unknown, options?: { signal?: AbortSignal }) => {
-    if (name === MODEL) return model(input, options);
-    // The approved chunks are embedded in one batch and each question alone.
-    const { text } = input as { text: string[] };
-    return { data: text.map(() => unit(text.length > 1 ? 0 : queryAxis)) };
-  });
+  return vi.fn(
+    async (name: string, input: unknown, options?: { signal?: AbortSignal; gateway?: unknown }) => {
+      if (name === MODEL) return model(input, options);
+      // The approved chunks are embedded in one batch and each question alone.
+      const { text } = input as { text: string[] };
+      return { data: text.map(() => unit(text.length > 1 ? 0 : queryAxis)) };
+    },
+  );
 }
 function environment(response: unknown, queryAxis = 0) {
   return { ...protections(), AI: { run: ai(() => response, queryAxis) } };
@@ -365,5 +367,11 @@ describe("public endpoint protections", () => {
     const env = { ...environment(supported), TURNSTILE_SITE_KEY: "site-key" };
     const response = await worker.fetch(new Request("http://localhost:3002/api/config"), env);
     expect(await response.json()).toEqual({ turnstileSiteKey: "site-key" });
+  });
+  it("sends only the answer model through the AI Gateway", async () => {
+    const env = { ...environment(supported), AI_GATEWAY_ID: "my-agent" };
+    expect((await worker.fetch(request(valid), env)).status).toBe(200);
+    for (const [name, , options] of env.AI.run.mock.calls)
+      expect(options?.gateway).toEqual(name === MODEL ? { id: "my-agent" } : undefined);
   });
 });

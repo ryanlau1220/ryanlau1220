@@ -3,3 +3,6 @@
 # locally, use the production site key and its secret instead; the widget allows localhost.
 TURNSTILE_SITE_KEY=1x00000000000000000000AA
 TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+# Local requests skip the AI Gateway so testing doesn't use its hourly limit.
+# Set AI_GATEWAY_ID=my-agent to test the gateway.
+AI_GATEWAY_ID=
