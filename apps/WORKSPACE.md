@@ -12,7 +12,7 @@ pnpm check
 pnpm test
 ```
 
-Each app keeps its deployment configuration, D1 migrations, and setup instructions in its own folder (`portfolio/`, `diary/`). One GitHub Actions pipeline (`.github/workflows/pipeline.yml`) validates the whole workspace, then deploys only the apps whose files changed: `deploy-portfolio` for `portfolio/`, `deploy-diary` for `diary/`, and both when shared packages, workspace configuration, or the pipeline change. A manual run deploys both. README files and the setup and credential-source documents do not trigger the pipeline. Profile assets have a separate scheduled and manually triggered workflow.
+Each app keeps its deployment configuration, setup instructions, and any D1 migrations in its own folder (`portfolio/`, `diary/`, `agent/`). One GitHub Actions pipeline (`.github/workflows/pipeline.yml`) validates the whole workspace, then deploys only the apps whose files changed: `deploy-portfolio` for `portfolio/`, `deploy-diary` for `diary/`, `deploy-agent` for `agent/` and the sources it answers from, and all three when shared packages, workspace configuration, or the pipeline change. A manual run deploys all three. README files and the setup and credential-source documents do not trigger the pipeline. Profile assets have a separate scheduled and manually triggered workflow.
 
 ## Dependency release-age window
 

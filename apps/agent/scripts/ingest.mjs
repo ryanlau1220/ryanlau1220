@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -81,5 +81,9 @@ const target = resolve(root, "apps/agent/src/documents.generated.json");
 try {
   if (readFileSync(target, "utf8") === output) process.exit(0);
 } catch {}
-writeFileSync(target, output);
+// Type-check, tests and build each run ingest, and turbo runs them in parallel. Writing a
+// temporary file and renaming it means no process can read a half-written file.
+const temporary = `${target}.${process.pid}.tmp`;
+writeFileSync(temporary, output);
+renameSync(temporary, target);
 console.log(`Prepared ${docs.length} approved evidence sections.`);

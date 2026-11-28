@@ -21,9 +21,10 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      # A manual run validates and deploys both apps.
+      # A manual run validates and deploys every app.
       portfolio: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.portfolio == 'true' }}
       diary: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.diary == 'true' }}
+      agent: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.agent == 'true' }}
     steps:
       - name: Check out source
         uses: actions/checkout@v7
@@ -42,6 +43,7 @@ jobs:
               - "!apps/portfolio/SETUP.md"
               - "!apps/portfolio/src/data/credential-logo-sources.md"
               - "!apps/diary/SETUP.md"
+              - "!apps/agent/SETUP.md"
             shared: &shared
               - "apps/packages/**"
               - "apps/package.json"
@@ -58,11 +60,23 @@ jobs:
               - *shared
               - *docs
               - "apps/diary/**"
+            # The agent answers from documents in other folders, so changes to them redeploy it.
+            # It cannot reuse *docs, which excludes two of those documents.
+            agent:
+              - *shared
+              - "apps/agent/**"
+              - "apps/WORKSPACE.md"
+              - "apps/diary/SETUP.md"
+              - "apps/portfolio/SETUP.md"
+              - "apps/portfolio/public/Ryan Lau_Resume.pdf"
+              - "!**/README.md"
+              - "!**/readme.md"
+              - "!apps/agent/SETUP.md"
 
   validate:
     name: Validate apps
     needs: changes
-    if: needs.changes.outputs.portfolio == 'true' || needs.changes.outputs.diary == 'true'
+    if: needs.changes.outputs.portfolio == 'true' || needs.changes.outputs.diary == 'true' || needs.changes.outputs.agent == 'true'
     concurrency:
       group: apps-validation-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -89,6 +103,10 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      # The agent's type-check, tests and build extract its sources from the resume PDF.
+      - name: Install Poppler
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
 
       # Lints the whole workspace, then type-checks, unit-tests and builds every app.
       - name: Lint, type-check, test, and build
@@ -232,3 +250,55 @@ jobs:
 
       - name: Deploy Worker
         run: pnpm exec wrangler deploy
+
+  deploy-agent:
+    name: Deploy agent
+    needs: [changes, validate]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.changes.outputs.agent == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: agent-production
+      cancel-in-progress: false
+    environment:
+      name: production
+      url: https://agent.ryanlau1220.dev
+    defaults:
+      run:
+        working-directory: apps/agent
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 10.32.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/pnpm-lock.yaml
+
+      - name: Install dependencies
+        working-directory: apps
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Poppler
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
+
+      - name: Build production assets
+        run: pnpm run build
+
+      - name: Deploy Worker
+        run: pnpm exec wrangler deploy
+
+      # After the deploy, so an index problem never blocks a release: until the index matches the
+      # deployed sources, the Worker searches them in memory. Needs Vectorize and Workers AI access.
+      - name: Sync the Vectorize index
+        run: pnpm run index

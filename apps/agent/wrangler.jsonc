@@ -12,9 +12,7 @@
   "ai": { "binding": "AI", "remote": true },
   // Vectorize has no local simulation, so development also reads the real index.
   // Rebuild it with `pnpm index` after the approved sources change.
-  "vectorize": [
-    { "binding": "VECTOR_INDEX", "index_name": "ryan-agent-knowledge", "remote": true }
-  ],
+  "vectorize": [{ "binding": "VECTOR_INDEX", "index_name": "agent-knowledge", "remote": true }],
   // Per visitor network address; approximate and counted separately in each Cloudflare location.
   "ratelimits": [
     { "name": "CHAT_RATE_LIMITER", "namespace_id": "7301", "simple": { "limit": 10, "period": 60 } }
