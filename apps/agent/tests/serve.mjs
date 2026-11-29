@@ -5,6 +5,9 @@ import { createServer } from "node:http";
 import { extname, join, resolve } from "node:path";
 
 const root = resolve("dist/client");
+const headersFile = await readFile(resolve("public/_headers"), "utf8");
+const csp = headersFile.match(/^\s*Content-Security-Policy:\s*(.+)$/im)?.[1];
+if (!csp) throw new Error("Production Content-Security-Policy is missing");
 const mime = {
   ".html": "text/html",
   ".js": "text/javascript",
@@ -22,7 +25,10 @@ createServer(async (request, response) => {
   try {
     const content = await readFile(path);
     response
-      .writeHead(200, { "content-type": mime[extname(path)] ?? "application/octet-stream" })
+      .writeHead(200, {
+        "content-type": mime[extname(path)] ?? "application/octet-stream",
+        "content-security-policy": csp,
+      })
       .end(content);
   } catch {
     response.writeHead(404).end();

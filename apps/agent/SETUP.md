@@ -19,6 +19,15 @@ The index dimensions must match the embedding model, `@cf/baai/bge-m3`. To recre
 pnpm exec wrangler vectorize create agent-knowledge --dimensions=1024 --metric=cosine
 ```
 
+## Agent interfaces
+
+Validated answers carry A2UI 1.0 surface, data-model and component messages. The official React
+renderer displays them; follow-up buttons send a validated A2UI action through the same protected
+chat endpoint. This app currently accepts a bounded catalog of text, row, column, card and
+follow-up button components. Invalid or unsupported model-generated layouts fall back to a safe
+surface. Other catalog components, arbitrary actions and general A2UI interoperability are not
+implemented. The State panel shows the messages for the selected answer.
+
 The gateway is configured in the dashboard: 100 requests per hour on a sliding window, with logs
 and caching off. Answer and embedding calls both go through it; the quota counts each call,
 so one question can consume multiple requests, especially when rebuilding in-memory vectors. The rate limiter
@@ -86,7 +95,7 @@ Worker serves only `agent.ryanlau1220.dev`; `workers_dev` is off.
   and applies separately in each Cloudflare location.
 - At most 100 gateway model requests per hour across all visitors, including embedding calls.
 - Requests are limited to 10 messages, 2,000 characters per message and 16,000 bytes in total.
-  Answers are limited to 650 tokens.
+  Model output is limited to 1,000 tokens, including interface metadata.
 - Answers may cite only sources that were retrieved for the question.
 - Model calls stop when the visitor disconnects.
 - Chat requests are refused if the rate limiter or the Turnstile secret is missing.

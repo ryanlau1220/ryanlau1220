@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { createAnswerSurface } from "../src/a2ui";
 
 const source = {
   id: "resume-4",
@@ -26,6 +27,85 @@ const answer = {
   events: [event],
 };
 const sse = `event: status\ndata: ${JSON.stringify(event)}\n\nevent: result\ndata: ${JSON.stringify(answer)}\n\n`;
+
+test("renders an A2UI response and sends its follow-up action", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as unknown as { cspViolations: string[] }).cspViolations = [];
+    document.addEventListener("securitypolicyviolation", (event) => {
+      (window as unknown as { cspViolations: string[] }).cspViolations.push(
+        event.violatedDirective,
+      );
+    });
+  });
+  await mockVerification(page);
+  let calls = 0;
+  let lastQuestion = "";
+  let lastAction: unknown;
+  await page.route("**/api/chat", async (route) => {
+    calls++;
+    const payload = route.request().postDataJSON() as {
+      messages: { content: string }[];
+      a2uiAction?: unknown;
+    };
+    lastQuestion = payload.messages.at(-1)?.content ?? "";
+    lastAction = payload.a2uiAction;
+    const question = "What did he build?";
+    const candidate =
+      calls === 1
+        ? [
+            { id: "root", component: "Row", children: ["card", "next"] },
+            { id: "card", component: "Card", child: "answer_text" },
+            { id: "answer_text", component: "Text", text: { "@path": "/answer" } },
+            {
+              id: "next",
+              component: "Button",
+              child: "next_label",
+              action: { event: { name: "ask", context: { question } } },
+            },
+            { id: "next_label", component: "Text", text: question },
+          ]
+        : undefined;
+    const body = {
+      ...answer,
+      a2ui: createAnswerSurface(answer.answer, calls === 1 ? [question] : [], "card", candidate),
+    };
+    await route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      body: `event: result\ndata: ${JSON.stringify(body)}\n\n`,
+    });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: /What did Ryan do at First Pavilion/ }).click();
+  await expect(page.getByText(answer.answer)).toBeVisible();
+  expect(
+    await page.evaluate(() => (window as unknown as { cspViolations: string[] }).cspViolations),
+  ).toEqual([]);
+  if (await page.getByRole("tab", { name: "State" }).isVisible()) {
+    await page.getByRole("tab", { name: "State" }).click();
+    await page.getByText("Inspect interface messages").click();
+    await expect(page.locator(".a2ui-inspect pre")).toContainText('"createSurface"');
+  }
+  await page.getByRole("button", { name: "What did he build?" }).click();
+  await expect.poll(() => calls).toBe(2);
+  expect(lastQuestion).toBe("What did he build?");
+  expect(lastAction).toMatchObject({
+    version: "1.0",
+    action: { name: "ask", surfaceId: "answer", context: { question: lastQuestion } },
+  });
+});
+
+test("renders sanitized markdown without model-supplied links", async ({ page }) => {
+  await mockVerification(page);
+  const text = "**Supported** [external](https://example.invalid) <script>bad()</script>";
+  const body = { ...answer, answer: text, a2ui: createAnswerSurface(text, []) };
+  await page.route("**/api/chat", (route) => route.fulfill({ json: body }));
+  await page.goto("/");
+  await page.getByRole("button", { name: /What did Ryan do at First Pavilion/ }).click();
+  await expect(page.locator(".a2ui-answer").getByText("Supported")).toBeVisible();
+  await expect(page.locator(".a2ui-answer a")).toHaveCount(0);
+  await expect(page.locator(".a2ui-answer script")).toHaveCount(0);
+});
 
 async function mockVerification(page: Page) {
   await page.route("**/api/config", (route) =>

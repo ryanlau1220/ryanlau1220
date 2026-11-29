@@ -368,6 +368,21 @@ a {
   align-items: center;
   gap: 5px;
 }
+
+.a2ui-inspect {
+  margin-top: 12px;
+  color: #b4bac3;
+}
+.a2ui-inspect summary {
+  cursor: pointer;
+}
+.a2ui-inspect pre {
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
 .conversation-actions > .new-chat:hover {
   background: #343434;
   color: #f5f5f5;

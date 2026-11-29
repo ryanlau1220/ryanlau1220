@@ -95,6 +95,8 @@ describe("chat endpoint", () => {
       "generation:completed",
       "validation:started",
       "validation:completed",
+      "interface:started",
+      "interface:completed",
     ]);
     expect(frames.at(-1)).toMatch(/^event: result/);
   });
@@ -196,7 +198,12 @@ describe("chat endpoint", () => {
     const body = (await response.json()) as {
       events: { type: string; elapsedMs: number; detail?: string }[];
     };
-    expect(body.events.map((event) => event.type)).toEqual(["retrieval", "model", "validation"]);
+    expect(body.events.map((event) => event.type)).toEqual([
+      "retrieval",
+      "model",
+      "validation",
+      "ui",
+    ]);
     expect(body.events[0].detail).toBe("5 sources · keyword + in-Worker vectors");
     expect(body.events.every((event) => event.elapsedMs >= 0)).toBe(true);
   });
@@ -368,6 +375,29 @@ describe("public endpoint protections", () => {
     expect(await verify({ action: "login", hostname: "localhost" })).toBe(403);
     expect(await verify({ action: "chat", hostname: "evil.example" })).toBe(403);
     expect(await verify({ action: "chat", hostname: "localhost" })).toBe(200);
+  });
+  it("rejects interface actions that do not match the submitted question", async () => {
+    const env = environment(supported);
+    const req = new Request("http://localhost:3002/api/chat", {
+      method: "POST",
+      headers: { origin: "http://localhost:3002", "content-type": "application/json" },
+      body: JSON.stringify({
+        messages: valid,
+        turnstileToken: "token",
+        a2uiAction: {
+          version: "1.0",
+          action: {
+            name: "ask",
+            surfaceId: "answer",
+            sourceComponentId: "q",
+            timestamp: new Date().toISOString(),
+            context: { question: "Different question" },
+          },
+        },
+      }),
+    });
+    expect((await worker.fetch(req, env)).status).toBe(400);
+    expect(env.AI.run).not.toHaveBeenCalled();
   });
   it("rejects a verification response without action on a production hostname", async () => {
     const env = environment(supported);

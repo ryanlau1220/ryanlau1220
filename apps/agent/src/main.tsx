@@ -32,12 +32,44 @@ import {
   Square,
   X,
 } from "lucide-react";
-import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
+import {
+  Component,
+  type FormEvent,
+  type KeyboardEvent,
+  lazy,
+  type ReactNode,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { createRoot } from "react-dom/client";
 import { type Answer, isAnswer, readChatResponse, type StreamStatus } from "./chat-stream";
 import { requestHistory } from "./conversation";
 import "./style.css";
+import type { A2uiAction } from "./a2ui";
 import { pageVerifier } from "./turnstile";
+
+const A2uiAnswer = lazy(() =>
+  import("./A2uiAnswer").then((module) => ({ default: module.A2uiAnswer })),
+);
+
+class SurfaceBoundary extends Component<
+  { fallback: string; children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? (
+      <div className="message-content">{this.props.fallback}</div>
+    ) : (
+      this.props.children
+    );
+  }
+}
 
 /** Move focus and selection together, as expected for an automatic tab list. */
 function navigateTabs(event: KeyboardEvent<HTMLButtonElement>) {
@@ -158,7 +190,7 @@ function App() {
       setCopiedKey((current) => (current === key ? null : current));
     }, 2500);
   }
-  async function send(value: string, retry = false) {
+  async function send(value: string, retry = false, a2uiAction?: A2uiAction) {
     const text = value.trim();
     if (!text || busy) return;
     const next: Message[] = retry ? messages : [...messages, { role: "user", content: text }];
@@ -183,7 +215,11 @@ function App() {
           method: "POST",
           signal: controller.signal,
           headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-          body: JSON.stringify({ messages: requestHistory(next, turnstileToken), turnstileToken }),
+          body: JSON.stringify({
+            messages: requestHistory(next, turnstileToken, a2uiAction),
+            turnstileToken,
+            a2uiAction,
+          }),
         });
       } catch {
         throw new Error("Couldn't reach the agent. Check your connection and try again.");
@@ -552,7 +588,22 @@ function App() {
                           </button>
                         )}
                       </div>
-                      <div className="message-content">{message.content}</div>
+                      {message.role === "assistant" && message.detail?.a2ui ? (
+                        <SurfaceBoundary fallback={message.content}>
+                          <Suspense
+                            fallback={<div className="message-content">{message.content}</div>}
+                          >
+                            <A2uiAnswer
+                              messages={message.detail.a2ui}
+                              onQuestion={(action) =>
+                                void send(action.action.context.question, false, action)
+                              }
+                            />
+                          </Suspense>
+                        </SurfaceBoundary>
+                      ) : (
+                        <div className="message-content">{message.content}</div>
+                      )}
                       {message.detail && !message.detail.grounded && (
                         <p className="uncertainty">
                           Insufficient evidence in the approved sources.
@@ -823,6 +874,33 @@ function App() {
                     <span>Storage</span>
                     <strong>Browser session</strong>
                   </div>
+                  {selected?.a2ui && (
+                    <>
+                      <div className="section-label spaced">
+                        INTERFACE <span>A2UI 1.0</span>
+                      </div>
+                      <div className="detail-row">
+                        <span>Surface</span>
+                        <code>answer</code>
+                      </div>
+                      <div className="detail-row">
+                        <span>Messages</span>
+                        <strong>{selected.a2ui.length}</strong>
+                      </div>
+                      <details className="a2ui-inspect">
+                        <summary>Inspect interface messages</summary>
+                        <pre>{JSON.stringify(selected.a2ui, null, 2)}</pre>
+                        <button
+                          type="button"
+                          className="inline-action"
+                          onClick={() => void copy(JSON.stringify(selected.a2ui, null, 2), "a2ui")}
+                        >
+                          {copiedKey === "a2ui" ? <Check size={13} /> : <Copy size={13} />}{" "}
+                          {copiedKey === "a2ui" ? "Copied" : "Copy"}
+                        </button>
+                      </details>
+                    </>
+                  )}
                   <p className="subtle-note">
                     Only this tab’s conversation is shown. It is not shared with other visitors.
                   </p>

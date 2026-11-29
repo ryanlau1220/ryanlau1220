@@ -1,3 +1,5 @@
+import { type A2uiMessage, isAnswerSurface } from "./a2ui";
+
 export type StreamStatus = {
   id: string;
   type: string;
@@ -16,6 +18,7 @@ export type Answer = {
   elapsedMs: number;
   grounded: boolean;
   events?: StreamStatus[];
+  a2ui?: A2uiMessage[];
 };
 
 type Fields = Record<string, unknown>;
@@ -50,6 +53,7 @@ export const isAnswer = (value: unknown): value is Answer =>
   isString(value.model) &&
   typeof value.elapsedMs === "number" &&
   typeof value.grounded === "boolean" &&
+  (value.a2ui === undefined || isAnswerSurface(value.a2ui, value.answer)) &&
   (value.events === undefined || (Array.isArray(value.events) && value.events.every(isStatus)));
 
 const errorText = (data: unknown) =>
