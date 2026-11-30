@@ -14,7 +14,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",
-    "turbo": "^2.3.3"
+    "turbo": "^2.11.13"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
