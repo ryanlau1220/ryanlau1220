@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { PROJECTS } from "../src/data/registry";
 
 test("project navigation updates the single project card and filters still work", async ({
   page,
@@ -10,10 +11,10 @@ test("project navigation updates the single project card and filters still work"
     await expect(gallery.locator(".orbit-neighbor-after")).toBeHidden();
     await page.getByRole("button", { name: "Next", exact: true }).click();
   } else {
-    await expect(gallery.getByRole("button", { name: "Show PromptPlay" })).toBeVisible();
-    await gallery.getByRole("button", { name: "Show PromptPlay" }).click();
+    await expect(gallery.getByRole("button", { name: "Show SirenZero" })).toBeVisible();
+    await gallery.getByRole("button", { name: "Show SirenZero" }).click();
   }
-  await expect(page.getByRole("heading", { name: "PromptPlay", level: 3 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "SirenZero", level: 3 })).toBeVisible();
   await expect(page.locator(".project-detail-card")).toHaveCount(1);
   await page.getByRole("button", { name: "Pinned", exact: true }).click();
   await expect(page.getByRole("heading", { name: "APU-ASC", level: 3 })).toBeVisible();
@@ -36,7 +37,7 @@ test("mouse wheel advances the project card", async ({ page }, testInfo) => {
   await gallery.scrollIntoViewIfNeeded();
   await gallery.hover();
   await page.mouse.wheel(0, 180);
-  await expect(page.getByRole("heading", { name: "PromptPlay", level: 3 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "SirenZero", level: 3 })).toBeVisible();
 });
 
 test("a horizontal swipe advances the project card on mobile", async ({ page }, testInfo) => {
@@ -50,7 +51,7 @@ test("a horizontal swipe advances the project card on mobile", async ({ page }, 
     element.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, touches: [start] }));
     element.dispatchEvent(new TouchEvent("touchend", { bubbles: true, changedTouches: [end] }));
   });
-  await expect(page.getByRole("heading", { name: "PromptPlay", level: 3 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "SirenZero", level: 3 })).toBeVisible();
 });
 
 test("neighbor previews load for projects with generated images and show a fallback when absent", async ({
@@ -59,7 +60,9 @@ test("neighbor previews load for projects with generated images and show a fallb
   test.skip(testInfo.project.name.startsWith("mobile"), "Uses desktop carousel controls");
   await page.goto("/");
   const next = page.getByRole("button", { name: "Next project", exact: true });
-  for (let index = 0; index < 9; index += 1) await next.click();
+  const openChainIndex = PROJECTS.findIndex((project) => project.id === "openchain");
+  expect(openChainIndex).toBeGreaterThanOrEqual(0);
+  for (let index = 0; index < openChainIndex; index += 1) await next.click();
   await expect(page.getByRole("heading", { name: "OpenChain", level: 3 })).toBeVisible();
   const ledgerPreview = page.getByRole("button", { name: "Show LedgerTrace" }).locator("img");
   await expect(ledgerPreview).toHaveAttribute("src", "/projects/aimarathon/preview.webp");
@@ -89,7 +92,7 @@ test("vertical wheel scrolling moves the page on a narrow viewport", async ({ pa
   const before = await page.evaluate(() => window.scrollY);
   await page.mouse.wheel(0, 250);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before);
-  await expect(page.getByRole("heading", { name: "Analog Blindspot", level: 3 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "AntiBocor", level: 3 })).toBeVisible();
 });
 
 test("a vertical touch gesture does not change the project", async ({ page }, testInfo) => {
@@ -103,7 +106,7 @@ test("a vertical touch gesture does not change the project", async ({ page }, te
     element.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, touches: [start] }));
     element.dispatchEvent(new TouchEvent("touchend", { bubbles: true, changedTouches: [end] }));
   });
-  await expect(page.getByRole("heading", { name: "Analog Blindspot", level: 3 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "AntiBocor", level: 3 })).toBeVisible();
 });
 
 test("landing matrix clears and heading letters reveal without changing accessible text", async ({

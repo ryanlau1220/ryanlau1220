@@ -93,14 +93,14 @@ test("filters the carousel to the selected pinned projects", async ({ page }, te
 test("orders projects by recency and offers the event filter", async ({ page }, testInfo) => {
   await openHome(page);
   const projects = page.locator("#projects");
-  await expect(projects.getByRole("heading", { level: 3, name: "Analog Blindspot" })).toBeVisible();
+  await expect(projects.getByRole("heading", { level: 3, name: "AntiBocor" })).toBeVisible();
   const nextButton = testInfo.project.name.startsWith("mobile")
     ? projects.getByRole("button", { name: "Next", exact: true })
     : projects.getByRole("button", { name: "Next project" });
   await nextButton.click();
-  await expect(projects.getByRole("heading", { level: 3, name: "PromptPlay" })).toBeVisible();
+  await expect(projects.getByRole("heading", { level: 3, name: "SirenZero" })).toBeVisible();
   await projects.getByRole("button", { name: "Events", exact: true }).click();
-  await expect(projects.getByRole("heading", { level: 3, name: "Analog Blindspot" })).toBeVisible();
+  await expect(projects.getByRole("heading", { level: 3, name: "AntiBocor" })).toBeVisible();
   await expect(projects.getByRole("button", { name: "Open Source", exact: true })).toHaveCount(0);
 });
 
