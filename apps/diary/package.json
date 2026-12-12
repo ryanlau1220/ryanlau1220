@@ -48,7 +48,7 @@
     "drizzle-kit": "^0.31.11",
     "typescript": "^6.0.2",
     "vite": "^8.0.0",
-    "vitest": "^4.1.5",
+    "vitest": "^5.1.2",
     "wrangler": "^4.70.0"
   }
 }
