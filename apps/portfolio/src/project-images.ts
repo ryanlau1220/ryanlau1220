@@ -15,6 +15,8 @@ export function getMobileProjectPreviewUrl(project: Project) {
 // Intrinsic size of each project's image.png, used as the screenshot's width/height hint.
 // tests/unit/project-images.test.ts keeps this table in sync with the registry.
 export const PROJECT_IMAGE_DIMENSIONS: Record<string, { width: number; height: number }> = {
+  antibocor: { width: 1920, height: 947 },
+  sirenzero: { width: 1920, height: 947 },
   "apu-asc": { width: 1920, height: 947 },
   openchain: { width: 1920, height: 947 },
   gammashield: { width: 1440, height: 900 },
