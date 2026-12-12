@@ -3,8 +3,12 @@ name: Dependabot
 on:
   pull_request:
     branches: [main]
-  pull_request_target:
-    types: [closed]
+  push:
+    branches: [main]
+  # GitHub-token merges do not necessarily start push workflows; sweep daily as a fallback.
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
 
 permissions: {}
 
@@ -46,35 +50,33 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   cleanup:
-    if: >-
-      github.event_name == 'pull_request_target' &&
-      github.event.pull_request.merged == true &&
-      github.event.pull_request.user.login == 'dependabot[bot]' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      startsWith(github.event.pull_request.head.ref, 'dependabot/')
+    if: github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: write
       pull-requests: read
     steps:
-      - name: Delete unchanged branch with no open pull requests
+      - name: Delete merged Dependabot branches no longer in use
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          BRANCH: ${{ github.event.pull_request.head.ref }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          current_sha=$(gh api "repos/$REPO/git/ref/heads/$BRANCH" --jq '.object.sha')
-          if [[ "$current_sha" != "$HEAD_SHA" ]]; then
-            echo "Branch has changed since the merge; leaving it intact."
-            exit 0
-          fi
           owner=${REPO%%/*}
-          open=$(gh api --method GET "repos/$REPO/pulls" -f state=open -f "head=$owner:$BRANCH" --jq 'length')
-          if [[ "$open" != 0 ]]; then
-            echo "Branch is used by an open pull request; leaving it intact."
-            exit 0
-          fi
-          gh api --method DELETE "repos/$REPO/git/refs/heads/$BRANCH"
+          prs=$(gh api --paginate --slurp --method GET "repos/$REPO/pulls" -f state=closed -f per_page=100 |
+            jq --arg repo "$REPO" '[.[][] | select(.merged_at != null and .user.login == "dependabot[bot]" and .head.repo.full_name == $repo and (.head.ref | startswith("dependabot/"))) | {branch: .head.ref, sha: .head.sha}]')
+          while IFS=$'\t' read -r branch head_sha; do
+            [[ -n "$branch" ]] || continue
+            if current=$(gh api "repos/$REPO/git/ref/heads/$branch" --jq '.object.sha' 2>&1); then
+              [[ "$current" == "$head_sha" ]] || continue
+            elif [[ "$current" == *"HTTP 404"* ]]; then
+              continue
+            else
+              echo "$current" >&2
+              exit 1
+            fi
+            open=$(gh api --method GET "repos/$REPO/pulls" -f state=open -f "head=$owner:$branch" --jq 'length')
+            [[ "$open" == 0 ]] || continue
+            gh api --method DELETE "repos/$REPO/git/refs/heads/$branch"
+          done < <(jq -r '.[] | [.branch, .sha] | @tsv' <<< "$prs")
