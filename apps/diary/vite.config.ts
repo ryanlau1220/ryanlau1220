@@ -9,7 +9,7 @@ export default defineConfig({
   server: { port: 3001, strictPort: true },
   plugins: [
     // Each app gets its own debugger port so both can run together under `pnpm dev`.
-    cloudflare({ viteEnvironment: { name: "ssr" }, inspectorPort: 9230 }),
+    cloudflare({ viteEnvironment: { name: "ssr" }, inspectorPort: 0 }),
     tailwindcss(),
     tanstackStart(),
     viteReact(),

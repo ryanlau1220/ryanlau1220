@@ -24,7 +24,7 @@ const config = defineConfig({
   plugins: [
     devtools(),
     // Each app gets its own debugger port so both can run together under `pnpm dev`.
-    cloudflare({ viteEnvironment: { name: "ssr" }, inspectorPort: 9229 }),
+    cloudflare({ viteEnvironment: { name: "ssr" }, inspectorPort: 0 }),
     tailwindcss(),
     tanstackStart(),
     viteReact(),
