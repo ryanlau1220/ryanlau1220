@@ -1,0 +1,80 @@
+name: Dependabot
+
+on:
+  pull_request:
+    branches: [main]
+  pull_request_target:
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  review:
+    name: Review dependencies
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: on-failure
+
+  auto-merge:
+    if: github.event_name == 'pull_request' && github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Fetch update metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@v3
+      - name: Enable auto-merge for low-risk updates
+        if: |
+          steps.metadata.outputs.update-type != 'version-update:semver-major'
+          || steps.metadata.outputs.package-ecosystem == 'github_actions'
+        run: gh pr merge --auto --squash "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  cleanup:
+    if: >-
+      github.event_name == 'pull_request_target' &&
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.event.pull_request.head.ref, 'dependabot/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - name: Delete unchanged branch with no open pull requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          current_sha=$(gh api "repos/$REPO/git/ref/heads/$BRANCH" --jq '.object.sha')
+          if [[ "$current_sha" != "$HEAD_SHA" ]]; then
+            echo "Branch has changed since the merge; leaving it intact."
+            exit 0
+          fi
+          owner=${REPO%%/*}
+          open=$(gh api --method GET "repos/$REPO/pulls" -f state=open -f "head=$owner:$BRANCH" --jq 'length')
+          if [[ "$open" != 0 ]]; then
+            echo "Branch is used by an open pull request; leaving it intact."
+            exit 0
+          fi
+          gh api --method DELETE "repos/$REPO/git/refs/heads/$BRANCH"
