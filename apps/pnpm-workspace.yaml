@@ -11,3 +11,6 @@ packages:
 # `pnpm install --frozen-lockfile` (CI) is unaffected. For an urgent fix that is younger than the
 # window, list the package under `minimumReleaseAgeExclude`.
 minimumReleaseAge: 10080
+
+overrides:
+  seroval: 1.8.5
