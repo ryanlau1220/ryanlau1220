@@ -10,8 +10,6 @@ import {
   Code2,
   Download,
   ExternalLink,
-  Github,
-  Linkedin,
   Mail,
   MapPin,
   Maximize2,
@@ -25,6 +23,7 @@ import { LandingReveal } from "../components/LandingReveal";
 import { LiquidBackground } from "../components/LiquidBackground";
 import { ProjectOrbit } from "../components/ProjectOrbit";
 import { RevealText } from "../components/RevealText";
+import { Github, Linkedin } from "../components/SocialIcons";
 import { Timeline } from "../components/Timeline";
 import { CERTIFICATIONS, EVENTS, EXPERIENCES, PROFILE, PROJECTS } from "../data/registry";
 import { projectMatchesSkill } from "../data/skill-connections";
