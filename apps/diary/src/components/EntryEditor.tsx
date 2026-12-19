@@ -3,6 +3,7 @@ import {
   createEntry,
   deletePhoto,
   publishEntry,
+  retryPublication,
   unpublishEntry,
   updateEntry,
   uploadPhoto,
@@ -150,7 +151,7 @@ export default function EntryEditor({
     try {
       if (publish) {
         await publishEntry({ data: { id: entryId, draftVersion, ...distribution } });
-        setPublication({ ...distribution, draftVersion });
+        setPublication({ ...distribution, draftVersion, synchronizedAt: null });
       } else {
         await unpublishEntry({ data: entryId });
         setPublication(null);
@@ -162,6 +163,21 @@ export default function EntryEditor({
           ? publicationError.message
           : "Publication could not be changed.",
       );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const retrySync = async () => {
+    if (!entryId || !publication) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await retryPublication({ data: entryId });
+      setPublication({ ...publication, synchronizedAt: result.synchronizedAt });
+      await onPhotosChanged();
+    } catch {
+      setError("Synchronization could not finish. You can retry.");
     } finally {
       setBusy(false);
     }
@@ -322,6 +338,13 @@ export default function EntryEditor({
                   : "An earlier revision is approved. The new draft is private."
                 : "This draft is private."}
             </p>
+            {publication ? (
+              <p className="mt-2 font-story text-ink-soft" aria-live="polite">
+                {publication.synchronizedAt
+                  ? `Synchronized ${new Date(publication.synchronizedAt).toISOString()}`
+                  : "Synchronization pending."}
+              </p>
+            ) : null}
             <div className="mt-2 flex flex-wrap gap-4">
               {(["diary", "portfolio", "agent"] as const).map((destination) => (
                 <label className="font-story text-ink" key={destination}>
@@ -350,6 +373,11 @@ export default function EntryEditor({
               >
                 Publish saved revision
               </button>
+              {publication && !publication.synchronizedAt ? (
+                <button type="button" className="quiet-button" onClick={() => void retrySync()}>
+                  Retry synchronization
+                </button>
+              ) : null}
               {publication ? (
                 <button
                   type="button"

@@ -145,6 +145,14 @@ export const publicationOutbox = sqliteTable("publication_outbox", {
   updatedAt: integer("updated_at").notNull(),
 });
 
+export const knowledgeDocuments = sqliteTable("knowledge_documents", {
+  entryId: text("entry_id").primaryKey(),
+  revision: integer("revision").notNull(),
+  markdown: text("markdown").notNull(),
+  searchText: text("search_text").notNull(),
+  synchronizedAt: integer("synchronized_at").notNull(),
+});
+
 export const schema = {
   user,
   session,
@@ -154,4 +162,5 @@ export const schema = {
   photos,
   publications,
   publicationOutbox,
+  knowledgeDocuments,
 };

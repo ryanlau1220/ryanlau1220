@@ -130,7 +130,15 @@ test("the owner writes a page with a photo, and its location data is stripped", 
   expect(await status(`/og?entry=${SLUG}`)).toBe(404);
   expect((await visit("/rss.xml")).body.toString()).not.toContain(`/${SLUG}</link>`);
 
+  const knowledgePath = `/knowledge/${photoPath.split("/")[3]}.md`;
+  expect(await status(knowledgePath)).toBe(404);
   await publishSavedPage();
+  await expect.poll(() => status(knowledgePath)).toBe(200);
+  const concept = await visit(knowledgePath);
+  expect(concept.body.toString()).toContain('type: "DiaryEntry"');
+  expect(concept.body.toString()).toContain("Second lesson");
+  expect(concept.body.toString()).not.toContain(photoPath);
+  expect(concept.headers["cache-control"]).toContain("no-store");
 
   const stored = await visit(photoPath);
   expect(stored.status).toBe(200);
@@ -203,6 +211,7 @@ test("the owner renames the page and removes its photo", async () => {
   await expect(publicationEditor.getByText("This draft is private.")).toBeVisible();
   expect(await status(`/${RENAMED}`)).toBe(404);
   expect(await status(`/og?entry=${RENAMED}`)).toBe(404);
+  expect(await status(`/knowledge/${photoPath.split("/")[3]}.md`)).toBe(404);
   expect((await visit("/rss.xml")).body.toString()).not.toContain(`/${RENAMED}</link>`);
   await publicationEditor.getByRole("button", { name: "Close the editor" }).click();
 });

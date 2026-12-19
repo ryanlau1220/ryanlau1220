@@ -15,6 +15,13 @@
       "when": 1797697954874,
       "tag": "0001_publication",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797698389603,
+      "tag": "0002_knowledge_documents",
+      "breakpoints": true
     }
   ]
 }

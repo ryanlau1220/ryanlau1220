@@ -1,5 +1,9 @@
 import { createStartHandler, defaultStreamHandler } from "@tanstack/react-start/server";
 import { createServerEntry } from "@tanstack/react-start/server-entry";
+import { readPublicKnowledge } from "./server/knowledge";
+import { reconcileKnowledge } from "./server/knowledge-sync";
+
+export { AgentKnowledge, PortfolioKnowledge } from "./server/knowledge";
 
 const startHandler = createStartHandler(defaultStreamHandler);
 
@@ -37,9 +41,13 @@ function withSecurityHeaders(response: Response) {
   });
 }
 
-export default createServerEntry({
+const server = createServerEntry({
   async fetch(request, options) {
     try {
+      const path = new URL(request.url).pathname;
+      if (request.method === "GET" && path.startsWith("/knowledge/")) {
+        return withSecurityHeaders(await readPublicKnowledge(path.slice("/knowledge/".length)));
+      }
       return withSecurityHeaders(await startHandler(request, options));
     } catch (error) {
       if (error instanceof Response) return withSecurityHeaders(error);
@@ -53,3 +61,5 @@ export default createServerEntry({
     }
   },
 });
+
+export default { ...server, scheduled: reconcileKnowledge };

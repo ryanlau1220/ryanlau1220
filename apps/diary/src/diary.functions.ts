@@ -13,13 +13,14 @@ import {
   readEntryBySlug,
   readOwnerEntries,
 } from "./server/entries";
+import { schedulePublicationSync, synchronizePublication } from "./server/knowledge-sync";
 import {
   approvePublication,
   isPublishedPhoto,
   parsePublicationInput,
   revokePublication,
 } from "./server/publication";
-import { entries, photos } from "./server/schema";
+import { entries, knowledgeDocuments, photos, publications } from "./server/schema";
 
 export interface DiaryViewer {
   isOwner: boolean;
@@ -167,7 +168,10 @@ export const publishEntry = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await requireOwner();
     try {
-      return await approvePublication(parsePublicationInput(data));
+      const publication = parsePublicationInput(data);
+      const result = await approvePublication(publication);
+      schedulePublicationSync(publication.id);
+      return result;
     } catch (error) {
       readableError(error);
     }
@@ -178,7 +182,28 @@ export const unpublishEntry = createServerFn({ method: "POST" })
   .handler(async ({ data: id }) => {
     await requireOwner();
     await revokePublication(id);
+    schedulePublicationSync(id);
     return { ok: true };
+  });
+
+export const retryPublication = createServerFn({ method: "POST" })
+  .validator((id: unknown) => String(id))
+  .handler(async ({ data: id }) => {
+    await requireOwner();
+    await synchronizePublication(id);
+    const synced = await getDb()
+      .select({ synchronizedAt: knowledgeDocuments.synchronizedAt })
+      .from(knowledgeDocuments)
+      .innerJoin(
+        publications,
+        and(
+          eq(publications.entryId, id),
+          eq(knowledgeDocuments.entryId, publications.entryId),
+          eq(knowledgeDocuments.revision, publications.revision),
+        ),
+      )
+      .get();
+    return { synchronizedAt: synced?.synchronizedAt ?? null };
   });
 
 export const deleteEntry = createServerFn({ method: "POST" })
@@ -192,6 +217,7 @@ export const deleteEntry = createServerFn({ method: "POST" })
       .where(eq(photos.entryId, id))
       .all();
     await db.delete(entries).where(eq(entries.id, id)).run();
+    schedulePublicationSync(id);
     if (owned.length > 0) await env.PHOTOS.delete(owned.map((photo) => photo.objectKey));
     return { ok: true };
   });

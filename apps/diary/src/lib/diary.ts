@@ -32,7 +32,9 @@ export interface DiaryEntry {
   photos: DiaryPhoto[];
   owner?: {
     draftVersion: number;
-    publication: (PublicationSettings & { draftVersion: number }) | null;
+    publication:
+      | (PublicationSettings & { draftVersion: number; synchronizedAt: number | null })
+      | null;
   };
 }
 

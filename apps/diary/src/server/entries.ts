@@ -1,7 +1,7 @@
-import { asc, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
 import type { DiaryEntry } from "../lib/diary";
 import { getDb } from "./db";
-import { entries, photos, publications } from "./schema";
+import { entries, knowledgeDocuments, photos, publications } from "./schema";
 
 export function photoUrl(objectKey: string) {
   return `/photos/${objectKey}`;
@@ -9,12 +9,17 @@ export function photoUrl(objectKey: string) {
 
 type EntryRow = typeof entries.$inferSelect;
 type PhotoRow = typeof photos.$inferSelect;
-type Publication = typeof publications.$inferSelect;
 
 function toDraft(
   row: EntryRow,
   photoRows: PhotoRow[],
-  publication?: Pick<Publication, "draftVersion" | "diarySlug" | "agent" | "portfolio">,
+  publication?: {
+    draftVersion: number;
+    diarySlug: string | null;
+    agent: boolean | null;
+    portfolio: boolean | null;
+    synchronizedAt: number | null;
+  },
 ): DiaryEntry & { updatedAt: number } {
   return {
     id: row.id,
@@ -32,9 +37,10 @@ function toDraft(
       publication: publication
         ? {
             draftVersion: publication.draftVersion,
+            synchronizedAt: publication.synchronizedAt,
             diary: publication.diarySlug !== null,
-            portfolio: publication.portfolio,
-            agent: publication.agent,
+            portfolio: publication.portfolio === true,
+            agent: publication.agent === true,
           }
         : null,
     },
@@ -61,10 +67,18 @@ export async function readOwnerEntries() {
           diarySlug: publications.diarySlug,
           agent: publications.agent,
           portfolio: publications.portfolio,
+          synchronizedAt: knowledgeDocuments.synchronizedAt,
         },
       })
       .from(entries)
       .leftJoin(publications, eq(entries.id, publications.entryId))
+      .leftJoin(
+        knowledgeDocuments,
+        and(
+          eq(knowledgeDocuments.entryId, publications.entryId),
+          eq(knowledgeDocuments.revision, publications.revision),
+        ),
+      )
       .orderBy(desc(entries.entryDate)),
     db.select().from(photos).orderBy(asc(photos.sortOrder), asc(photos.createdAt), asc(photos.id)),
   ]);

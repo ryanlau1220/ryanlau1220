@@ -5,6 +5,7 @@
   "compatibility_flags": ["nodejs_compat"],
   // Local secrets belong in .env; see .env.example and SETUP.md.
   "main": "./src/server.ts",
+  "triggers": { "crons": ["*/5 * * * *"] },
   // Wrangler attaches this hostname (and creates its DNS record) on deploy.
   "routes": [{ "pattern": "diary.ryanlau1220.dev", "custom_domain": true }],
   "d1_databases": [
