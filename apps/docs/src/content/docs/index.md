@@ -1,4 +1,5 @@
 ---
+
 title: Engineering documentation
 description: Architecture decisions and reproducible measurements across Ryan Lau’s portfolio, diary, and agent.
 ---

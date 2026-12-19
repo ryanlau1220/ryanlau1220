@@ -1,4 +1,5 @@
 ---
+
 title: Diary owns publication
 description: Decision record for authoritative storage and public revisions.
 ---

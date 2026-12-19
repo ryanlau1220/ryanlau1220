@@ -1,16 +1,17 @@
 ---
+
 title: System architecture
 description: Application responsibilities and knowledge publication boundaries.
 ---
 
 The Diary owner records and approves knowledge. Visitors use Portfolio to discover selected work, Diary to read approved entries, and Agent to ask questions about published evidence. Documentation publishes engineering decisions and approved measurement summaries.
 
-| Container | Responsibility | Data |
-| --- | --- | --- |
-| Diary Worker | Owner authentication, draft editing, approval, revocation, and public Diary reads | D1 drafts and approved revisions, R2 photos |
-| Portfolio Worker | Curated project and experience presentation | Existing registries until the Diary read model is ready |
-| Agent Worker | Evidence retrieval, inference, citations, and interactive answers | Existing source corpus and Vectorize until authorized Diary retrieval is integrated |
-| Documentation | Architecture and reproducible engineering measurements | Versioned content and sanitized results |
+| Container        | Responsibility                                                                    | Data                                                                                |
+| ---------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Diary Worker     | Owner authentication, draft editing, approval, revocation, and public Diary reads | D1 drafts and approved revisions, R2 photos                                         |
+| Portfolio Worker | Curated project and experience presentation                                       | Existing registries until the Diary read model is ready                             |
+| Agent Worker     | Evidence retrieval, inference, citations, and interactive answers                 | Existing source corpus and Vectorize until authorized Diary retrieval is integrated |
+| Documentation    | Architecture and reproducible engineering measurements                            | Versioned content and sanitized results                                             |
 
 ## Publication boundary
 

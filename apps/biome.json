@@ -7,6 +7,8 @@
       "!**/dist",
       "!**/.wrangler",
       "!**/.tanstack",
+      "!**/.astro",
+      "!tmp",
       "!**/.turbo",
       "!**/test-results",
       "!**/playwright-report",
