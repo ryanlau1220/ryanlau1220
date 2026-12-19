@@ -222,13 +222,21 @@ export function createAnswerSurface(
 export function isAnswerSurface(value: unknown, answer: string): value is A2uiMessage[] {
   if (!Array.isArray(value) || value.length !== 3) return false;
   const update = value[2]?.updateComponents;
-  if (!update || !Array.isArray(update.components)) return false;
+  if (
+    !update ||
+    !Array.isArray(update.components) ||
+    update.components.length < 2 ||
+    update.components.length > 20
+  )
+    return false;
   const suggestions: string[] = [];
   for (const component of update.components) {
-    if (component?.component === "Button") {
+    if (!component || typeof component !== "object" || Array.isArray(component)) return false;
+    if (component.component === "Button") {
       const question = component.action?.event?.context?.question;
       if (typeof question !== "string") return false;
       suggestions.push(question);
+      if (suggestions.length > 3) return false;
     }
   }
   const card = update.components.some(

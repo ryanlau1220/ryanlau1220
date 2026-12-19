@@ -38,6 +38,24 @@ describe("A2UI answer surfaces", () => {
     });
     expect(isAnswerSurface(unsafe, "Approved answer")).toBe(false);
   });
+
+  it("rejects oversized and malformed component collections", () => {
+    const surface = createAnswerSurface("Approved answer", []);
+    const update = surface[2];
+    if (!("updateComponents" in update)) throw new Error("Missing components");
+    update.updateComponents.components = Array.from({ length: 21 }, (_, index) => ({
+      id: `text_${index}`,
+      component: "Text",
+      text: "Unexpected",
+    }));
+    expect(isAnswerSurface(surface, "Approved answer")).toBe(false);
+
+    const malformed = structuredClone(surface) as unknown as {
+      updateComponents?: { components: unknown[] };
+    }[];
+    malformed[2].updateComponents!.components = [null, null];
+    expect(isAnswerSurface(malformed, "Approved answer")).toBe(false);
+  });
   it("supports the model-selected card layout and rejects unsupported layouts", () => {
     const card = createAnswerSurface("Approved answer", [], "card");
     expect(isAnswerSurface(card, "Approved answer")).toBe(true);
