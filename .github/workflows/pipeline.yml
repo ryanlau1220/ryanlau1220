@@ -24,6 +24,7 @@ jobs:
       # A manual run validates and deploys every app.
       portfolio: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.portfolio == 'true' }}
       diary: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.diary == 'true' }}
+      docs_site: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.docs_site == 'true' }}
       agent: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.agent == 'true' || steps.filter.outputs.agent_sources == 'true' }}
     steps:
       - name: Check out source
@@ -51,6 +52,9 @@ jobs:
               - *shared
               - *docs
               - "apps/portfolio/**"
+            docs_site:
+              - *shared
+              - "apps/docs/**"
             diary:
               - *shared
               - *docs
@@ -70,7 +74,7 @@ jobs:
   validate:
     name: Validate apps
     needs: changes
-    if: needs.changes.outputs.portfolio == 'true' || needs.changes.outputs.diary == 'true' || needs.changes.outputs.agent == 'true'
+    if: needs.changes.outputs.portfolio == 'true' || needs.changes.outputs.diary == 'true' || needs.changes.outputs.agent == 'true' || needs.changes.outputs.docs_site == 'true'
     concurrency:
       group: apps-validation-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -105,6 +109,36 @@ jobs:
       # Lints the whole workspace, then type-checks, unit-tests and builds every app.
       - name: Lint, type-check, test, and build
         run: pnpm run check
+
+      - name: Record Agent keyword retrieval
+        if: needs.changes.outputs.agent == 'true'
+        run: |
+          mkdir -p benchmark-results
+          pnpm --filter personal-agent ingest
+          node agent/evals/retrieval.mjs --offline > benchmark-results/agent-keyword.json
+          node --input-type=module <<'EOF'
+          import { readFile, writeFile } from "node:fs/promises";
+          const path = "benchmark-results/agent-keyword.json";
+          const measurements = JSON.parse(await readFile(path, "utf8"));
+          if (measurements.schemaVersion !== 1 || measurements.benchmark !== "agent-keyword-retrieval") {
+            throw new Error("Unsupported retrieval report");
+          }
+          const run = {
+            id: `${process.env.GITHUB_RUN_ID}.${process.env.GITHUB_RUN_ATTEMPT}`,
+            commit: process.env.GITHUB_SHA,
+            timestamp: new Date().toISOString(),
+            environment: `github-actions/${process.env.RUNNER_OS}/${process.version}`,
+          };
+          await writeFile(path, JSON.stringify({ ...measurements, run }, null, 2) + "\n");
+          EOF
+
+      - name: Upload retrieval measurements
+        if: needs.changes.outputs.agent == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: agent-keyword-retrieval
+          path: apps/benchmark-results/agent-keyword.json
+          if-no-files-found: error
 
       - name: Resolve Playwright version
         id: playwright

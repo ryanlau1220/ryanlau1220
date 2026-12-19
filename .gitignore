@@ -23,3 +23,4 @@ test-results/
 playwright-report/
 blob-report/
 tmp/
+/apps/benchmark-results/
