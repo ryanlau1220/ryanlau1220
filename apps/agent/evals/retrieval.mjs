@@ -2,6 +2,8 @@
 // Workers AI embeddings and the Vectorize index (read-only). Uses your Wrangler login.
 //
 //   pnpm eval:retrieval
+//   pnpm eval:retrieval --offline
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,15 +16,20 @@ const load = async (path) =>
 const { retrieveEvidence } = await load("src/knowledge/retrieval.ts");
 const chunking = await load("src/knowledge/chunks.ts");
 const documents = JSON.parse(await readFile(join(root, "src/documents.generated.json"), "utf8"));
-const cases = JSON.parse(await readFile(join(root, "evals/retrieval-cases.json"), "utf8"));
+const dataset = await readFile(join(root, "evals/retrieval-cases.json"), "utf8");
+const cases = JSON.parse(dataset);
+const offline = process.argv.includes("--offline");
 const answerable = cases.filter((item) => item.relevantSourceIds.length);
 const unanswerable = cases.filter((item) => !item.relevantSourceIds.length);
 
-const { env, dispose } = await getPlatformProxy({
-  configPath: join(root, "wrangler.jsonc"),
-  persist: false,
-  remoteBindings: true,
-});
+const platform = offline
+  ? undefined
+  : await getPlatformProxy({
+      configPath: join(root, "wrangler.jsonc"),
+      persist: false,
+      remoteBindings: true,
+    });
+const env = platform?.env;
 // Each question is embedded once and reused across search paths and thresholds.
 const cache = new Map();
 const AI = {
@@ -47,13 +54,32 @@ async function score(label, environment) {
     const path = [result.index ?? "keyword", result.note].filter(Boolean).join(", ");
     paths[path] = (paths[path] ?? 0) + 1;
   }
+  if (offline) {
+    console.log(
+      JSON.stringify(
+        {
+          schemaVersion: 1,
+          benchmark: "agent-keyword-retrieval",
+          datasetSha256: createHash("sha256").update(dataset).digest("hex"),
+          cases: cases.length,
+          answerable: answerable.length,
+          recallHits: { 1: recall(1), 3: recall(3), 5: recall(5) },
+          unanswerableWithEvidence: reachModel,
+          unanswerable: unanswerable.length,
+        },
+        null,
+        2,
+      ),
+    );
+    return ids;
+  }
   console.log(
     `${label.padEnd(30)} R@1 ${String(recall(1)).padStart(2)}  R@3 ${String(recall(3)).padStart(2)}  R@5 ${String(recall(5)).padStart(2)} of ${answerable.length}   unanswerable reaching the model ${reachModel}/${unanswerable.length}   paths ${JSON.stringify(paths)}`,
   );
   return ids;
 }
 
-try {
+async function scoreRemote() {
   console.log(
     `${cases.length} questions, ${answerable.length} answerable. Model ${chunking.EMBEDDING_MODEL}.\n`,
   );
@@ -97,6 +123,11 @@ try {
   console.log(
     `Top score for unanswerable questions: median ${at(other, 0.5)}, max ${at(other, 1)}.`,
   );
+}
+
+try {
+  if (offline) await score("keyword only", {});
+  else await scoreRemote();
 } finally {
-  await dispose();
+  await platform?.dispose();
 }
