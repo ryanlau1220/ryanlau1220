@@ -125,15 +125,32 @@ test("the owner writes a page with a photo, and its location data is stripped", 
   photoPath = (await photo.getAttribute("src")) ?? "";
   expect(photoPath).toMatch(/^\/photos\/entries\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/);
 
+  expect(await status(`/${SLUG}`)).toBe(404);
+  expect(await status(photoPath)).toBe(404);
+  expect(await status(`/og?entry=${SLUG}`)).toBe(404);
+  expect((await visit("/rss.xml")).body.toString()).not.toContain(`/${SLUG}</link>`);
+
+  await publishSavedPage();
+
   const stored = await visit(photoPath);
   expect(stored.status).toBe(200);
   expect(stored.headers["content-type"]).toBe("image/jpeg");
+  expect(stored.headers["cache-control"]).toContain("no-store");
   expect(hasEmbeddedMetadata(new Uint8Array(stored.body))).toBe(false);
 
   // Anyone can now read the page, and it is in the feed.
   expect(await status(`/${SLUG}`)).toBe(200);
   expect((await visit("/rss.xml")).body.toString()).toContain(`/${SLUG}</link>`);
 });
+
+async function publishSavedPage() {
+  await page.getByRole("button", { name: "Edit page" }).click();
+  const editor = page.getByRole("dialog", { name: "Edit this page" });
+  await editor.getByLabel("Public Diary").check();
+  await editor.getByRole("button", { name: "Publish saved revision" }).click();
+  await expect(editor.getByText("The saved revision is approved.")).toBeVisible();
+  await editor.getByRole("button", { name: "Close the editor" }).click();
+}
 
 test("the editor rejects a duplicate link name, a reserved one, and an unsafe link", async () => {
   await page.getByRole("button", { name: "Edit page" }).click();
@@ -167,14 +184,27 @@ test("the owner renames the page and removes its photo", async () => {
   // Removing a photo must not close the editor or lose what was typed.
   await expect(editor).toBeVisible();
   await expect(editor.getByLabel("Title", { exact: true })).toHaveValue(`E2E renamed ${run}`);
-  await expect.poll(() => status(photoPath)).toBe(404);
+  expect(await status(photoPath)).toBe(200);
 
   await editor.getByRole("button", { name: "Save page" }).click();
   await page.waitForURL(`${BASE_URL}/${RENAMED}`, { timeout: 60_000 });
   await expect(page.locator("#entry-title")).toHaveText(`E2E renamed ${run}`);
   await expect(page.locator("article img")).toHaveCount(0);
+  expect(await status(`/${SLUG}`)).toBe(200);
+  expect(await status(`/${RENAMED}`)).toBe(404);
+  await publishSavedPage();
   expect(await status(`/${SLUG}`)).toBe(404);
+  expect(await status(photoPath)).toBe(404);
   expect(await status(`/${RENAMED}`)).toBe(200);
+
+  await page.getByRole("button", { name: "Edit page" }).click();
+  const publicationEditor = page.getByRole("dialog", { name: "Edit this page" });
+  await publicationEditor.getByRole("button", { name: "Revoke all publication" }).click();
+  await expect(publicationEditor.getByText("This draft is private.")).toBeVisible();
+  expect(await status(`/${RENAMED}`)).toBe(404);
+  expect(await status(`/og?entry=${RENAMED}`)).toBe(404);
+  expect((await visit("/rss.xml")).body.toString()).not.toContain(`/${RENAMED}</link>`);
+  await publicationEditor.getByRole("button", { name: "Close the editor" }).click();
 });
 
 test("the same write request is refused for a visitor and a signed-in non-owner", async () => {
@@ -217,7 +247,8 @@ test("the same write request is refused for a visitor and a signed-in non-owner"
   // above are about who sent it and not about a malformed replay.
   const allowed = await replay(CONTROL, OWNER_TOKEN, BASE_URL);
   expect(allowed.text).toContain('"slug"');
-  await expect.poll(() => status(`/${CONTROL}`)).toBe(200);
+  expect(await status(`/${CONTROL}`)).toBe(404);
+  expect((await page.request.get(`/${CONTROL}`)).status()).toBe(200);
 });
 
 test("the owner deletes the pages, and the original entry is untouched", async () => {

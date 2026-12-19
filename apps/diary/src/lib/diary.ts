@@ -13,6 +13,12 @@ export interface DiaryPhoto {
   alt: string;
 }
 
+export interface PublicationSettings {
+  diary: boolean;
+  portfolio: boolean;
+  agent: boolean;
+}
+
 export interface DiaryEntry {
   id: string;
   slug: string;
@@ -24,6 +30,10 @@ export interface DiaryEntry {
   tags: string[];
   links: DiaryLink[];
   photos: DiaryPhoto[];
+  owner?: {
+    draftVersion: number;
+    publication: (PublicationSettings & { draftVersion: number }) | null;
+  };
 }
 
 export interface EntryInput {

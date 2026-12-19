@@ -1,5 +1,12 @@
 import { useState } from "react";
-import { createEntry, deletePhoto, updateEntry, uploadPhoto } from "../diary.functions";
+import {
+  createEntry,
+  deletePhoto,
+  publishEntry,
+  unpublishEntry,
+  updateEntry,
+  uploadPhoto,
+} from "../diary.functions";
 import { type DiaryEntry, type DiaryLink, LIMITS, slugify } from "../lib/diary";
 import { preparePhoto } from "../lib/photo-prep";
 import { CloseIcon } from "./icons";
@@ -42,6 +49,15 @@ export default function EntryEditor({
     tags: entry?.tags.join(", ") ?? "",
     links: entry?.links.map((link) => `${link.label} | ${link.url}`).join("\n") ?? "",
   });
+  const [savedForm, setSavedForm] = useState(form);
+  const [entryId, setEntryId] = useState(entry?.id);
+  const [draftVersion, setDraftVersion] = useState(entry?.owner?.draftVersion);
+  const [publication, setPublication] = useState(entry?.owner?.publication);
+  const [distribution, setDistribution] = useState({
+    diary: publication?.diary ?? false,
+    portfolio: publication?.portfolio ?? false,
+    agent: publication?.agent ?? false,
+  });
   const [slugTouched, setSlugTouched] = useState(Boolean(entry));
   const [files, setFiles] = useState<File[]>([]);
   const [photoAlt, setPhotoAlt] = useState("");
@@ -65,7 +81,8 @@ export default function EntryEditor({
     if (!window.confirm("Remove this photo from the page?")) return;
     setBusy(true);
     try {
-      await deletePhoto({ data: id });
+      const result = await deletePhoto({ data: { id, draftVersion } });
+      if (result.draftVersion) setDraftVersion(result.draftVersion);
       setPhotos((current) => current.filter((photo) => photo.id !== id));
       // Keep the editor (and any unsaved edits) open; just refresh what the scene shows.
       await onPhotosChanged();
@@ -94,10 +111,13 @@ export default function EntryEditor({
         links: linesToLinks(form.links),
       };
       setStatus("Writing the page…");
-      const saved = entry
-        ? await updateEntry({ data: { id: entry.id, ...payload } })
+      const saved = entryId
+        ? await updateEntry({ data: { id: entryId, draftVersion, ...payload } })
         : await createEntry({ data: payload });
       if (!saved) throw new Error("The page could not be saved.");
+      setEntryId(saved.id);
+      setDraftVersion(saved.draftVersion);
+      setSavedForm(form);
 
       for (const [index, file] of files.entries()) {
         setStatus(`Developing photo ${index + 1} of ${files.length}…`);
@@ -108,7 +128,9 @@ export default function EntryEditor({
         body.set("width", String(prepared.width));
         body.set("height", String(prepared.height));
         body.set("file", new File([prepared.blob], "photo.jpg", { type: "image/jpeg" }));
-        await uploadPhoto({ data: body });
+        const uploaded = await uploadPhoto({ data: body });
+        setDraftVersion(uploaded.draftVersion);
+        setFiles(files.slice(index + 1));
       }
       setStatus("Saved.");
       await onSaved(saved.slug);
@@ -116,6 +138,30 @@ export default function EntryEditor({
     } catch (saveError) {
       setStatus(null);
       setError(saveError instanceof Error ? saveError.message : "The page could not be saved.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const updatePublication = async (publish: boolean) => {
+    if (!entryId || !draftVersion) return;
+    setBusy(true);
+    setError(null);
+    try {
+      if (publish) {
+        await publishEntry({ data: { id: entryId, draftVersion, ...distribution } });
+        setPublication({ ...distribution, draftVersion });
+      } else {
+        await unpublishEntry({ data: entryId });
+        setPublication(null);
+      }
+      await onPhotosChanged();
+    } catch (publicationError) {
+      setError(
+        publicationError instanceof Error
+          ? publicationError.message
+          : "Publication could not be changed.",
+      );
     } finally {
       setBusy(false);
     }
@@ -265,6 +311,57 @@ export default function EntryEditor({
             Photos are resized and their location and camera data removed before upload.
           </p>
         </fieldset>
+
+        {entryId ? (
+          <fieldset className="mt-6" disabled={busy}>
+            <legend className={label}>Publication</legend>
+            <p className="mt-2 font-story text-ink-soft" aria-live="polite">
+              {publication
+                ? publication.draftVersion === draftVersion
+                  ? "The saved revision is approved."
+                  : "An earlier revision is approved. The new draft is private."
+                : "This draft is private."}
+            </p>
+            <div className="mt-2 flex flex-wrap gap-4">
+              {(["diary", "portfolio", "agent"] as const).map((destination) => (
+                <label className="font-story text-ink" key={destination}>
+                  <input
+                    className="mr-1"
+                    type="checkbox"
+                    checked={distribution[destination]}
+                    onChange={(event) =>
+                      setDistribution({ ...distribution, [destination]: event.target.checked })
+                    }
+                  />
+                  {{ diary: "Public Diary", portfolio: "Portfolio", agent: "Agent" }[destination]}
+                </label>
+              ))}
+            </div>
+            <div className="mt-3 flex flex-wrap gap-3">
+              <button
+                type="button"
+                className="quiet-button"
+                disabled={
+                  form !== savedForm ||
+                  files.length > 0 ||
+                  !Object.values(distribution).some(Boolean)
+                }
+                onClick={() => void updatePublication(true)}
+              >
+                Publish saved revision
+              </button>
+              {publication ? (
+                <button
+                  type="button"
+                  className="quiet-button"
+                  onClick={() => void updatePublication(false)}
+                >
+                  Revoke all publication
+                </button>
+              ) : null}
+            </div>
+          </fieldset>
+        ) : null}
 
         {error ? (
           <p role="alert" className="mt-5 font-story text-wax">

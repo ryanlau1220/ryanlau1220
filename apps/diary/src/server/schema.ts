@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import type { DiaryEntry } from "../lib/diary";
 
 // ---------------------------------------------------------------------------
 // Better Auth tables (core schema for SQLite). Only the owner ever signs in.
@@ -94,6 +95,7 @@ export const entries = sqliteTable(
     feeling: text("feeling").notNull().default(""),
     tags: text("tags", { mode: "json" }).$type<string[]>().notNull().default([]),
     links: text("links", { mode: "json" }).$type<EntryLink[]>().notNull().default([]),
+    draftVersion: integer("draft_version").notNull().default(1),
     ...timestamps,
   },
   (table) => [index("entries_entry_date_idx").on(table.entryDate)],
@@ -117,4 +119,39 @@ export const photos = sqliteTable(
   (table) => [index("photos_entry_id_idx").on(table.entryId, table.sortOrder)],
 );
 
-export const schema = { user, session, account, verification, entries, photos };
+export const publications = sqliteTable(
+  "publications",
+  {
+    entryId: text("entry_id")
+      .primaryKey()
+      .references(() => entries.id, { onDelete: "cascade" }),
+    revision: integer("revision").notNull(),
+    draftVersion: integer("draft_version").notNull(),
+    diarySlug: text("diary_slug").unique(),
+    portfolio: integer("portfolio", { mode: "boolean" }).notNull(),
+    agent: integer("agent", { mode: "boolean" }).notNull(),
+    snapshot: text("snapshot", { mode: "json" }).$type<DiaryEntry>(),
+    publishedAt: integer("published_at").notNull(),
+  },
+  (table) => [
+    index("publications_agent_idx").on(table.agent),
+    index("publications_portfolio_idx").on(table.portfolio),
+  ],
+);
+
+export const publicationOutbox = sqliteTable("publication_outbox", {
+  entryId: text("entry_id").primaryKey(),
+  revision: integer("revision").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+});
+
+export const schema = {
+  user,
+  session,
+  account,
+  verification,
+  entries,
+  photos,
+  publications,
+  publicationOutbox,
+};

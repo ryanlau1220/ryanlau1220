@@ -1,13 +1,24 @@
 import { env } from "cloudflare:workers";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest, getRequestHeaders } from "@tanstack/react-start/server";
-import { and, eq, max, ne } from "drizzle-orm";
+import { and, eq, max, ne, sql } from "drizzle-orm";
 import { type DiaryEntry, EntryValidationError, LIMITS, parseEntryInput } from "./lib/diary";
 import { detectPhotoFormat, hasEmbeddedMetadata } from "./lib/image-safety";
 import { siteOrigin } from "./lib/seo";
 import { getAuth, isAuthConfigured, isOwnerRequest } from "./server/auth";
 import { getDb } from "./server/db";
-import { readAllEntries, readEntryBySlug } from "./server/entries";
+import {
+  ownerHasDraftSlug,
+  readAllEntries,
+  readEntryBySlug,
+  readOwnerEntries,
+} from "./server/entries";
+import {
+  approvePublication,
+  isPublishedPhoto,
+  parsePublicationInput,
+  revokePublication,
+} from "./server/publication";
 import { entries, photos } from "./server/schema";
 
 export interface DiaryViewer {
@@ -33,6 +44,9 @@ function readableError(error: unknown): never {
   if (/UNIQUE constraint failed: entries\.slug/i.test(message)) {
     throw new Error("Another entry already uses that link name.");
   }
+  if (/UNIQUE constraint failed: publications\.diary_slug/i.test(message)) {
+    throw new Error("Another published page is using that link name.");
+  }
   throw error;
 }
 
@@ -42,11 +56,9 @@ function readableError(error: unknown): never {
 
 export const loadDiary = createServerFn({ method: "GET" }).handler(
   async (): Promise<{ entries: DiaryEntry[]; viewer: DiaryViewer }> => {
-    const [allEntries, isOwner] = await Promise.all([
-      readAllEntries(),
-      isOwnerRequest(getRequestHeaders()),
-    ]);
-    return { entries: allEntries, viewer: { isOwner } };
+    const isOwner = await isOwnerRequest(getRequestHeaders());
+    const diaryEntries = isOwner ? await readOwnerEntries() : await readAllEntries();
+    return { entries: diaryEntries, viewer: { isOwner } };
   },
 );
 
@@ -62,8 +74,13 @@ export const loadEntryMeta = createServerFn({ method: "GET" })
   .validator((slug: string) => String(slug).slice(0, LIMITS.slug))
   .handler(async ({ data: slug }) => {
     const entry = await readEntryBySlug(slug);
-    if (!entry) return null;
+    if (!entry) {
+      if (!(await isOwnerRequest(getRequestHeaders())) || !(await ownerHasDraftSlug(slug)))
+        return null;
+      return { privateDraft: true } as const;
+    }
     return {
+      privateDraft: false,
       siteUrl: siteOrigin(env.SITE_URL, getRequest().url),
       slug: entry.slug,
       title: entry.title,
@@ -102,7 +119,7 @@ export const createEntry = createServerFn({ method: "POST" })
           updatedAt: now,
         })
         .run();
-      return { id, slug: input.slug };
+      return { id, slug: input.slug, draftVersion: 1 };
     } catch (error) {
       readableError(error);
     }
@@ -112,7 +129,7 @@ export const updateEntry = createServerFn({ method: "POST" })
   .validator((data: unknown) => data as { id?: unknown } & Record<string, unknown>)
   .handler(async ({ data }) => {
     await requireOwner();
-    const id = typeof data.id === "string" ? data.id : "";
+    const id = typeof data?.id === "string" ? data.id : "";
     try {
       const input = parseEntryInput(data);
       const db = getDb();
@@ -122,17 +139,46 @@ export const updateEntry = createServerFn({ method: "POST" })
         .where(and(eq(entries.slug, input.slug), ne(entries.id, id)))
         .get();
       if (clash) throw new Error("Another entry already uses that link name.");
+      const draftVersion = data.draftVersion;
+      if (typeof draftVersion !== "number" || !Number.isSafeInteger(draftVersion)) {
+        throw new Error("Reopen the editor to load the latest draft.");
+      }
       const result = await db
         .update(entries)
-        .set({ ...input, eventName: input.eventName || null, updatedAt: new Date() })
-        .where(eq(entries.id, id))
-        .returning({ id: entries.id })
+        .set({
+          ...input,
+          eventName: input.eventName || null,
+          updatedAt: new Date(),
+          draftVersion: sql`${entries.draftVersion} + 1`,
+        })
+        .where(and(eq(entries.id, id), eq(entries.draftVersion, draftVersion)))
+        .returning({ draftVersion: entries.draftVersion })
         .all();
-      if (result.length === 0) throw new Error("That entry no longer exists.");
-      return { id, slug: input.slug };
+      if (result.length === 0)
+        throw new Error("The draft changed. Reopen the editor to load the latest version.");
+      return { id, slug: input.slug, draftVersion: result[0].draftVersion };
     } catch (error) {
       readableError(error);
     }
+  });
+
+export const publishEntry = createServerFn({ method: "POST" })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }) => {
+    await requireOwner();
+    try {
+      return await approvePublication(parsePublicationInput(data));
+    } catch (error) {
+      readableError(error);
+    }
+  });
+
+export const unpublishEntry = createServerFn({ method: "POST" })
+  .validator((id: unknown) => String(id))
+  .handler(async ({ data: id }) => {
+    await requireOwner();
+    await revokePublication(id);
+    return { ok: true };
   });
 
 export const deleteEntry = createServerFn({ method: "POST" })
@@ -190,7 +236,6 @@ export const uploadPhoto = createServerFn({ method: "POST" })
     await env.PHOTOS.put(objectKey, bytes, {
       httpMetadata: {
         contentType: `image/${format}`,
-        cacheControl: "public, max-age=31536000, immutable",
       },
     });
     const last = await db
@@ -198,29 +243,66 @@ export const uploadPhoto = createServerFn({ method: "POST" })
       .from(photos)
       .where(eq(photos.entryId, entryId))
       .get();
-    await db
-      .insert(photos)
-      .values({ id, entryId, objectKey, width, height, alt, sortOrder: (last?.value ?? -1) + 1 })
-      .run();
-    await db.update(entries).set({ updatedAt: new Date() }).where(eq(entries.id, entryId)).run();
-    return { id };
+    try {
+      const [, [updated]] = await db.batch([
+        db.insert(photos).values({
+          id,
+          entryId,
+          objectKey,
+          width,
+          height,
+          alt,
+          sortOrder: (last?.value ?? -1) + 1,
+        }),
+        db
+          .update(entries)
+          .set({ updatedAt: new Date(), draftVersion: sql`${entries.draftVersion} + 1` })
+          .where(eq(entries.id, entryId))
+          .returning({ draftVersion: entries.draftVersion }),
+      ]);
+      return { id, draftVersion: updated.draftVersion };
+    } catch (error) {
+      // A retry must not delete an object whose row was committed before a transport error.
+      const saved = await db.select({ id: photos.id }).from(photos).where(eq(photos.id, id)).get();
+      if (!saved) await env.PHOTOS.delete(objectKey);
+      throw error;
+    }
   });
 
 export const deletePhoto = createServerFn({ method: "POST" })
-  .validator((id: unknown) => String(id))
-  .handler(async ({ data: id }) => {
+  .validator((input: unknown) => input as { id?: unknown; draftVersion?: unknown })
+  .handler(async ({ data }) => {
     await requireOwner();
+    const id = typeof data?.id === "string" ? data.id : "";
+    const draftVersion = data?.draftVersion;
+    if (typeof draftVersion !== "number" || !Number.isSafeInteger(draftVersion)) {
+      throw new Error("Reopen the editor to load the latest draft.");
+    }
     const db = getDb();
     const photo = await db.select().from(photos).where(eq(photos.id, id)).get();
     if (!photo) return { ok: true };
-    await db.delete(photos).where(eq(photos.id, id)).run();
-    await env.PHOTOS.delete(photo.objectKey);
-    await db
-      .update(entries)
-      .set({ updatedAt: new Date() })
-      .where(eq(entries.id, photo.entryId))
-      .run();
-    return { ok: true };
+    const [removed, [updated]] = await db.batch([
+      db
+        .delete(photos)
+        .where(
+          and(
+            eq(photos.id, id),
+            sql`EXISTS (
+          SELECT 1 FROM entries WHERE id = ${photos.entryId} AND draft_version = ${draftVersion}
+        )`,
+          ),
+        )
+        .returning({ id: photos.id }),
+      db
+        .update(entries)
+        .set({ updatedAt: new Date(), draftVersion: sql`${entries.draftVersion} + 1` })
+        .where(and(eq(entries.id, photo.entryId), sql`changes() > 0`))
+        .returning({ draftVersion: entries.draftVersion }),
+    ]);
+    if (!removed.length)
+      throw new Error("The draft changed. Reopen the editor to load the latest version.");
+    if (!(await isPublishedPhoto(photo.objectKey))) await env.PHOTOS.delete(photo.objectKey);
+    return { ok: true, draftVersion: updated?.draftVersion };
   });
 
 export const signOut = createServerFn({ method: "POST" }).handler(async () => {

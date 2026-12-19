@@ -14,7 +14,10 @@ const PHOTO_ID = "c41f8b72-9e3a-4d15-b6a0-2e8f7d1c2026";
 const OBJECT_KEY = `entries/${ENTRY_ID}/${PHOTO_ID}.jpg`;
 
 function wrangler(args) {
-  execFileSync("pnpm", ["exec", "wrangler", ...args], { cwd: root, stdio: "inherit" });
+  execFileSync("pnpm", ["exec", "wrangler", ...args, "--persist-to", ".wrangler/playwright"], {
+    cwd: root,
+    stdio: "inherit",
+  });
 }
 
 const sql = (value) => `'${value.replace(/'/g, "''")}'`;
@@ -56,6 +59,13 @@ const seedSql = [
   `INSERT INTO photos (id, entry_id, object_key, width, height, alt, sort_order, created_at)
    VALUES (${sql(PHOTO_ID)}, ${sql(ENTRY_ID)}, ${sql(OBJECT_KEY)}, 1200, 630, 'Sample image', 0, ${now})
    ON CONFLICT(id) DO UPDATE SET object_key = excluded.object_key;`,
+  `INSERT OR REPLACE INTO publications (entry_id, revision, draft_version, diary_slug, portfolio, agent, snapshot, published_at)
+   SELECT id, 1, draft_version, slug, 0, 0, json_object(
+     'id', id, 'slug', slug, 'title', title, 'eventName', event_name, 'entryDate', entry_date,
+     'takeaways', json(takeaways), 'feeling', feeling, 'tags', json(tags), 'links', json(links),
+     'photos', json_array(json_object('id', ${sql(PHOTO_ID)}, 'url', ${sql(`/photos/${OBJECT_KEY}`)},
+        'width', 1200, 'height', 630, 'alt', 'Sample image'))
+   ), ${now} FROM entries WHERE id = ${sql(ENTRY_ID)};`,
 ].join("\n");
 
 wrangler(["d1", "migrations", "apply", "DIARY_DB", "--local"]);

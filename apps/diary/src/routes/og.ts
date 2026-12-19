@@ -81,7 +81,6 @@ export const Route = createFileRoute("/og")({
         return ImageResponse.async(createElement(DiaryCard, { ...card, siteHost }), {
           ...OG_SIZE,
           fonts: FONTS,
-          headers: { "Cache-Control": "public, max-age=86400" },
         });
       },
     },

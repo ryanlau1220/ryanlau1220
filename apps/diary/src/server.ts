@@ -27,6 +27,8 @@ const SECURITY_HEADERS = {
 
 function withSecurityHeaders(response: Response) {
   const headers = new Headers(response.headers);
+  // Dynamic responses may contain owner data or content whose approval can be revoked.
+  headers.set("Cache-Control", "private, no-store");
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) headers.set(name, value);
   return new Response(response.body, {
     headers,

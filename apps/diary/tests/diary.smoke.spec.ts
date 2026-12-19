@@ -51,14 +51,14 @@ test("an unknown entry returns a 404 page", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
 });
 
-test("the entry photo is served from R2 as a cached image", async ({ page }) => {
+test("the approved entry photo is served from R2 without caching", async ({ page }) => {
   const html = (await (await page.goto(`/${ENTRY_SLUG}`))?.text()) ?? "";
   const match = html.match(/\/photos\/entries\/[^"?]+\.(?:jpg|webp)/);
   expect(match).not.toBeNull();
   const photo = await page.request.get(match![0]);
   expect(photo.status()).toBe(200);
   expect(photo.headers()["content-type"]).toMatch(/^image\//);
-  expect(photo.headers()["cache-control"]).toContain("immutable");
+  expect(photo.headers()["cache-control"]).toContain("no-store");
 });
 
 test("publishes an RSS feed and a robots file", async ({ page }) => {

@@ -12,14 +12,16 @@ export const Route = createFileRoute("/_book/$slug")({
     return entry;
   },
   head: ({ loaderData }) =>
-    loaderData
-      ? pageMeta({
-          siteUrl: loaderData.siteUrl,
-          title: `${loaderData.title} · ${SITE_NAME}`,
-          description: `${formatEntryDate(loaderData.entryDate)} — ${entrySummary(loaderData)}`,
-          path: `/${loaderData.slug}`,
-          image: `/og?entry=${encodeURIComponent(loaderData.slug)}&v=${loaderData.updatedAt}`,
-        })
-      : {},
+    loaderData?.privateDraft
+      ? { meta: [{ name: "robots", content: "noindex" }] }
+      : loaderData
+        ? pageMeta({
+            siteUrl: loaderData.siteUrl,
+            title: `${loaderData.title} · ${SITE_NAME}`,
+            description: `${formatEntryDate(loaderData.entryDate)} — ${entrySummary(loaderData)}`,
+            path: `/${loaderData.slug}`,
+            image: `/og?entry=${encodeURIComponent(loaderData.slug)}&v=${loaderData.updatedAt}`,
+          })
+        : {},
   component: () => null,
 });

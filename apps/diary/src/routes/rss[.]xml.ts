@@ -11,7 +11,6 @@ export const Route = createFileRoute("/rss.xml")({
         new Response(buildRssFeed(siteOrigin(env.SITE_URL, request.url), await readAllEntries()), {
           headers: {
             "Content-Type": "application/rss+xml; charset=utf-8",
-            "Cache-Control": "public, max-age=900",
           },
         }),
     },
