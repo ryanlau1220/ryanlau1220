@@ -1,4 +1,5 @@
 import { type A2uiMessage, isAnswerSurface } from "./a2ui";
+import { PROGRESS_EVENT, readAgUiRun } from "./ag-ui";
 
 export type StreamStatus = {
   id: string;
@@ -85,6 +86,8 @@ export async function readChatResponse<T>(
   const decoder = new TextDecoder();
   let buffer = "";
   let result: T | undefined;
+  let snapshot: T | undefined;
+  let run: ReturnType<typeof readAgUiRun> = null;
   const dispatch = (block: string) => {
     let name = "message";
     const lines: string[] = [];
@@ -105,6 +108,30 @@ export async function readChatResponse<T>(
       result = data;
     }
     if (name === "status" && isStatus(data)) onStatus(data);
+    if (name !== "message" || !isObject(data)) return;
+    if (data.type === "RUN_STARTED") {
+      if (run) throw new Error(MALFORMED);
+      run = readAgUiRun(data);
+      if (!run) throw new Error(MALFORMED);
+    } else if (data.type === "CUSTOM" && data.name === PROGRESS_EVENT && isStatus(data.value)) {
+      onStatus(data.value);
+    } else if (data.type === "STATE_SNAPSHOT") {
+      if (!run || !isResult(data.snapshot)) throw new Error(INCOMPLETE);
+      snapshot = data.snapshot;
+    } else if (data.type === "RUN_FINISHED") {
+      const finished = readAgUiRun(data);
+      if (
+        !run ||
+        run.runId !== finished?.runId ||
+        run.threadId !== finished.threadId ||
+        snapshot === undefined
+      ) {
+        throw new Error(INCOMPLETE);
+      }
+      result = snapshot;
+    } else if (data.type === "RUN_ERROR") {
+      throw new Error(isString(data.message) ? data.message : "Something went wrong.");
+    }
   };
   try {
     while (true) {

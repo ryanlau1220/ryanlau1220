@@ -44,8 +44,8 @@ import {
   useState,
 } from "react";
 import { createRoot } from "react-dom/client";
+import { AG_UI_ENDPOINT, buildAgUiInput } from "./ag-ui";
 import { type Answer, isAnswer, readChatResponse, type StreamStatus } from "./chat-stream";
-import { requestHistory } from "./conversation";
 import "./style.css";
 import type { A2uiAction } from "./a2ui";
 import { pageVerifier } from "./turnstile";
@@ -190,6 +190,7 @@ function App() {
       setCopiedKey((current) => (current === key ? null : current));
     }, 2500);
   }
+  const [threadId] = useState(() => crypto.randomUUID());
   async function send(value: string, retry = false, a2uiAction?: A2uiAction) {
     const text = value.trim();
     if (!text || busy) return;
@@ -211,15 +212,18 @@ function App() {
       setVerifying(false);
       let response: Response;
       try {
-        response = await fetch("/api/chat", {
+        response = await fetch(AG_UI_ENDPOINT, {
           method: "POST",
           signal: controller.signal,
           headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-          body: JSON.stringify({
-            messages: requestHistory(next, turnstileToken, a2uiAction),
-            turnstileToken,
-            a2uiAction,
-          }),
+          body: JSON.stringify(
+            buildAgUiInput(
+              { threadId, runId: crypto.randomUUID() },
+              next,
+              turnstileToken,
+              a2uiAction,
+            ),
+          ),
         });
       } catch {
         throw new Error("Couldn't reach the agent. Check your connection and try again.");

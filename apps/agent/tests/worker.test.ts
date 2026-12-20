@@ -502,3 +502,59 @@ describe("Diary publication evidence", () => {
     expect(env.DIARY_KNOWLEDGE.verifyAgentSources).not.toHaveBeenCalled();
   });
 });
+
+describe("AG-UI admission and transport", () => {
+  const input = {
+    threadId: "fixture-thread",
+    runId: "fixture-run",
+    state: {},
+    messages: valid.map((message) => ({ ...message, id: "question" })),
+    tools: [],
+    context: [],
+    forwardedProps: { turnstileToken: "token" },
+  };
+
+  function requestRun(payload: unknown) {
+    return new Request("http://localhost:3002/api/ag-ui", {
+      method: "POST",
+      headers: { origin: "http://localhost:3002", "content-type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  }
+
+  it("shares admission and streams measured progress plus the validated answer", async () => {
+    const env = environment({
+      response: JSON.stringify({
+        answer: "Ryan worked at First Pavilion.",
+        citations: ["resume-4"],
+      }),
+    });
+    const response = await worker.fetch(requestRun(input), env);
+    expect(response.status).toBe(200);
+    expect(siteverify).toHaveBeenCalledOnce();
+    const events = (await response.text())
+      .split("\n\n")
+      .flatMap((item) => (item.startsWith("data: ") ? [JSON.parse(item.slice(6))] : []));
+    expect(events[0]).toMatchObject({ type: "RUN_STARTED", runId: input.runId });
+    expect(events.at(-1)).toMatchObject({ type: "RUN_FINISHED", runId: input.runId });
+    expect(events.find((event) => event.type === "STATE_SNAPSHOT").snapshot).toMatchObject({
+      answer: "Ryan worked at First Pavilion.",
+      citations: [{ id: "resume-4" }],
+    });
+    expect(
+      events.some((event) => event.type === "CUSTOM" && event.name === "ryan.agent.progress"),
+    ).toBe(true);
+  });
+
+  it("rejects caller-supplied tools and unverified clients before inference", async () => {
+    const env = environment({});
+    const invalid = await worker.fetch(
+      requestRun({ ...input, tools: [{ name: "external" }] }),
+      env,
+    );
+    expect(invalid.status).toBe(400);
+    const unverified = await worker.fetch(requestRun({ ...input, forwardedProps: {} }), env);
+    expect(unverified.status).toBe(403);
+    expect(env.AI.run).not.toHaveBeenCalled();
+  });
+});

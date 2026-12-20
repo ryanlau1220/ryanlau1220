@@ -62,6 +62,26 @@ describe("chat response stream", () => {
     );
     expect(statuses).toEqual(["started", "completed"]);
   });
+  it("waits for the matching AG-UI finish before accepting a validated snapshot", async () => {
+    const frame = (data: object) => `data: ${JSON.stringify(data)}\n\n`;
+    const ids = { threadId: "thread", runId: "run" };
+    const frames =
+      frame({ type: "RUN_STARTED", ...ids }) +
+      frame({ type: "STATE_SNAPSHOT", snapshot: { answer: "Safe" } });
+    await expect(readChatResponse(sse(frames), () => {}, hasAnswer)).rejects.toThrow(
+      "before an answer",
+    );
+    await expect(
+      readChatResponse(
+        sse(frames + frame({ type: "RUN_FINISHED", ...ids, runId: "wrong" })),
+        () => {},
+        hasAnswer,
+      ),
+    ).rejects.toThrow("incomplete answer");
+    await expect(
+      readChatResponse(sse(frames + frame({ type: "RUN_FINISHED", ...ids })), () => {}, hasAnswer),
+    ).resolves.toEqual({ answer: "Safe" });
+  });
   it("rejects a truncated stream and propagates errors", async () => {
     await expect(
       readChatResponse(sse("event: status\ndata: {}\n\n"), () => {}, hasAnswer),

@@ -8,9 +8,6 @@ export const CONTEXT_MESSAGES = 6;
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 
 const encoder = new TextEncoder();
-const size = (messages: ChatMessage[], turnstileToken: string, a2uiAction?: unknown) =>
-  encoder.encode(JSON.stringify({ messages, turnstileToken, a2uiAction })).byteLength;
-
 /**
  * Select stored history that always passes request validation. Questions that were
  * stopped or failed (a user turn without a reply) are skipped, long answers are
@@ -20,6 +17,11 @@ export function requestHistory(
   messages: ChatMessage[],
   turnstileToken = "",
   a2uiAction?: unknown,
+  envelope = (selected: ChatMessage[]): unknown => ({
+    messages: selected,
+    turnstileToken,
+    a2uiAction,
+  }),
 ): ChatMessage[] {
   let history = messages
     .filter(
@@ -32,7 +34,8 @@ export function requestHistory(
     .map(({ role, content }) => ({ role, content: content.slice(0, MAX_MESSAGE_CHARS) }));
   while (
     history.length > 1 &&
-    (history[0].role !== "user" || size(history, turnstileToken, a2uiAction) > MAX_BODY_BYTES)
+    (history[0].role !== "user" ||
+      encoder.encode(JSON.stringify(envelope(history))).byteLength > MAX_BODY_BYTES)
   )
     history = history.slice(1);
   return history;

@@ -41,14 +41,16 @@ test("renders an A2UI response and sends its follow-up action", async ({ page })
   let calls = 0;
   let lastQuestion = "";
   let lastAction: unknown;
-  await page.route("**/api/chat", async (route) => {
+  await page.route("**/api/ag-ui", async (route) => {
     calls++;
     const payload = route.request().postDataJSON() as {
+      threadId: string;
+      runId: string;
       messages: { content: string }[];
-      a2uiAction?: unknown;
+      forwardedProps?: { a2uiAction?: unknown };
     };
     lastQuestion = payload.messages.at(-1)?.content ?? "";
-    lastAction = payload.a2uiAction;
+    lastAction = payload.forwardedProps?.a2uiAction;
     const question = "What did he build?";
     const candidate =
       calls === 1
@@ -72,7 +74,13 @@ test("renders an A2UI response and sends its follow-up action", async ({ page })
     await route.fulfill({
       status: 200,
       contentType: "text/event-stream",
-      body: `event: result\ndata: ${JSON.stringify(body)}\n\n`,
+      body: [
+        { type: "RUN_STARTED", threadId: payload.threadId, runId: payload.runId },
+        { type: "STATE_SNAPSHOT", snapshot: body },
+        { type: "RUN_FINISHED", threadId: payload.threadId, runId: payload.runId },
+      ]
+        .map((event) => `data: ${JSON.stringify(event)}\n\n`)
+        .join(""),
     });
   });
   await page.goto("/");
@@ -99,7 +107,7 @@ test("renders sanitized markdown without model-supplied links", async ({ page })
   await mockVerification(page);
   const text = "**Supported** [external](https://example.invalid) <script>bad()</script>";
   const body = { ...answer, answer: text, a2ui: createAnswerSurface(text, []) };
-  await page.route("**/api/chat", (route) => route.fulfill({ json: body }));
+  await page.route("**/api/ag-ui", (route) => route.fulfill({ json: body }));
   await page.goto("/");
   await page.getByRole("button", { name: /What did Ryan do at First Pavilion/ }).click();
   await expect(page.locator(".a2ui-answer").getByText("Supported")).toBeVisible();
@@ -121,7 +129,7 @@ async function mockVerification(page: Page) {
 
 test("streams an answer and displays real trace and source links", async ({ page }, testInfo) => {
   await mockVerification(page);
-  await page.route("**/api/chat", (route) =>
+  await page.route("**/api/ag-ui", (route) =>
     route.fulfill({ status: 200, contentType: "text/event-stream", body: sse }),
   );
   await page.goto("/");
@@ -161,7 +169,7 @@ test("streams an answer and displays real trace and source links", async ({ page
 test("shows errors and retries without duplicating the question", async ({ page }) => {
   await mockVerification(page);
   let calls = 0;
-  await page.route("**/api/chat", (route) => {
+  await page.route("**/api/ag-ui", (route) => {
     calls++;
     return calls === 1
       ? route.fulfill({ status: 503, json: { error: "Temporarily unavailable" } })
@@ -188,7 +196,7 @@ test("retains failed stream progress until a retry succeeds", async ({ page }) =
     detail: "Model unavailable",
     elapsedMs: 20,
   };
-  await page.route("**/api/chat", (route) => {
+  await page.route("**/api/ag-ui", (route) => {
     calls++;
     return route.fulfill({
       status: 200,
@@ -210,7 +218,7 @@ test("retains failed stream progress until a retry succeeds", async ({ page }) =
 
 test("stops an in-flight response without showing an answer", async ({ page }) => {
   await mockVerification(page);
-  await page.route("**/api/chat", async (route) => {
+  await page.route("**/api/ag-ui", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 1500));
     await route
       .fulfill({ status: 200, contentType: "text/event-stream", body: sse })

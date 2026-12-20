@@ -1,5 +1,6 @@
 import type { AgentKnowledgeService } from "@ryanlau/knowledge";
 import { createAnswerSurface, isAskAction } from "./a2ui";
+import { AG_UI_ENDPOINT, PROGRESS_EVENT, readAgUiInput } from "./ag-ui";
 import {
   type ChatMessage,
   CONTEXT_MESSAGES,
@@ -201,7 +202,10 @@ async function verifyTurnstile(token: string, ip: string, secret: string, hostna
 async function admit(
   request: Request,
   env: WorkerEnv,
-): Promise<{ messages: ChatMessage[] } | { response: Response }> {
+  agUi: boolean,
+): Promise<
+  { messages: ChatMessage[]; run?: { threadId: string; runId: string } } | { response: Response }
+> {
   const url = new URL(request.url);
   const reject = async (error: string, status: number, headers?: Record<string, string>) => {
     // Discard an unread body so the connection can be reused for the visitor's next request.
@@ -233,6 +237,9 @@ async function admit(
     if (error instanceof RangeError) return reject("Request is too large.", 413);
     return reject("Invalid request.", 400);
   }
+  const input = agUi ? readAgUiInput(payload) : null;
+  if (agUi && !input) return reject("Invalid AG-UI run.", 400);
+  if (input) payload = input.payload;
   if (
     !payload ||
     typeof payload !== "object" ||
@@ -264,7 +271,7 @@ async function admit(
   if (verified === "unavailable")
     return reject("Verification is unavailable right now. Please try again.", 503);
   if (!verified) return reject("Verification failed. Please try again.", 403);
-  return { messages };
+  return { messages: messages.map(({ role, content }) => ({ role, content })), run: input?.run };
 }
 
 async function answer(
@@ -435,13 +442,14 @@ export default {
       const citation = await handleDiaryCitation(url.pathname, env.DIARY_KNOWLEDGE);
       if (citation) return citation;
     }
-    if (url.pathname !== "/api/chat") return env.ASSETS.fetch(request);
+    const agUi = url.pathname === AG_UI_ENDPOINT;
+    if (!agUi && url.pathname !== "/api/chat") return env.ASSETS.fetch(request);
     // Rejections return a real HTTP status, so logs and clients see them even when
     // the visitor asked for a stream.
-    const admission = await admit(request, env);
+    const admission = await admit(request, env, agUi);
     if ("response" in admission) return admission.response;
-    const { messages } = admission;
-    if (!request.headers.get("accept")?.includes("text/event-stream"))
+    const { messages, run } = admission;
+    if (!run && !request.headers.get("accept")?.includes("text/event-stream"))
       return answer(messages, env, undefined, request.signal);
     const encoder = new TextEncoder();
     // Stop model work when the visitor cancels or disconnects; nobody can receive it.
@@ -461,15 +469,35 @@ export default {
         };
         const send = (name: string, data: unknown) =>
           write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
+        const agEvent = (type: string, fields: Record<string, unknown>) =>
+          write(`data: ${JSON.stringify({ type, ...fields })}\n\n`);
+        if (run) agEvent("RUN_STARTED", run);
         // The model step can be silent for many seconds. Comment frames keep proxies from
         // closing the stream, and a failed write is how the runtime notices a lost visitor.
         const heartbeat = setInterval(() => write(": keep-alive\n\n"), 2000);
         try {
-          const response = await answer(messages, env, (event) => send("status", event), signal);
-          const body: unknown = await response.json();
-          send(response.ok ? "result" : "error", body);
+          const response = await answer(
+            messages,
+            env,
+            (event) => {
+              if (!run) return send("status", event);
+              if (event.status === "started") agEvent("STEP_STARTED", { stepName: event.id });
+              if (event.status === "completed") agEvent("STEP_FINISHED", { stepName: event.id });
+              agEvent("CUSTOM", { name: PROGRESS_EVENT, value: event });
+            },
+            signal,
+          );
+          const body = (await response.json()) as { error?: string };
+          if (!run) send(response.ok ? "result" : "error", body);
+          else if (response.ok) {
+            agEvent("STATE_SNAPSHOT", { snapshot: body });
+            agEvent("RUN_FINISHED", run);
+          } else {
+            agEvent("RUN_ERROR", { message: body.error ?? "Could not complete the request." });
+          }
         } catch {
-          send("error", { error: "Could not complete the request." });
+          if (run) agEvent("RUN_ERROR", { message: "Could not complete the request." });
+          else send("error", { error: "Could not complete the request." });
         } finally {
           clearInterval(heartbeat);
           if (!cancelled) controller.close();
