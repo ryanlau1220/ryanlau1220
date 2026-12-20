@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { chapterOf, type DiaryEntry, type DiaryPhoto, formatEntryDate } from "../lib/diary";
+import {
+  chapterOf,
+  type DiaryEntry,
+  type DiaryPhoto,
+  formatEntryDate,
+  KNOWLEDGE_KINDS,
+} from "../lib/diary";
 import { CloseIcon, LinkIcon } from "./icons";
 
 interface EntrySheetProps {
@@ -59,6 +65,9 @@ export function EntrySheet({
             >
               {entry.title}
             </h1>
+            {entry.kind && entry.kind !== "memory" ? (
+              <p className="mt-2 font-story text-sm text-ink-soft">{KNOWLEDGE_KINDS[entry.kind]}</p>
+            ) : null}
             {entry.eventName ? (
               <p className="mt-2 font-story text-lg italic text-ink-soft">{entry.eventName}</p>
             ) : null}
@@ -96,6 +105,15 @@ export function EntrySheet({
                 />
               </button>
             ))}
+          </section>
+        ) : null}
+
+        {entry.body ? (
+          <section
+            aria-label="Notes"
+            className="mt-8 whitespace-pre-wrap break-words font-story text-lg leading-relaxed text-ink"
+          >
+            {entry.body}
           </section>
         ) : null}
 

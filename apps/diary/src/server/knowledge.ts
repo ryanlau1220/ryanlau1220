@@ -44,7 +44,11 @@ export class PortfolioKnowledge extends WorkerEntrypoint<Env> implements Portfol
     `).all<ApprovedRow>();
     return results.map((row) => {
       const entry = JSON.parse(row.snapshot) as DiaryEntry;
-      const excerpt = entry.takeaways[0] ?? entry.eventName ?? entry.feeling;
+      const excerpt =
+        entry.takeaways[0] ||
+        entry.body?.split(/\n\s*\n/, 1)[0] ||
+        entry.eventName ||
+        entry.feeling;
       return {
         id: row.entry_id,
         revision: row.revision,

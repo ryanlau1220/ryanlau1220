@@ -22,10 +22,25 @@ export interface PublicationSettings {
   agent: boolean;
 }
 
+export const KNOWLEDGE_KINDS = {
+  memory: "Memory",
+  note: "Learning note",
+  project: "Project",
+  experience: "Experience",
+  event: "Event",
+  certification: "Certification",
+  achievement: "Achievement",
+  resource: "Resource",
+  profile: "Profile",
+} as const;
+export type KnowledgeKind = keyof typeof KNOWLEDGE_KINDS;
+
 export interface DiaryEntry {
   id: string;
   slug: string;
   title: string;
+  kind?: KnowledgeKind;
+  body?: string;
   eventName: string | null;
   entryDate: string;
   takeaways: string[];
@@ -44,6 +59,8 @@ export interface DiaryEntry {
 export interface EntryInput {
   slug: string;
   title: string;
+  kind: KnowledgeKind;
+  body: string;
   eventName: string;
   entryDate: string;
   takeaways: string[];
@@ -58,6 +75,7 @@ export const RESERVED_SLUGS = new Set([
   "login",
   "logout",
   "photos",
+  "knowledge",
   "og",
   "rss",
   "rss.xml",
@@ -73,6 +91,7 @@ export const LIMITS = {
   slug: 80,
   title: 120,
   eventName: 160,
+  body: 12000,
   takeaway: 500,
   takeaways: 12,
   feeling: 2000,
@@ -151,6 +170,11 @@ export function parseEntryInput(raw: unknown): EntryInput {
   const entryDate = text(data.entryDate, "Date", 10, true);
   if (!isValidDate(entryDate)) fail("Date must be a real date in YYYY-MM-DD form.");
 
+  const kind = data.kind ?? "memory";
+  if (typeof kind !== "string" || !Object.hasOwn(KNOWLEDGE_KINDS, kind)) {
+    fail("Choose a knowledge type.");
+  }
+
   const takeaways = list(data.takeaways)
     .map((item) => text(item, "Takeaway", LIMITS.takeaway))
     .filter(Boolean);
@@ -182,6 +206,8 @@ export function parseEntryInput(raw: unknown): EntryInput {
   return {
     slug,
     title,
+    kind: kind as KnowledgeKind,
+    body: text(data.body, "Notes", LIMITS.body),
     eventName: text(data.eventName, "Event name", LIMITS.eventName),
     entryDate,
     takeaways,
@@ -209,7 +235,14 @@ export function formatEntryDate(entryDate: string) {
 export function matchesQuery(entry: DiaryEntry, query: string) {
   const needle = query.trim().toLowerCase();
   if (!needle) return true;
-  return [entry.title, entry.eventName ?? "", entry.feeling, ...entry.takeaways, ...entry.tags]
+  return [
+    entry.title,
+    entry.eventName ?? "",
+    entry.body ?? "",
+    entry.feeling,
+    ...entry.takeaways,
+    ...entry.tags,
+  ]
     .join("\n")
     .toLowerCase()
     .includes(needle);

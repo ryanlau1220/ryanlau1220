@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
-import type { DiaryEntry } from "../lib/diary";
+import type { DiaryEntry, KnowledgeKind } from "../lib/diary";
 
 // ---------------------------------------------------------------------------
 // Better Auth tables (core schema for SQLite). Only the owner ever signs in.
@@ -88,6 +88,8 @@ export const entries = sqliteTable(
     id: text("id").primaryKey(),
     slug: text("slug").notNull().unique(),
     title: text("title").notNull(),
+    kind: text("kind").$type<KnowledgeKind>().notNull().default("memory"),
+    body: text("body").notNull().default(""),
     eventName: text("event_name"),
     /** Calendar date of the memory, YYYY-MM-DD. Its year is the chapter. */
     entryDate: text("entry_date").notNull(),

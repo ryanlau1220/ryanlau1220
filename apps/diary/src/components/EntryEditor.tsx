@@ -11,6 +11,8 @@ import {
 import {
   type DiaryEntry,
   type DiaryLink,
+  KNOWLEDGE_KINDS,
+  type KnowledgeKind,
   LIMITS,
   PUBLICATION_DESTINATIONS,
   type PublicationDestination,
@@ -49,6 +51,8 @@ export default function EntryEditor({
 }: EntryEditorProps) {
   const [form, setForm] = useState({
     title: entry?.title ?? "",
+    kind: entry?.kind ?? "memory",
+    body: entry?.body ?? "",
     slug: entry?.slug ?? "",
     entryDate: entry?.entryDate ?? new Date().toISOString().slice(0, 10),
     eventName: entry?.eventName ?? "",
@@ -110,6 +114,8 @@ export default function EntryEditor({
     try {
       const payload = {
         title: form.title,
+        kind: form.kind,
+        body: form.body,
         slug: form.slug,
         entryDate: form.entryDate,
         eventName: form.eventName,
@@ -262,6 +268,33 @@ export default function EntryEditor({
                 setSlugTouched(true);
                 update("slug")(event);
               }}
+            />
+          </label>
+        </div>
+
+        <div className="mt-5 grid gap-5 md:grid-cols-[14rem_1fr]">
+          <label className={label}>
+            Knowledge type
+            <select
+              className="journal-field"
+              value={form.kind}
+              onChange={(event) => setForm({ ...form, kind: event.target.value as KnowledgeKind })}
+            >
+              {Object.entries(KNOWLEDGE_KINDS).map(([kind, name]) => (
+                <option key={kind} value={kind}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className={label}>
+            Notes
+            <textarea
+              className="journal-field"
+              rows={5}
+              maxLength={LIMITS.body}
+              value={form.body}
+              onChange={update("body")}
             />
           </label>
         </div>

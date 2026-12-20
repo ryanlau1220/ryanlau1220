@@ -25,6 +25,8 @@ function toDraft(
     id: row.id,
     slug: row.slug,
     title: row.title,
+    kind: row.kind,
+    body: row.body,
     eventName: row.eventName,
     entryDate: row.entryDate,
     takeaways: row.takeaways,

@@ -48,6 +48,18 @@ describe("entry input", () => {
     ]);
   });
 
+  it("supports typed learning notes and defaults older writes to memories", () => {
+    expect(parseEntryInput(valid)).toMatchObject({ kind: "memory", body: "" });
+    expect(parseEntryInput({ ...valid, kind: "note", body: "  Design notes  " })).toMatchObject({
+      kind: "note",
+      body: "Design notes",
+    });
+    expect(() => parseEntryInput({ ...valid, kind: "unknown" })).toThrow(EntryValidationError);
+    expect(() => parseEntryInput({ ...valid, body: "a".repeat(12001) })).toThrow(
+      EntryValidationError,
+    );
+  });
+
   it("refuses unsafe links and impossible dates", () => {
     expect(() => parseEntryInput({ ...valid, links: [{ url: "javascript:alert(1)" }] })).toThrow(
       EntryValidationError,

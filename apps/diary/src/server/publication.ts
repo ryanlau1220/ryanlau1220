@@ -33,7 +33,8 @@ export async function approvePublication(input: ReturnType<typeof parsePublicati
     INSERT INTO publications (entry_id, revision, draft_version, diary_slug, portfolio, agent, snapshot, published_at)
     SELECT id, 1, draft_version, CASE WHEN ?1 THEN slug END, ?2, ?3,
       json_object(
-        'id', id, 'slug', slug, 'title', title, 'eventName', event_name, 'entryDate', entry_date,
+        'id', id, 'slug', slug, 'title', title, 'kind', kind, 'body', body,
+        'eventName', event_name, 'entryDate', entry_date,
         'takeaways', json(takeaways), 'feeling', feeling, 'tags', json(tags), 'links', json(links),
         'photos', json(COALESCE((
           SELECT json_group_array(json_object(

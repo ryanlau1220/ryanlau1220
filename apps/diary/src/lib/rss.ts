@@ -9,8 +9,16 @@ function escapeXml(value: string) {
     .replace(/'/g, "&apos;");
 }
 
-export function entrySummary(entry: Pick<DiaryEntry, "feeling" | "takeaways" | "eventName">) {
-  return entry.feeling || entry.takeaways[0] || entry.eventName || "A new page in Ryan's diary.";
+export function entrySummary(
+  entry: Pick<DiaryEntry, "feeling" | "takeaways" | "eventName" | "body">,
+) {
+  return (
+    entry.feeling ||
+    entry.takeaways[0] ||
+    entry.body?.slice(0, 180) ||
+    entry.eventName ||
+    "A new page in Ryan's diary."
+  );
 }
 
 export function buildRssFeed(siteUrl: string, items: DiaryEntry[]) {
@@ -20,6 +28,7 @@ export function buildRssFeed(siteUrl: string, items: DiaryEntry[]) {
       const link = `${site}/${entry.slug}`;
       const description = [
         entry.eventName ? `<p><strong>${escapeXml(entry.eventName)}</strong></p>` : "",
+        entry.body ? `<p>${escapeXml(entry.body.slice(0, 360))}</p>` : "",
         entry.feeling ? `<p>${escapeXml(entry.feeling)}</p>` : "",
         entry.takeaways.length
           ? `<ul>${entry.takeaways.map((item) => `<li>${escapeXml(item)}</li>`).join("")}</ul>`

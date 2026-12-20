@@ -7,6 +7,7 @@ export function formatKnowledgeBody(entry: DiaryEntry) {
   return [
     `Date: ${entry.entryDate}`,
     entry.eventName ? `Event: ${entry.eventName}` : "",
+    entry.body,
     entry.feeling,
     entry.takeaways.map((item) => `- ${item.replace(/\r?\n/g, "\n  ")}`).join("\n"),
     entry.tags.length ? `Tags: ${entry.tags.join(", ")}` : "",
@@ -17,7 +18,7 @@ export function formatKnowledgeBody(entry: DiaryEntry) {
 
 export function serializeConcept(entry: DiaryEntry, revision: number) {
   const frontmatter = {
-    type: "DiaryEntry",
+    type: entry.kind && entry.kind !== "memory" ? entry.kind : "DiaryEntry",
     title: entry.title,
     entry_id: entry.id,
     revision,

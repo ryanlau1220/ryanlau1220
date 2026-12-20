@@ -90,6 +90,7 @@ export const loadEntryMeta = createServerFn({ method: "GET" })
       title: entry.title,
       eventName: entry.eventName,
       entryDate: entry.entryDate,
+      body: entry.body?.slice(0, 180),
       feeling: entry.feeling,
       takeaways: entry.takeaways,
       updatedAt: entry.updatedAt,
