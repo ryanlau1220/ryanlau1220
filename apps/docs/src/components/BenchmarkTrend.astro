@@ -1,0 +1,113 @@
+<benchmark-trend>
+  <p data-status role="status">Loading benchmark runs…</p>
+  <div class="history-chart" data-chart hidden aria-hidden="true"></div>
+  <table data-table hidden>
+    <caption>Recent Agent keyword retrieval runs</caption>
+    <thead>
+      <tr>
+        <th scope="col">Date</th>
+        <th scope="col">Commit</th>
+        <th scope="col">Dataset</th>
+        <th scope="col">Recall@5</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</benchmark-trend>
+
+<style>
+  .history-chart {
+    height: 18rem;
+    width: 100%;
+  }
+</style>
+
+<script>
+  import { RETRIEVAL_BENCHMARK, sanitizeRetrievalRun } from "@ryanlau/benchmarks";
+  import { LineChart } from "echarts/charts";
+  import { GridComponent, TooltipComponent } from "echarts/components";
+  import { type EChartsType, init, use } from "echarts/core";
+  import { CanvasRenderer } from "echarts/renderers";
+
+  use([CanvasRenderer, GridComponent, LineChart, TooltipComponent]);
+  const number = new Intl.NumberFormat("en", { style: "percent", maximumFractionDigits: 1 });
+  const date = new Intl.DateTimeFormat("en", {
+    dateStyle: "medium",
+    timeZone: "UTC",
+  });
+
+  class BenchmarkTrend extends HTMLElement {
+    #abort?: AbortController;
+    #observer?: ResizeObserver;
+    #chart?: EChartsType;
+
+    async connectedCallback() {
+      const status = this.querySelector<HTMLElement>("[data-status]");
+      const table = this.querySelector<HTMLTableElement>("[data-table]");
+      const plot = this.querySelector<HTMLElement>("[data-chart]");
+      if (!status || !table || !plot) return;
+      const controller = new AbortController();
+      this.#abort = controller;
+
+      try {
+        const response = await fetch(`/api/benchmarks/${RETRIEVAL_BENCHMARK}`, {
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error("Benchmark history unavailable");
+        const data: unknown = await response.json();
+        if (!Array.isArray(data)) throw new Error("Invalid benchmark history");
+        const records = data.map(sanitizeRetrievalRun);
+
+        status.textContent = records.length ? "" : "No benchmark runs have been published yet.";
+        table.hidden = records.length === 0;
+        const rows = records.map(({ run, recallHits, answerable, datasetSha256 }) => {
+          const row = document.createElement("tr");
+          row.insertCell().textContent = date.format(new Date(run.timestamp));
+          const link = document.createElement("a");
+          link.href = `https://github.com/ryanlau1220/ryanlau1220/commit/${run.commit}`;
+          link.textContent = run.commit.slice(0, 8);
+          row.insertCell().append(link);
+          row.insertCell().textContent = datasetSha256?.slice(0, 8) ?? "—";
+          row.insertCell().textContent =
+            recallHits && answerable
+              ? `${recallHits[5]}/${answerable} (${number.format(recallHits[5] / answerable)})`
+              : "Run failed";
+          return row;
+        });
+        table.tBodies[0]?.replaceChildren(...rows);
+
+        const dataset = records.find(({ datasetSha256 }) => datasetSha256)?.datasetSha256;
+        const points = records.flatMap(({ run, recallHits, answerable, datasetSha256 }) =>
+          recallHits && answerable && datasetSha256 === dataset
+            ? [[run.timestamp, 100 * recallHits[5] / answerable]]
+            : [],
+        ).reverse();
+        plot.hidden = points.length < 2;
+        if (plot.hidden) return;
+
+        const foreground = getComputedStyle(this).getPropertyValue("--sl-color-text").trim();
+        this.#chart = init(plot);
+        this.#chart.setOption({
+          grid: { left: 54, right: 24, top: 20, bottom: 38 },
+          tooltip: { trigger: "axis", renderMode: "richText", valueFormatter: (value: unknown) => `${Number(value).toFixed(1)}%` },
+          xAxis: { type: "time", axisLabel: { color: foreground } },
+          yAxis: { type: "value", min: 0, max: 100, axisLabel: { color: foreground, formatter: "{value}%" } },
+          series: [{ name: "Recall@5", type: "line", data: points }],
+          animation: !matchMedia("(prefers-reduced-motion: reduce)").matches,
+        });
+        this.#observer = new ResizeObserver(() => this.#chart?.resize());
+        this.#observer.observe(plot);
+      } catch {
+        if (!controller.signal.aborted) status.textContent = "Benchmark history could not be loaded.";
+      }
+    }
+
+    disconnectedCallback() {
+      this.#abort?.abort();
+      this.#observer?.disconnect();
+      this.#chart?.dispose();
+    }
+  }
+
+  customElements.define("benchmark-trend", BenchmarkTrend);
+</script>

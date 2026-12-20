@@ -81,6 +81,8 @@ jobs:
     concurrency:
       group: apps-validation-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    outputs:
+      retrieval_attempted: ${{ steps.retrieval.outcome == 'success' || steps.retrieval.outcome == 'failure' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -117,34 +119,18 @@ jobs:
         run: pnpm --filter diary-app test:knowledge
 
       - name: Record Agent keyword retrieval
+        id: retrieval
         if: needs.changes.outputs.agent == 'true'
-        run: |
-          mkdir -p benchmark-results
-          pnpm --filter personal-agent ingest
-          node agent/evals/retrieval.mjs --offline > benchmark-results/agent-keyword.json
-          node --input-type=module <<'EOF'
-          import { readFile, writeFile } from "node:fs/promises";
-          const path = "benchmark-results/agent-keyword.json";
-          const measurements = JSON.parse(await readFile(path, "utf8"));
-          if (measurements.schemaVersion !== 1 || measurements.benchmark !== "agent-keyword-retrieval") {
-            throw new Error("Unsupported retrieval report");
-          }
-          const run = {
-            id: `${process.env.GITHUB_RUN_ID}.${process.env.GITHUB_RUN_ATTEMPT}`,
-            commit: process.env.GITHUB_SHA,
-            timestamp: new Date().toISOString(),
-            environment: `github-actions/${process.env.RUNNER_OS}/${process.version}`,
-          };
-          await writeFile(path, JSON.stringify({ ...measurements, run }, null, 2) + "\n");
-          EOF
+        run: node ../.github/scripts/record-retrieval.mjs
 
       - name: Upload retrieval measurements
-        if: needs.changes.outputs.agent == 'true'
+        if: always() && (steps.retrieval.outcome == 'success' || steps.retrieval.outcome == 'failure')
         uses: actions/upload-artifact@v7
         with:
           name: agent-keyword-retrieval
           path: apps/benchmark-results/agent-keyword.json
           if-no-files-found: error
+          overwrite: true
 
       - name: Resolve Playwright version
         id: playwright
@@ -195,6 +181,41 @@ jobs:
             apps/agent/test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  publish-benchmarks:
+    name: Publish benchmark history
+    needs: [changes, validate]
+    if: |
+      always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      && vars.BENCHMARK_PUBLICATION_ENABLED == 'true' && needs.validate.outputs.retrieval_attempted == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: production
+    defaults:
+      run:
+        working-directory: apps
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.32.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+          cache-dependency-path: apps/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Retrieve and publish an immutable benchmark run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          mkdir -p benchmark-results
+          gh run download "$GITHUB_RUN_ID" --name agent-keyword-retrieval --dir benchmark-results
+          key=$(node ../.github/scripts/sanitize-retrieval.mjs benchmark-results/agent-keyword.json benchmark-results/public.json)
+          pnpm --filter diary-app exec wrangler r2 object put "ryanlau-benchmarks/history/$key" --remote --file ../benchmark-results/agent-keyword.json --content-type application/json
+          pnpm --filter diary-app exec wrangler r2 object put "ryanlau-benchmarks/public/$key" --remote --file ../benchmark-results/public.json --content-type application/json
 
   deploy-diary:
     name: Deploy Diary

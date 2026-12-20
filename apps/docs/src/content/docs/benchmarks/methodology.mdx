@@ -4,6 +4,8 @@ title: Measurement methodology
 description: Reproduce baseline measurements and interpret proposed engineering targets.
 ---
 
+import BenchmarkTrend from "../../../components/BenchmarkTrend.astro";
+
 Record the commit, environment, dataset version, model version when applicable, workload, sample size, and units with every measurement. Compare runs with equivalent inputs and resource limits. Mark unavailable measurements explicitly and describe any manual comparator or synthetic workload.
 
 For retrieval, report Recall@1, Recall@3, and Recall@5 over labelled answerable questions. Record how often unanswerable questions reach inference. Evaluate factual accuracy and citation support separately using manually checked answers.
@@ -22,3 +24,7 @@ On commit `619bad19`, native keyword retrieval was measured locally with the rep
 | Unanswerable questions that retrieved evidence | 3/8           |
 
 From `apps/`, run `pnpm --filter personal-agent eval:retrieval --offline` to reproduce the keyword measurements. The report identifies its dataset by SHA-256. The native hybrid benchmark uses Workers AI and Vectorize and requires independent credentials and quota.
+
+## Published retrieval history
+
+<BenchmarkTrend />

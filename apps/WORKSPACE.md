@@ -27,3 +27,13 @@ Local Diary development leaves the Vectorize binding off by default. Set `DIARY_
 ## Dependency release-age window
 
 `pnpm-workspace.yaml` sets `minimumReleaseAge: 10080`, so pnpm will not resolve a package version published in the last 7 days. This mirrors the 7-day cooldown in `.github/dependabot.yml`; Dependabot enforces its cooldown strictly, so a lockfile containing anything younger makes its npm updates fail. If `pnpm add` or `pnpm update` reports that no mature version matches, wait for the release to age, or add the package to `minimumReleaseAgeExclude` when you need it immediately (for example a security fix).
+
+## Benchmark history
+
+CI evaluates the versioned Agent keyword dataset and retains aggregate reports as workflow artifacts. To enable publishing those summaries without a Docs redeploy, create the private `ryanlau-benchmarks` R2 bucket and set the repository variable `BENCHMARK_PUBLICATION_ENABLED` to `true`. Use the production environment’s Cloudflare token with R2 write access.
+
+```sh
+pnpm --filter diary-app exec wrangler r2 bucket create ryanlau-benchmarks
+```
+
+The Docs Worker exposes validated summaries from the public-report prefix. The run archive remains in the private bucket. A failed evaluation retains its run metadata and appears in the history table.

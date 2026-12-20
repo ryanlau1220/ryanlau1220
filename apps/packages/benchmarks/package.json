@@ -1,0 +1,9 @@
+{
+  "name": "@ryanlau/benchmarks",
+  "private": true,
+  "type": "module",
+  "exports": "./index.ts",
+  "scripts": {
+    "test": "node --test index.test.ts"
+  }
+}
