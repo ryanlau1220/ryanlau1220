@@ -37,7 +37,9 @@ export class VectorFixture extends WorkerEntrypoint {
 
 export default {
   async fetch(request, env) {
-    const term = new URL(request.url).searchParams.get("term") ?? "semantic";
-    return Response.json(await env.SEARCH.searchAgentKnowledge([term], values));
+    const query = new URL(request.url).searchParams;
+    const term = query.get("term") ?? "semantic";
+    const embedding = query.has("keyword") ? undefined : values;
+    return Response.json(await env.SEARCH.searchAgentKnowledge([term], embedding));
   },
 };

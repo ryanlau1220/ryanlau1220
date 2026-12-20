@@ -117,6 +117,8 @@ test("the built Workers enforce independent publication flags and immediate revo
     const embeddingCalls = () =>
       db.prepare("SELECT count(*) AS total FROM fixture_embedding_calls").first("total");
     const semanticMatches = async () => (await vectorApi.fetch("/search")).json();
+    const keywordMatches = async () =>
+      (await vectorApi.fetch("/search?term=Approved&keyword")).json();
     await addEntry(db, diaryId, "Diary Public Only", true, false, false);
     await addEntry(db, agentId, "Agent Approved Only", false, false, true);
     await addEntry(db, portfolioId, "Portfolio Approved Only", false, true, false);
@@ -167,6 +169,10 @@ test("the built Workers enforce independent publication flags and immediate revo
       assert.equal((await agent.fetch(citationPath(id))).status, 404);
     }
 
+    assert.deepEqual(
+      (await keywordMatches()).map(({ id }) => id),
+      [agentId],
+    );
     assert.equal(await embeddingCalls(), 1);
     assert.deepEqual(
       (await semanticMatches()).map(({ id, revision }) => ({ id, revision })),
@@ -217,6 +223,7 @@ test("the built Workers enforce independent publication flags and immediate revo
     assert.equal((await diary.fetch(`/photos/${objectKey}`)).status, 404);
     assert.doesNotMatch(await (await portfolio.fetch("/")).text(), /Portfolio Approved Only/);
     assert.deepEqual(await semanticMatches(), []);
+    assert.deepEqual(await keywordMatches(), []);
     await db.prepare("UPDATE knowledge_vectors SET next_attempt_at = 0").run();
     await diary.scheduled({ cron: "*/5 * * * *" });
     assert.equal(

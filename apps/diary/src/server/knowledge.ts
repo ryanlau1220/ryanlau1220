@@ -80,16 +80,17 @@ export class AgentKnowledge extends WorkerEntrypoint implements AgentKnowledgeSe
       ),
     ];
     if (!tokens.length) return [];
-    const score = tokens.map(() => "(instr(lower(d.search_text), ?) > 0)").join(" + ");
+    const query = tokens.map((token) => `"${token}"`).join(" OR ");
     const [keyword, semantic] = await Promise.all([
       this.env.DIARY_DB.prepare(`
-        SELECT p.entry_id, p.revision, p.snapshot, p.diary_slug, (${score}) AS score
+        SELECT p.entry_id, p.revision, p.snapshot, p.diary_slug
         ${activeDocuments}
-        WHERE p.agent = 1 AND score > 0
-        ORDER BY score DESC, p.published_at DESC, p.entry_id
+        JOIN knowledge_fts ON knowledge_fts.rowid = d.rowid
+        WHERE p.agent = 1 AND knowledge_fts MATCH ?
+        ORDER BY bm25(knowledge_fts), p.published_at DESC, p.entry_id
         LIMIT 5
       `)
-        .bind(...tokens)
+        .bind(query)
         .all<ApprovedRow>(),
       this.#semanticMatches(embedding),
     ]);
