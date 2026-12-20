@@ -29,7 +29,8 @@
     "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5",
     "three": "^0.187.0",
-    "@ryanlau/knowledge": "workspace:*"
+    "@ryanlau/knowledge": "workspace:*",
+    "@ryanlau/portfolio-catalog": "workspace:*"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",

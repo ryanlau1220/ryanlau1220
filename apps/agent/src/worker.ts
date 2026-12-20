@@ -10,6 +10,7 @@ import {
 } from "./conversation";
 import type { Evidence } from "./evidence";
 import { handleDiaryCitation, retrieveDiaryEvidence, verifyDiaryEvidence } from "./knowledge/diary";
+import { lookupPortfolio } from "./knowledge/portfolio";
 import { type Retrieval, retrieveEvidence } from "./knowledge/retrieval";
 
 type WorkerEnv = {
@@ -313,9 +314,11 @@ async function answer(
       throw error;
     }
   }
-  const { evidence } = await step(
+  const retrieval = await step(
     RETRIEVAL,
     async () => {
+      const catalog = lookupPortfolio(question);
+      if (catalog) return { catalog };
       const baseline = await retrieveEvidence(
         question,
         previous,
@@ -338,8 +341,25 @@ async function answer(
         evidence: [...(leading ? [leading] : []), ...diary, ...rest].slice(0, 5),
       };
     },
-    describeRetrieval,
+    (result) =>
+      "catalog" in result ? "Structured Portfolio catalogue" : describeRetrieval(result),
   );
+  if ("catalog" in retrieval && retrieval.catalog) {
+    const { answer, source } = retrieval.catalog;
+    const { id, title, section, url } = source;
+    const a2ui = await step(INTERFACE, () => createAnswerSurface(answer, [], "card"));
+    return json({
+      answer,
+      a2ui,
+      citations: [{ id, title, section, url }],
+      evidence: [source],
+      model: "none",
+      elapsedMs: Date.now() - started,
+      grounded: true,
+      events,
+    });
+  }
+  const { evidence = [] } = retrieval;
   if (!evidence.length)
     return json({
       answer:

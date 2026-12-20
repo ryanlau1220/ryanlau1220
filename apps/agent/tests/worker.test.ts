@@ -1,3 +1,4 @@
+import { PROJECTS } from "@ryanlau/portfolio-catalog";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker, { rateLimitKey } from "../src/worker";
 
@@ -55,6 +56,40 @@ const hangUntilAborted = (seen: (signal?: AbortSignal) => void) =>
   );
 
 describe("chat endpoint", () => {
+  it.each([
+    ["How many projects are listed in Ryan's Portfolio?", String(PROJECTS.length)],
+    [
+      "How many hackathon projects does Ryan list?",
+      String(PROJECTS.filter(({ category }) => category === "hackathon").length),
+    ],
+    ["List Ryan's pinned projects", PROJECTS.find(({ pinned }) => pinned === 1)!.title],
+    ["Tell me about AntiBocor?", "examination resilience prototype"],
+  ])(
+    "answers a structured Portfolio question without provider calls (%s)",
+    async (content, text) => {
+      const env = environment({});
+      const response = await worker.fetch(request([{ role: "user", content }]), env);
+      expect(response.status).toBe(200);
+      const body = await response.json();
+      expect(body).toMatchObject({
+        answer: expect.stringContaining(text),
+        grounded: true,
+        model: "none",
+        citations: [expect.objectContaining({ url: "https://ryanlau1220.dev/#projects" })],
+      });
+      expect(env.AI.run).not.toHaveBeenCalled();
+    },
+  );
+
+  it("uses retrieval for qualified project counts outside the structured scope", async () => {
+    const env = environment({
+      response: JSON.stringify({ answer: "The resume lists projects.", citations: ["resume-5"] }),
+    });
+    const question = "How many projects from the resume use PostgreSQL?";
+    await worker.fetch(request([{ role: "user", content: question }]), env);
+    expect(modelCalls(env.AI.run)).toHaveLength(1);
+  });
+
   it("streams measured progress before the final validated answer", async () => {
     const env = environment({
       response: JSON.stringify({
