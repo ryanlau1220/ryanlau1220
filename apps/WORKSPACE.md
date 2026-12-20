@@ -2,7 +2,7 @@
 
 This workspace contains the applications under `apps/` and shared packages under `packages/` when they are needed.
 
-From the repository root:
+Use Node.js 24, as pinned in `.node-version`, and pnpm 10.32.1. From the repository root:
 
 ```sh
 cd apps
@@ -12,7 +12,17 @@ pnpm check
 pnpm test
 ```
 
-Each app keeps its deployment configuration, setup instructions, and any D1 migrations in its own folder (`portfolio/`, `diary/`, `agent/`). One GitHub Actions pipeline (`.github/workflows/pipeline.yml`) validates the whole workspace, then deploys only the apps whose files changed: `deploy-portfolio` for `portfolio/`, `deploy-diary` for `diary/`, `deploy-agent` for `agent/` and the sources it answers from, and all three when shared packages, workspace configuration, or the pipeline change. A manual run deploys all three. Markdown files do not trigger the pipeline, except the ones the agent answers from. Profile assets have a separate scheduled and manually triggered workflow.
+Portfolio, Diary, Agent, and Documentation keep their own Wrangler configurations. The apps validate together in CI. A push to `main` by the repository owner checks each app against its own last successful deployment and releases affected apps. Dependabot auto-merges leave deployment to the next owner run. A manual workflow run on `main` redeploys every app.
+
+CI records the successful commit in a per-app artifact and adds the SHA to the Cloudflare Worker version metadata. When a marker is unavailable, CI deploys the app once to establish a baseline. Diary deploys before Portfolio and Agent because both consume its service bindings. Content approval in Diary updates those consumers at runtime.
+
+Before the first Diary release with semantic indexing, create a separate 1,024-dimension cosine index for the Diary corpus:
+
+```sh
+pnpm --filter diary-app exec wrangler vectorize create diary-knowledge --dimensions 1024 --metric cosine
+```
+
+Local Diary development leaves the Vectorize binding off by default. Set `DIARY_DEV_VECTOR_INDEX` to a separate test index to try semantic indexing with your Wrangler account. The Agent's existing static corpus remains in `agent-knowledge`.
 
 ## Dependency release-age window
 

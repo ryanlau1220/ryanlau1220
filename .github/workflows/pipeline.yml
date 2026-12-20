@@ -1,7 +1,6 @@
 name: Apps CI and production deploy
 
-# The `changes` job is the single source of truth for which app changed (see its filters).
-# Keeping event `paths` filters here too would duplicate that list in three places and drift.
+# Paths select PR checks. Deployment compares each app against its last successful release.
 on:
   pull_request:
     branches: [main]
@@ -11,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   changes:
@@ -74,7 +74,10 @@ jobs:
   validate:
     name: Validate apps
     needs: changes
-    if: needs.changes.outputs.portfolio == 'true' || needs.changes.outputs.diary == 'true' || needs.changes.outputs.agent == 'true' || needs.changes.outputs.docs_site == 'true'
+    if: |
+      needs.changes.outputs.portfolio == 'true' || needs.changes.outputs.diary == 'true'
+      || needs.changes.outputs.agent == 'true' || needs.changes.outputs.docs_site == 'true'
+      || (github.event_name == 'push' && github.actor == github.repository_owner)
     concurrency:
       group: apps-validation-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -95,7 +98,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version-file: .node-version
           cache: pnpm
           cache-dependency-path: apps/pnpm-lock.yaml
 
@@ -111,7 +114,6 @@ jobs:
         run: pnpm run check
 
       - name: Verify cross-app knowledge authorization
-        if: needs.changes.outputs.portfolio == 'true' || needs.changes.outputs.diary == 'true' || needs.changes.outputs.agent == 'true'
         run: pnpm --filter diary-app test:knowledge
 
       - name: Record Agent keyword retrieval
@@ -194,57 +196,12 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  deploy-portfolio:
-    name: Deploy portfolio
-    needs: [changes, validate]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.changes.outputs.portfolio == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    concurrency:
-      group: portfolio-production
-      cancel-in-progress: false
-    environment:
-      name: production
-      url: https://ryanlau1220.dev
-    defaults:
-      run:
-        working-directory: apps/portfolio
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v7
-
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          version: 10.32.1
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: apps/pnpm-lock.yaml
-
-      - name: Install dependencies
-        working-directory: apps
-        run: pnpm install --frozen-lockfile
-
-      - name: Build production assets
-        run: pnpm run build
-
-      - name: Apply pending D1 migrations
-        run: pnpm exec wrangler d1 migrations apply VISITOR_LOG_DB --remote
-
-      - name: Deploy Worker
-        run: pnpm exec wrangler deploy
-
   deploy-diary:
-    name: Deploy diary
-    needs: [changes, validate]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.changes.outputs.diary == 'true'
+    name: Deploy Diary
+    needs: validate
+    if: |
+      github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch'
+      || (github.event_name == 'push' && github.actor == github.repository_owner))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     concurrency:
@@ -253,89 +210,69 @@ jobs:
     environment:
       name: production
       url: https://diary.ryanlau1220.dev
-    defaults:
-      run:
-        working-directory: apps/diary
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
-      - name: Check out source
-        uses: actions/checkout@v7
-
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v6
+      - uses: actions/checkout@v7
         with:
-          version: 10.32.1
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
+          fetch-depth: 0
+      - uses: ./.github/actions/deploy-worker
         with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: apps/pnpm-lock.yaml
+          app: diary
 
-      - name: Install dependencies
-        working-directory: apps
-        run: pnpm install --frozen-lockfile
-
-      - name: Build production assets
-        run: pnpm run build
-
-      - name: Apply pending D1 migrations
-        run: pnpm exec wrangler d1 migrations apply DIARY_DB --remote
-
-      - name: Deploy Worker
-        run: pnpm exec wrangler deploy
-
-  deploy-agent:
-    name: Deploy agent
-    needs: [changes, validate]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.changes.outputs.agent == 'true'
+  deploy-consumers:
+    name: Deploy ${{ matrix.app }}
+    needs: [validate, deploy-diary]
+    if: needs.validate.result == 'success' && needs.deploy-diary.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: portfolio
+            url: https://ryanlau1220.dev
+          - app: agent
+            url: https://agent.ryanlau1220.dev
     concurrency:
-      group: agent-production
+      group: ${{ matrix.app }}-production
       cancel-in-progress: false
     environment:
       name: production
-      url: https://agent.ryanlau1220.dev
-    defaults:
-      run:
-        working-directory: apps/agent
+      url: ${{ matrix.url }}
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
-      - name: Check out source
-        uses: actions/checkout@v7
-
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v6
+      - uses: actions/checkout@v7
         with:
-          version: 10.32.1
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
+          fetch-depth: 0
+      - uses: ./.github/actions/deploy-worker
         with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: apps/pnpm-lock.yaml
+          app: ${{ matrix.app }}
 
-      - name: Install dependencies
-        working-directory: apps
-        run: pnpm install --frozen-lockfile
-
-      - name: Install Poppler
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
-
-      - name: Build production assets
-        run: pnpm run build
-
-      - name: Deploy Worker
-        run: pnpm exec wrangler deploy
-
-      # After the deploy, so an index problem never blocks a release: until the index matches the
-      # deployed sources, the Worker searches them in memory. Needs Vectorize and Workers AI access.
-      - name: Sync the Vectorize index
-        run: pnpm run index
+  deploy-docs:
+    name: Deploy Documentation
+    needs: validate
+    if: |
+      github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch'
+      || (github.event_name == 'push' && github.actor == github.repository_owner))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: docs-production
+      cancel-in-progress: false
+    environment:
+      name: production
+      url: https://docs.ryanlau1220.dev
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/deploy-worker
+        with:
+          app: docs
