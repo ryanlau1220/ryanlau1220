@@ -12,9 +12,11 @@
     "@astrojs/markdown-remark": "^7.3.0",
     "@astrojs/starlight": "^0.43.0",
     "@ryanlau/benchmarks": "workspace:*",
+    "@scalar/api-reference": "1.88.0",
     "astro": "^7.5.0",
     "cookie": "^2.0.2",
-    "echarts": "^6.0.0"
+    "echarts": "^6.0.0",
+    "mermaid": "12.4.1"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",

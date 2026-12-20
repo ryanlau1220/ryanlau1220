@@ -1,0 +1,27 @@
+<figure>
+  <pre class="mermaid" aria-label="Diary publication boundaries">
+flowchart LR
+    owner["Owner"] -->|Authenticate and approve| diary["Diary Worker"]
+    diary -->|Draft and approved revision| d1["Diary D1"]
+    diary -->|Private photos| r2["Diary R2"]
+    d1 -->|Outbox| sync["Diary synchronization"]
+    sync -->|OKF and read models| d1
+    sync -->|Approved embeddings| vector["Diary Vectorize"]
+    portfolio["Portfolio Worker"] -->|Approved notes| diary
+    agent["Agent Worker"] -->|Authorized evidence| diary
+    agent -->|Inference| ai["Workers AI"]
+    visitor["Visitor"] --> portfolio
+    visitor --> agent
+    visitor --> diary
+    ci["GitHub Actions"] -->|Sanitized benchmark runs| results["Private benchmark R2"]
+    docs["Documentation Worker"] -->|Published summaries| results
+    visitor --> docs
+  </pre>
+</figure>
+
+<script>
+  import mermaid from "mermaid";
+  const theme = document.documentElement.dataset.theme === "dark" ? "dark" : "neutral";
+  mermaid.initialize({ startOnLoad: false, theme, securityLevel: "strict" });
+  void mermaid.run({ querySelector: ".mermaid", suppressErrors: true });
+</script>

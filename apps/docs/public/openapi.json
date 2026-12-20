@@ -1,0 +1,237 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Personal Digital Ecosystem",
+    "version": "1.0.0",
+    "description": "Approved knowledge, same-origin Agent chat, and public engineering measurements."
+  },
+  "paths": {
+    "/knowledge/index.md": {
+      "get": {
+        "operationId": "readDiaryKnowledgeIndex",
+        "summary": "Read the approved Diary OKF index",
+        "servers": [{ "url": "https://diary.ryanlau1220.dev" }],
+        "responses": {
+          "200": {
+            "description": "An Open Knowledge Format 0.3 bundle index",
+            "content": { "text/markdown": { "schema": { "type": "string" } } }
+          }
+        }
+      }
+    },
+    "/knowledge/{id}.md": {
+      "get": {
+        "operationId": "readDiaryKnowledge",
+        "summary": "Read an approved Diary concept",
+        "servers": [{ "url": "https://diary.ryanlau1220.dev" }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A currently approved Markdown concept",
+            "content": { "text/markdown": { "schema": { "type": "string" } } }
+          },
+          "404": { "description": "The concept is unavailable for public Diary access" }
+        }
+      }
+    },
+    "/api/ag-ui": {
+      "post": {
+        "operationId": "runAgentChat",
+        "summary": "Run a same-origin Agent chat",
+        "description": "Send JSON from the Agent origin with a fresh Turnstile token. The total body is limited to 16,000 bytes. The last message must have the user role. Client tools and context must be empty.",
+        "servers": [{ "url": "https://agent.ryanlau1220.dev" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AgentChatRun" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "AG-UI server-sent events. Runs start with RUN_STARTED, then emit step and progress events. STATE_SNAPSHOT carries the answer, validated A2UI surface, and citations before RUN_FINISHED. RUN_ERROR ends a failed run.",
+            "content": { "text/event-stream": { "schema": { "type": "string" } } }
+          },
+          "400": { "$ref": "#/components/responses/AgentChatRejected" },
+          "403": { "$ref": "#/components/responses/AgentChatRejected" },
+          "413": { "$ref": "#/components/responses/AgentChatRejected" },
+          "415": { "$ref": "#/components/responses/AgentChatRejected" },
+          "429": { "$ref": "#/components/responses/AgentChatRejected" },
+          "503": { "$ref": "#/components/responses/AgentChatRejected" }
+        }
+      }
+    },
+    "/api/sources/diary/{id}/{revision}": {
+      "get": {
+        "operationId": "readAgentDiarySource",
+        "summary": "Read a source cited by Agent",
+        "servers": [{ "url": "https://agent.ryanlau1220.dev" }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "revision",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer", "minimum": 1 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Evidence from the currently approved revision",
+            "content": { "text/plain": { "schema": { "type": "string" } } }
+          },
+          "404": { "description": "The revision is unavailable for Agent access" },
+          "503": { "description": "Diary is temporarily unavailable" }
+        }
+      }
+    },
+    "/api/benchmarks/agent-keyword-retrieval": {
+      "get": {
+        "operationId": "listAgentKeywordRetrievalRuns",
+        "summary": "List published Agent keyword retrieval measurements",
+        "servers": [{ "url": "https://docs.ryanlau1220.dev" }],
+        "responses": {
+          "200": {
+            "description": "Recent sanitized runs, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/RetrievalRun" }
+                }
+              }
+            }
+          },
+          "503": { "description": "Benchmark history is temporarily unavailable" }
+        }
+      }
+    }
+  },
+  "components": {
+    "responses": {
+      "AgentChatRejected": {
+        "description": "Chat admission rejected the request before opening a stream",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": ["error"],
+              "properties": { "error": { "type": "string" } }
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "AgentChatRun": {
+        "type": "object",
+        "required": ["threadId", "runId", "messages", "tools", "context", "forwardedProps"],
+        "properties": {
+          "threadId": { "$ref": "#/components/schemas/AgentChatId" },
+          "runId": { "$ref": "#/components/schemas/AgentChatId" },
+          "state": { "type": "object" },
+          "messages": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 6,
+            "description": "Each message ID must be unique within the run.",
+            "items": {
+              "type": "object",
+              "required": ["id", "role", "content"],
+              "properties": {
+                "id": { "$ref": "#/components/schemas/AgentChatId" },
+                "role": { "enum": ["user", "assistant"] },
+                "content": { "type": "string", "minLength": 1, "maxLength": 2000 }
+              }
+            }
+          },
+          "tools": { "type": "array", "maxItems": 0 },
+          "context": { "type": "array", "maxItems": 0 },
+          "forwardedProps": {
+            "type": "object",
+            "required": ["turnstileToken"],
+            "properties": {
+              "turnstileToken": { "type": "string", "minLength": 1, "maxLength": 2048 },
+              "a2uiAction": { "$ref": "#/components/schemas/AgentAskAction" }
+            }
+          }
+        }
+      },
+      "AgentChatId": { "type": "string", "pattern": "^[a-zA-Z0-9_-]{1,128}$" },
+      "AgentAskAction": {
+        "type": "object",
+        "required": ["version", "action"],
+        "properties": {
+          "version": { "const": "1.0" },
+          "action": {
+            "type": "object",
+            "required": ["name", "surfaceId", "sourceComponentId", "timestamp", "context"],
+            "properties": {
+              "name": { "const": "ask" },
+              "surfaceId": { "const": "answer" },
+              "sourceComponentId": { "type": "string", "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,39}$" },
+              "timestamp": { "type": "string", "format": "date-time" },
+              "context": {
+                "type": "object",
+                "required": ["question"],
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "maxLength": 160,
+                    "description": "The exact text of the last user message."
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "RetrievalRun": {
+        "type": "object",
+        "required": ["schemaVersion", "benchmark", "status", "run"],
+        "properties": {
+          "schemaVersion": { "const": 1 },
+          "benchmark": { "const": "agent-keyword-retrieval" },
+          "status": { "enum": ["passed", "failed"] },
+          "run": {
+            "type": "object",
+            "required": ["id", "commit", "timestamp", "environment"],
+            "properties": {
+              "id": { "type": "string" },
+              "commit": { "type": "string" },
+              "timestamp": { "type": "string", "format": "date-time" },
+              "environment": { "type": "string" }
+            }
+          },
+          "datasetSha256": { "type": "string" },
+          "cases": { "type": "integer" },
+          "answerable": { "type": "integer" },
+          "unanswerable": { "type": "integer" },
+          "unanswerableWithEvidence": { "type": "integer" },
+          "recallHits": {
+            "type": "object",
+            "required": ["1", "3", "5"],
+            "properties": {
+              "1": { "type": "integer" },
+              "3": { "type": "integer" },
+              "5": { "type": "integer" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

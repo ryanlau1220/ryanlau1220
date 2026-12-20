@@ -1,0 +1,12 @@
+<div id="public-api-reference"></div>
+
+<script>
+  import { createApiReference } from "@scalar/api-reference";
+  const target = document.querySelector<HTMLElement>("#public-api-reference");
+  if (target) createApiReference(target, {
+    url: "/openapi.json",
+    showSidebar: false,
+    hideTestRequestButton: true,
+    hideClientButton: true,
+  });
+</script>
