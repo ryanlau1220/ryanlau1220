@@ -1,6 +1,7 @@
+import type { PublicationRef } from "@ryanlau/knowledge";
 import documents from "./documents.generated.json";
 
-export type Evidence = (typeof documents)[number];
+export type Evidence = (typeof documents)[number] & { publication?: PublicationRef };
 export { documents };
 
 const stop = new Set(
@@ -8,16 +9,18 @@ const stop = new Set(
     " ",
   ),
 );
-const terms = (s: string) =>
+export const searchTerms = (s: string) =>
   s
     .toLowerCase()
     .match(/[a-z0-9][a-z0-9+.#-]*/g)
     ?.filter((x) => x.length > 1 && !stop.has(x)) ?? [];
 
 export function retrieve(question: string, priorQuestion = ""): Evidence[] {
-  const query = terms(question);
+  const query = searchTerms(question);
   const contextual = query.length < 3 || /\b(it|its|they|them|that|those|he|his)\b/i.test(question);
-  const words = [...new Set([...query, ...(contextual ? terms(priorQuestion).slice(0, 8) : [])])];
+  const words = [
+    ...new Set([...query, ...(contextual ? searchTerms(priorQuestion).slice(0, 8) : [])]),
+  ];
   if (!words.length && /\b(who|background|introduce)\b/i.test(question))
     return documents.filter((doc) => doc.id === "resume-1" || doc.id === "resume-2");
   if (

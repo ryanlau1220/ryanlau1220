@@ -110,6 +110,10 @@ jobs:
       - name: Lint, type-check, test, and build
         run: pnpm run check
 
+      - name: Verify cross-app knowledge authorization
+        if: needs.changes.outputs.portfolio == 'true' || needs.changes.outputs.diary == 'true' || needs.changes.outputs.agent == 'true'
+        run: pnpm --filter diary-app test:knowledge
+
       - name: Record Agent keyword retrieval
         if: needs.changes.outputs.agent == 'true'
         run: |

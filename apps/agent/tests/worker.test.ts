@@ -437,3 +437,68 @@ describe("public endpoint protections", () => {
       expect(options?.gateway).toEqual({ id: "my-agent" });
   });
 });
+
+describe("Diary publication evidence", () => {
+  const source = {
+    id: "1775d5eb-0ce0-4e03-80e0-f63a588755d6",
+    revision: 3,
+    title: "Local projection workshop",
+    date: "2026-12-19",
+    body: "Ryan recorded how local projections handle duplicate events.",
+  };
+  const ref = { id: source.id, revision: source.revision };
+  const service = (approved: boolean) => ({
+    searchAgentKnowledge: vi.fn(async () => [source]),
+    verifyAgentSources: vi.fn(async () => approved),
+    getAgentSource: vi.fn(async () => (approved ? source : null)),
+  });
+  const diaryEvidenceId = `diary-${source.id}-${source.revision}`;
+  const response = {
+    response: JSON.stringify({ answer: source.body, citations: [diaryEvidenceId] }),
+  };
+  const chat = [{ role: "user", content: "What did Ryan learn about local projections?" }];
+
+  it("cites an active revision and exposes its evidence through the Agent source URL", async () => {
+    const binding = service(true);
+    const env = { ...environment(response), DIARY_KNOWLEDGE: binding };
+    const result = await worker.fetch(request(chat), env);
+    expect(result.status).toBe(200);
+    const body = await result.json();
+    expect(body).toMatchObject({ citations: [{ id: diaryEvidenceId }] });
+    expect(binding.verifyAgentSources).toHaveBeenCalledWith([ref]);
+    const citation = await worker.fetch(new Request(body.citations[0].url), env);
+    expect(citation.headers.get("cache-control")).toBe("no-store");
+    expect(await citation.text()).toContain(source.body);
+    expect(binding.getAgentSource).toHaveBeenCalledWith(ref);
+  });
+
+  it("withholds the answer and every passage when a source is revoked during generation", async () => {
+    const env = { ...environment(response), DIARY_KNOWLEDGE: service(false) };
+    const result = await worker.fetch(request(chat), env);
+    expect(result.status).toBe(503);
+    expect(await result.text()).not.toContain(source.body);
+    const citation = await worker.fetch(
+      new Request(`https://agent.ryanlau1220.dev/api/sources/diary/${source.id}/3`),
+      env,
+    );
+    expect(citation.status).toBe(404);
+    expect(await citation.text()).not.toContain(source.body);
+  });
+
+  it("uses the existing corpus when the Diary service is unavailable", async () => {
+    const env = {
+      ...environment({
+        response: JSON.stringify({
+          answer: "Ryan worked at First Pavilion.",
+          citations: ["resume-4"],
+        }),
+      }),
+      DIARY_KNOWLEDGE: {
+        ...service(false),
+        searchAgentKnowledge: vi.fn().mockRejectedValue(new Error("unavailable")),
+      },
+    };
+    expect((await worker.fetch(request(valid), env)).status).toBe(200);
+    expect(env.DIARY_KNOWLEDGE.verifyAgentSources).not.toHaveBeenCalled();
+  });
+});

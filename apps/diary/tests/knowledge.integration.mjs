@@ -1,0 +1,150 @@
+import assert from "node:assert/strict";
+import { readdir, readFile } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { createTestHarness } from "wrangler";
+
+const root = fileURLToPath(new URL("../../", import.meta.url));
+
+async function localWorker(relativeConfig) {
+  const path = resolve(root, relativeConfig);
+  const config = JSON.parse(await readFile(path, "utf8"));
+  return {
+    config: {
+      name: config.name,
+      main: resolve(dirname(path), config.main),
+      compatibility_date: config.compatibility_date,
+      compatibility_flags: config.compatibility_flags,
+      rules: config.rules,
+      assets: { ...config.assets, directory: resolve(dirname(path), config.assets.directory) },
+      d1_databases: config.d1_databases,
+      r2_buckets: config.r2_buckets,
+      services: config.services,
+      vars: config.vars,
+    },
+  };
+}
+
+async function migrate(db) {
+  const directory = resolve(root, "diary/migrations");
+  for (const name of (await readdir(directory)).filter((name) => name.endsWith(".sql")).sort()) {
+    const sql = await readFile(resolve(directory, name), "utf8");
+    await db.batch(sql.split("--> statement-breakpoint").map((part) => db.prepare(part.trim())));
+  }
+}
+
+const diaryId = "11111111-1111-4111-8111-111111111111";
+const agentId = "22222222-2222-4222-8222-222222222222";
+const portfolioId = "33333333-3333-4333-8333-333333333333";
+const draftId = "44444444-4444-4444-8444-444444444444";
+
+async function addEntry(db, id, title, diary, portfolio, agent) {
+  const slug = title.toLowerCase().replaceAll(" ", "-");
+  const date = "2026-12-19";
+  const snapshot = {
+    id,
+    slug,
+    title,
+    entryDate: date,
+    eventName: null,
+    feeling: "",
+    takeaways: [`Summary for ${title}`],
+    tags: [],
+    links: [],
+    photos: [],
+  };
+  await db
+    .prepare("INSERT INTO entries (id, slug, title, entry_date) VALUES (?, ?, ?, ?)")
+    .bind(id, slug, title, date)
+    .run();
+  if (diary || portfolio || agent) {
+    await db
+      .prepare(`
+      INSERT INTO publications (entry_id, revision, draft_version, diary_slug, portfolio, agent, snapshot, published_at)
+      VALUES (?, 1, 1, ?, ?, ?, ?, ?)
+    `)
+      .bind(
+        id,
+        diary ? slug : null,
+        Number(portfolio),
+        Number(agent),
+        JSON.stringify(snapshot),
+        Date.now(),
+      )
+      .run();
+  }
+}
+
+test("the built Workers enforce independent publication flags and immediate revocation", async () => {
+  const server = createTestHarness({
+    workers: await Promise.all([
+      localWorker("diary/dist/server/wrangler.json"),
+      localWorker("portfolio/dist/server/wrangler.json"),
+      localWorker("agent/dist/agent/wrangler.json"),
+    ]),
+  });
+
+  try {
+    await server.listen();
+    const diary = server.getWorker("diary");
+    const portfolio = server.getWorker("portfolio");
+    const agent = server.getWorker("agent");
+    const { DIARY_DB: db } = await diary.getEnv();
+    await migrate(db);
+    await addEntry(db, diaryId, "Diary Public Only", true, false, false);
+    await addEntry(db, agentId, "Agent Approved Only", false, false, true);
+    await addEntry(db, portfolioId, "Portfolio Approved Only", false, true, false);
+    await addEntry(db, draftId, "Private Draft Only", false, false, false);
+    await diary.scheduled({ cron: "*/5 * * * *" });
+
+    const okf = await (await diary.fetch("/knowledge/index.md")).text();
+    assert.match(okf, new RegExp(diaryId));
+    for (const id of [agentId, portfolioId, draftId]) {
+      assert.doesNotMatch(okf, new RegExp(id));
+      assert.equal((await diary.fetch(`/knowledge/${id}.md`)).status, 404);
+    }
+    const home = await portfolio.fetch("/");
+    assert.equal(home.status, 200);
+    assert.match(home.headers.get("Cache-Control"), /no-store/);
+    const body = await home.text();
+    assert.match(body, /Summary for Portfolio Approved Only/);
+    assert.doesNotMatch(
+      body,
+      /Summary for (Agent Approved Only|Diary Public Only|Private Draft Only)/,
+    );
+
+    const citationPath = (id) => `/api/sources/diary/${id}/1`;
+    const citation = await agent.fetch(citationPath(agentId));
+    assert.equal(citation.status, 200);
+    assert.match(citation.headers.get("Cache-Control"), /no-store/);
+    assert.match(await citation.text(), /Summary for Agent Approved Only/);
+    for (const id of [diaryId, portfolioId, draftId]) {
+      assert.equal((await agent.fetch(citationPath(id))).status, 404);
+    }
+
+    // Keep the derived documents stale and prove the serving paths still honor D1 policy.
+    await db
+      .prepare(`
+      UPDATE publications SET revision = 2, agent = 0, portfolio = 0, diary_slug = NULL, snapshot = NULL
+    `)
+      .run();
+    assert.equal(
+      (await db.prepare("SELECT count(*) AS total FROM knowledge_documents").first()).total,
+      3,
+    );
+    assert.equal((await diary.fetch(`/knowledge/${diaryId}.md`)).status, 404);
+    assert.equal((await agent.fetch(citationPath(agentId))).status, 404);
+    assert.doesNotMatch(await (await portfolio.fetch("/")).text(), /Portfolio Approved Only/);
+    await diary.scheduled({ cron: "*/5 * * * *" });
+    assert.equal(
+      (await db.prepare("SELECT count(*) AS total FROM knowledge_documents").first()).total,
+      0,
+    );
+  } catch (error) {
+    server.debug();
+    throw error;
+  } finally {
+    await server.close();
+  }
+});

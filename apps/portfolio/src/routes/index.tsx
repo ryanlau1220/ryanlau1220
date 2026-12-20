@@ -21,12 +21,14 @@ import {
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { LandingReveal } from "../components/LandingReveal";
 import { LiquidBackground } from "../components/LiquidBackground";
+import { PortfolioNotes } from "../components/PortfolioNotes";
 import { ProjectOrbit } from "../components/ProjectOrbit";
 import { RevealText } from "../components/RevealText";
 import { Github, Linkedin } from "../components/SocialIcons";
 import { Timeline } from "../components/Timeline";
 import { CERTIFICATIONS, EVENTS, EXPERIENCES, PROFILE, PROJECTS } from "../data/registry";
 import { projectMatchesSkill } from "../data/skill-connections";
+import { loadPortfolioKnowledge } from "../portfolio-knowledge.functions";
 import {
   getMobileProjectPreviewUrl,
   getProjectPreviewUrl,
@@ -43,6 +45,7 @@ export const Route = createFileRoute("/")({
       throw new Error("Simulated route loading failure");
     }
   },
+  loader: () => loadPortfolioKnowledge(),
   component: PortfolioHome,
 });
 
@@ -64,6 +67,7 @@ function DevelopmentErrorBoundaryTrigger() {
 }
 
 function PortfolioHome() {
+  const notes = Route.useLoaderData();
   const [selectedSkill, setSelectedSkill] = useState<string | null>(null);
   const [contactForm, setContactForm] = useState({ name: "", email: "", message: "" });
   const [formSubmitted, setFormSubmitted] = useState(false);
@@ -751,6 +755,8 @@ function PortfolioHome() {
           <Timeline experiences={EXPERIENCES} events={EVENTS} focusRequest={timelineFocusRequest} />
         </div>
       </section>
+
+      <PortfolioNotes notes={notes} />
 
       {/* 6. CERTIFICATIONS & CREDENTIALS SECTION */}
       <section

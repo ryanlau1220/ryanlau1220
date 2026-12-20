@@ -10,6 +10,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run --config tests/vitest.config.ts",
+    "test:knowledge": "node --test tests/knowledge.integration.mjs",
     "test:e2e": "pnpm run build && playwright test",
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
@@ -35,7 +36,8 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "@ryanlau/knowledge": "workspace:*"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
