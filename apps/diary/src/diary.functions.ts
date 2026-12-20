@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { isPublicationId } from "@ryanlau/knowledge";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest, getRequestHeaders } from "@tanstack/react-start/server";
 import { and, eq, max, ne, sql } from "drizzle-orm";
@@ -11,6 +12,7 @@ import {
   parseEntryInput,
 } from "./lib/diary";
 import { inspectPhoto } from "./lib/image-safety";
+import { parsePhotoNotes } from "./lib/photo-notes";
 import { siteOrigin } from "./lib/seo";
 import { getAuth, isAuthConfigured, isOwnerRequest } from "./server/auth";
 import { getDb } from "./server/db";
@@ -22,6 +24,7 @@ import {
 } from "./server/entries";
 import { schedulePublicationSync, synchronizePublication } from "./server/knowledge-sync";
 import { schedulePhotoCleanup } from "./server/photo-cleanup";
+import { extractPhotoNotes, readPhotoReview, savePhotoReview } from "./server/photo-enrichment";
 import { approvePublication, parsePublicationInput, revokePublication } from "./server/publication";
 import { entries, knowledgeDocuments, photos, publications } from "./server/schema";
 
@@ -347,6 +350,41 @@ export const deletePhoto = createServerFn({ method: "POST" })
       throw new Error("The draft changed. Reopen the editor to load the latest version.");
     schedulePhotoCleanup(photo.entryId);
     return { ok: true, draftVersion: updated?.draftVersion };
+  });
+
+export const loadPhotoReview = createServerFn({ method: "GET" })
+  .validator((id: unknown) => id)
+  .handler(async ({ data }) => {
+    await requireOwner();
+    if (!isPublicationId(data)) throw new Error("Choose a saved photo.");
+    return readPhotoReview(data);
+  });
+
+export const extractPhotoReview = createServerFn({ method: "POST" })
+  .validator((id: unknown) => id)
+  .handler(async ({ data }) => {
+    await requireOwner();
+    if (!isPublicationId(data)) throw new Error("Choose a saved photo.");
+    return extractPhotoNotes(data, getRequest().signal);
+  });
+
+export const storePhotoReview = createServerFn({ method: "POST" })
+  .validator(
+    (input: unknown) =>
+      input as { photoId?: unknown; notes?: unknown; expected?: unknown; generated?: unknown },
+  )
+  .handler(async ({ data }) => {
+    await requireOwner();
+    const expected = data?.expected;
+    if (
+      !isPublicationId(data?.photoId) ||
+      (expected !== null &&
+        (typeof expected !== "number" || !Number.isSafeInteger(expected) || expected <= 0)) ||
+      typeof data.generated !== "boolean"
+    ) {
+      throw new Error("Choose a saved photo and review its notes.");
+    }
+    return savePhotoReview(data.photoId, parsePhotoNotes(data.notes), expected, data.generated);
   });
 
 export const signOut = createServerFn({ method: "POST" }).handler(async () => {

@@ -97,7 +97,7 @@ test("the owner writes a page with a photo, and its location data is stripped", 
   await editor.getByLabel("How I felt", { exact: true }).fill("Curious");
   await editor.getByLabel(/Tags/).fill("E2E, testing, e2e");
   await editor.getByLabel(/^Links/).fill("Slides | https://example.com/slides");
-  await editor.locator('input[type="file"]').setInputFiles(PHOTO_WITH_EXIF);
+  await editor.locator('input[type="file"][multiple]').setInputFiles(PHOTO_WITH_EXIF);
   await editor.getByLabel(/Describe the new photos/).fill("E2E photo");
   await editor.getByRole("button", { name: "Save page" }).click();
 
@@ -149,6 +149,24 @@ test("the owner writes a page with a photo, and its location data is stripped", 
   // Anyone can now read the page, and it is in the feed.
   expect(await status(`/${SLUG}`)).toBe(200);
   expect((await visit("/rss.xml")).body.toString()).toContain(`/${SLUG}</link>`);
+
+  await page.getByRole("button", { name: "Edit page" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit this page" });
+  await edit.getByRole("button", { name: "Review photo notes" }).click();
+  await edit.getByLabel("Transcribed text", { exact: true }).fill("Reviewed private transcription");
+  await edit
+    .getByLabel("Suggested summary", { exact: true })
+    .fill("Reviewed private interpretation");
+  await edit.getByRole("button", { name: "Save private review", exact: true }).click();
+  await expect(edit.getByText("Review saved.", { exact: true })).toBeVisible();
+  await edit.getByRole("button", { name: "Close photo notes" }).click();
+  await edit.getByRole("button", { name: "Review photo notes" }).click();
+  await expect(edit.getByLabel("Transcribed text", { exact: true })).toHaveValue(
+    "Reviewed private transcription",
+  );
+  expect((await visit(knowledgePath)).body.toString()).not.toContain("Reviewed private");
+  expect((await visit(`/${SLUG}`)).body.toString()).not.toContain("Reviewed private");
+  await edit.getByRole("button", { name: "Close the editor" }).click();
 });
 
 async function publishSavedPage(includeAgent = false) {

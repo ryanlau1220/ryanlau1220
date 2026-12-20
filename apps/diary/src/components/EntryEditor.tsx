@@ -20,6 +20,7 @@ import {
 } from "../lib/diary";
 import { preparePhoto } from "../lib/photo-prep";
 import { CloseIcon } from "./icons";
+import { PhotoReview } from "./PhotoReview";
 
 interface EntryEditorProps {
   /** Omit to write a new page. */
@@ -74,6 +75,8 @@ export default function EntryEditor({
   const [files, setFiles] = useState<File[]>([]);
   const [photoAlt, setPhotoAlt] = useState("");
   const [photos, setPhotos] = useState(entry?.photos ?? []);
+  const [reviewPhotoId, setReviewPhotoId] = useState<string | null>(null);
+  const reviewPhoto = photos.find(({ id }) => id === reviewPhotoId);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -349,6 +352,14 @@ export default function EntryEditor({
                   >
                     remove
                   </button>
+                  <button
+                    type="button"
+                    className="mt-1 block font-hand text-lg text-ink underline"
+                    onClick={() => setReviewPhotoId(photo.id)}
+                    disabled={busy}
+                  >
+                    Review photo notes
+                  </button>
                 </li>
               ))}
             </ul>
@@ -360,6 +371,20 @@ export default function EntryEditor({
             multiple
             onChange={(event) => setFiles([...(event.target.files ?? [])])}
           />
+          <label className={`${label} mt-3`}>
+            Take a photo
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="mt-1 block font-story text-ink"
+              onChange={(event) => {
+                const photo = event.target.files?.[0];
+                if (photo) setFiles((queued) => [...queued, photo]);
+                event.target.value = "";
+              }}
+            />
+          </label>
           {files.length > 0 ? (
             <label className={`${label} mt-3`}>
               Describe the new photos (for screen readers)
@@ -371,10 +396,35 @@ export default function EntryEditor({
               />
             </label>
           ) : null}
+          {files.length > 0 ? (
+            <p className="mt-2 font-story text-sm text-ink-soft">
+              {files.length} queued for this draft.
+            </p>
+          ) : null}
           <p className="mt-2 font-hand text-lg text-ink-soft">
             Photos are resized and their location and camera data removed before upload.
           </p>
         </fieldset>
+
+        {reviewPhoto ? (
+          <PhotoReview
+            key={reviewPhoto.id}
+            photo={reviewPhoto}
+            onClose={() => setReviewPhotoId(null)}
+            onUseSummary={({ summary }) => {
+              const body = [form.body, summary].filter(Boolean).join("\n\n");
+              setReviewPhotoId(null);
+              if (body.length > LIMITS.body) {
+                setError(
+                  "The private review was saved. Shorten the draft notes before adding its summary.",
+                );
+                return;
+              }
+              setForm({ ...form, body });
+              setStatus("Review saved. Save the page to keep the summary in its draft.");
+            }}
+          />
+        ) : null}
 
         {entryId ? (
           <fieldset className="mt-6" disabled={busy}>

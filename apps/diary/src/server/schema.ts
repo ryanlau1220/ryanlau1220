@@ -164,6 +164,18 @@ export const photoCleanup = sqliteTable(
   (table) => [index("photo_cleanup_entry_idx").on(table.entryId)],
 );
 
+export const photoNotes = sqliteTable("photo_notes", {
+  photoId: text("photo_id")
+    .primaryKey()
+    .references(() => photos.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  transcript: text("transcript").notNull(),
+  summary: text("summary").notNull(),
+  terms: text("terms", { mode: "json" }).$type<string[]>().notNull(),
+  model: text("model").notNull(),
+  reviewedAt: integer("reviewed_at").notNull(),
+});
+
 export const schema = {
   user,
   session,
@@ -175,4 +187,5 @@ export const schema = {
   publicationOutbox,
   knowledgeDocuments,
   photoCleanup,
+  photoNotes,
 };
