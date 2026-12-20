@@ -132,8 +132,16 @@ test("the owner writes a page with a photo, and its location data is stripped", 
 
   const knowledgePath = `/knowledge/${photoPath.split("/")[3]}.md`;
   expect(await status(knowledgePath)).toBe(404);
-  await publishSavedPage(true);
-  await expect.poll(() => status(knowledgePath)).toBe(200);
+  const elapsedMs = await publishSavedPage({ includeAgent: true, knowledgePath });
+  await test.info().attach("publication-latency", {
+    contentType: "application/json",
+    body: JSON.stringify({
+      schemaVersion: 1,
+      environment: "local built Diary Worker",
+      destination: "public Diary OKF",
+      elapsedMs,
+    }),
+  });
   const concept = await visit(knowledgePath);
   expect(concept.body.toString()).toContain('type: "DiaryEntry"');
   expect(concept.body.toString()).toContain("Second lesson");
@@ -171,12 +179,21 @@ test("the owner writes a page with a photo, and its location data is stripped", 
   await edit.getByRole("button", { name: "Close the editor" }).click();
 });
 
-async function publishSavedPage(includeAgent = false) {
+async function publishSavedPage({
+  includeAgent = false,
+  knowledgePath,
+}: {
+  includeAgent?: boolean;
+  knowledgePath?: string;
+} = {}) {
   await page.getByRole("button", { name: "Edit page" }).click();
   const editor = page.getByRole("dialog", { name: "Edit this page" });
   await editor.getByLabel("Public Diary").check();
   if (includeAgent) await editor.getByLabel("Agent", { exact: true }).check();
+  const started = performance.now();
   await editor.getByRole("button", { name: "Publish saved revision" }).click();
+  if (knowledgePath) await expect.poll(() => status(knowledgePath)).toBe(200);
+  const elapsedMs = Math.round(performance.now() - started);
   await expect(editor.getByText("The saved revision is approved.")).toBeVisible();
   if (includeAgent) {
     await editor.getByRole("button", { name: "Revoke Agent" }).click();
@@ -184,6 +201,7 @@ async function publishSavedPage(includeAgent = false) {
     expect(await status(`/${SLUG}`)).toBe(200);
   }
   await editor.getByRole("button", { name: "Close the editor" }).click();
+  return elapsedMs;
 }
 
 test("the editor rejects a duplicate link name, a reserved one, and an unsafe link", async () => {
