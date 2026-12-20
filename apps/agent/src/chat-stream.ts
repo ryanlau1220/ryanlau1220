@@ -39,7 +39,8 @@ const isCitation = (value: unknown): value is Citation =>
   isString(value.title) &&
   isString(value.section) &&
   isString(value.url) &&
-  value.url.startsWith("https://");
+  (value.url.startsWith("https://") ||
+    /^\/api\/sources\/diary\/[a-f0-9-]{36}\/[1-9]\d*$/.test(value.url));
 /** The UI renders every field of an answer, so anything else is rejected. */
 export const isAnswer = (value: unknown): value is Answer =>
   isObject(value) &&

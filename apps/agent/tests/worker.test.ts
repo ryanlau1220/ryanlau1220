@@ -466,7 +466,10 @@ describe("Diary publication evidence", () => {
     const body = await result.json();
     expect(body).toMatchObject({ citations: [{ id: diaryEvidenceId }] });
     expect(binding.verifyAgentSources).toHaveBeenCalledWith([ref]);
-    const citation = await worker.fetch(new Request(body.citations[0].url), env);
+    const citation = await worker.fetch(
+      new Request(new URL(body.citations[0].url, "http://localhost:3002")),
+      env,
+    );
     expect(citation.headers.get("cache-control")).toBe("no-store");
     expect(await citation.text()).toContain(source.body);
     expect(binding.getAgentSource).toHaveBeenCalledWith(ref);
@@ -483,6 +486,24 @@ describe("Diary publication evidence", () => {
     );
     expect(citation.status).toBe(404);
     expect(await citation.text()).not.toContain(source.body);
+  });
+
+  it("does not send old assistant passages back to inference", async () => {
+    const env = environment({
+      response: JSON.stringify({
+        answer: "Ryan worked at First Pavilion.",
+        citations: ["resume-4"],
+      }),
+    });
+    const conversation = [
+      ...valid,
+      { role: "assistant", content: "A previously cited detail which has now been revoked" },
+      { role: "user", content: "What role did he hold?" },
+    ];
+    await worker.fetch(request(conversation), env);
+    const [call] = modelCalls(env.AI.run);
+    expect(JSON.stringify(call)).not.toContain("previously cited detail");
+    expect(JSON.stringify(call)).toContain("What did Ryan do at First Pavilion?");
   });
 
   it("uses the existing corpus when the Diary service is unavailable", async () => {
