@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 import {
   ArrowRight,
   Award,
@@ -38,6 +38,7 @@ import {
 const SkillsGraph = lazy(() =>
   import("../components/SkillsGraph").then((module) => ({ default: module.SkillsGraph })),
 );
+const rootRoute = getRouteApi("__root__");
 
 export const Route = createFileRoute("/")({
   beforeLoad: ({ location }) => {
@@ -68,6 +69,7 @@ function DevelopmentErrorBoundaryTrigger() {
 
 function PortfolioHome() {
   const notes = Route.useLoaderData();
+  const diaryUrl = rootRoute.useLoaderData()?.diaryUrl ?? null;
   const [selectedSkill, setSelectedSkill] = useState<string | null>(null);
   const [contactForm, setContactForm] = useState({ name: "", email: "", message: "" });
   const [formSubmitted, setFormSubmitted] = useState(false);
@@ -756,7 +758,7 @@ function PortfolioHome() {
         </div>
       </section>
 
-      <PortfolioNotes notes={notes} />
+      <PortfolioNotes notes={notes} diaryUrl={diaryUrl} />
 
       {/* 6. CERTIFICATIONS & CREDENTIALS SECTION */}
       <section

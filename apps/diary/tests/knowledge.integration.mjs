@@ -94,6 +94,7 @@ test("the built Workers enforce independent publication flags and immediate revo
       services: [{ binding: "SEARCH", service: "diary", entrypoint: "AgentKnowledge" }],
     },
   };
+  portfolioWorker.config.vars.DIARY_URL = "https://diary-preview.example";
   diaryWorker.config.services = [
     { binding: "AI", service: "knowledge-fixture", entrypoint: "EmbeddingFixture" },
     { binding: "DIARY_VECTOR", service: "knowledge-fixture", entrypoint: "VectorFixture" },
@@ -155,6 +156,7 @@ test("the built Workers enforce independent publication flags and immediate revo
     assert.match(home.headers.get("Cache-Control"), /no-store/);
     const body = await home.text();
     assert.match(body, /Summary for Portfolio Approved Only/);
+    assert.doesNotMatch(body, /diary-preview\.example\/portfolio-approved-only/);
     assert.doesNotMatch(
       body,
       /Summary for (Agent Approved Only|Diary Public Only|Private Draft Only)/,
@@ -186,8 +188,17 @@ test("the built Workers enforce independent publication flags and immediate revo
       .prepare("UPDATE publications SET revision = 2, portfolio = 1 WHERE entry_id = ?")
       .bind(agentId)
       .run();
+    await db
+      .prepare("UPDATE publications SET portfolio = 1, revision = 2 WHERE entry_id = ?")
+      .bind(diaryId)
+      .run();
     assert.deepEqual(await semanticMatches(), []);
     await diary.scheduled({ cron: "*/5 * * * *" });
+    const homeWithBothDestinations = await (await portfolio.fetch("/")).text();
+    assert.match(
+      homeWithBothDestinations,
+      /href="https:\/\/diary-preview\.example\/diary-public-only"/,
+    );
     assert.equal(await embeddingCalls(), 1);
     assert.deepEqual(
       (await semanticMatches()).map(({ revision }) => revision),

@@ -6,7 +6,13 @@ const dateFormat = new Intl.DateTimeFormat("en", {
   timeZone: "UTC",
 });
 
-export function PortfolioNotes({ notes }: { notes: PortfolioNote[] }) {
+export function PortfolioNotes({
+  notes,
+  diaryUrl,
+}: {
+  notes: PortfolioNote[];
+  diaryUrl: string | null;
+}) {
   if (!notes.length) return null;
   return (
     <section aria-labelledby="notes-title" className="max-w-6xl mx-auto px-6 py-20">
@@ -33,10 +39,10 @@ export function PortfolioNotes({ notes }: { notes: PortfolioNote[] }) {
                 {note.summary}
               </p>
             ) : null}
-            {note.diarySlug ? (
+            {diaryUrl && note.diarySlug ? (
               <a
                 className="mt-4 inline-flex items-center gap-1 text-sm font-medium underline underline-offset-4"
-                href={`https://diary.ryanlau1220.dev/${note.diarySlug}`}
+                href={`${diaryUrl}/${note.diarySlug}`}
               >
                 Read in Diary <ArrowUpRight size={15} aria-hidden="true" />
               </a>
