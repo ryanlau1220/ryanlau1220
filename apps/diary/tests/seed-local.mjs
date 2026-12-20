@@ -9,12 +9,13 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
+const persistTo = process.argv[2] ?? ".wrangler/playwright";
 const ENTRY_ID = "7a3c9e10-4b2d-4f6e-8a51-0c9d2e7b2026";
 const PHOTO_ID = "c41f8b72-9e3a-4d15-b6a0-2e8f7d1c2026";
 const OBJECT_KEY = `entries/${ENTRY_ID}/${PHOTO_ID}.jpg`;
 
 function wrangler(args) {
-  execFileSync("pnpm", ["exec", "wrangler", ...args, "--persist-to", ".wrangler/playwright"], {
+  execFileSync("pnpm", ["exec", "wrangler", ...args, "--persist-to", persistTo], {
     cwd: root,
     stdio: "inherit",
   });

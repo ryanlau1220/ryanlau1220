@@ -1,7 +1,7 @@
 ---
 
 title: Local performance checks
-description: Reproduce the synthetic photo extraction and public-page HTTP measurements.
+description: Reproduce synthetic photo extraction, public-page HTTP checks, and browser lab measurements.
 ---
 
 ## Diary photo extraction
@@ -23,3 +23,15 @@ From `apps/`, run `pnpm --filter diary-app eval:photos --cloud` with ImageMagick
 The local k6 smoke test visits the Portfolio, Diary, and Documentation home pages with two virtual users over 15 seconds. On December 20, 2026, all 102 local development-server HTTP checks passed. The pooled median request time was 86 ms and P95 was 217 ms. The exercise measures HTTP responses from local development builds. Browser rendering and production availability use separate measurements.
 
 Run `k6 run apps/benchmarks/public-pages.k6.js` with the three local apps up. Retain the environment and virtual-user count when comparing runs.
+
+## Browser lab measurements
+
+Lighthouse 13.9.0 ran three cold mobile-profile navigations per home page against built Workers on December 20, 2026. The local run used headless Chromium 159, with one seeded public Diary entry. This table reports medians.
+
+| Home page | LCP | Total blocking time | CLS |
+| --- | ---: | ---: | ---: |
+| Portfolio | 777 ms | 26 ms | 0.0000 |
+| Diary | 764 ms | 0 ms | 0.0022 |
+| Documentation | 766 ms | 0 ms | 0.0000 |
+
+From `apps/`, run `pnpm run check`, then `bash benchmarks/lighthouse.sh` on Linux with the Playwright Chromium browser installed. The script serves the built Workers in temporary local state and saves JSON and HTML reports to `benchmark-results/lighthouse/`. The weekly CI run retains those reports as an artifact. Field LCP, INP, and CLS require real-user measurements. [Lighthouse CI configuration](https://googlechrome.github.io/lighthouse-ci/docs/configuration.html)
