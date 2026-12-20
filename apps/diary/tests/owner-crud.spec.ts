@@ -8,7 +8,7 @@ import {
   request as playwrightRequest,
   test,
 } from "@playwright/test";
-import { hasEmbeddedMetadata } from "../src/lib/image-safety";
+import { inspectPhoto } from "../src/lib/image-safety";
 import {
   BASE_URL,
   OWNER_TOKEN,
@@ -85,7 +85,7 @@ test("the owner sees the writing controls", async () => {
 
 test("the owner writes a page with a photo, and its location data is stripped", async () => {
   // Guard the fixture itself: it must really contain EXIF, or the stripping check proves nothing.
-  expect(hasEmbeddedMetadata(new Uint8Array(readFileSync(PHOTO_WITH_EXIF)))).toBe(true);
+  expect(inspectPhoto(new Uint8Array(readFileSync(PHOTO_WITH_EXIF)))?.hasMetadata).toBe(true);
 
   await page.getByRole("button", { name: "Write a page" }).click();
   const editor = page.getByRole("dialog", { name: "Write a new page" });
@@ -144,7 +144,7 @@ test("the owner writes a page with a photo, and its location data is stripped", 
   expect(stored.status).toBe(200);
   expect(stored.headers["content-type"]).toBe("image/jpeg");
   expect(stored.headers["cache-control"]).toContain("no-store");
-  expect(hasEmbeddedMetadata(new Uint8Array(stored.body))).toBe(false);
+  expect(inspectPhoto(new Uint8Array(stored.body))?.hasMetadata).toBe(false);
 
   // Anyone can now read the page, and it is in the feed.
   expect(await status(`/${SLUG}`)).toBe(200);

@@ -100,6 +100,7 @@ export const LIMITS = {
   linkLabel: 80,
   links: 10,
   photoAlt: 200,
+  photoEdge: 2000,
   photoBytes: 8 * 1024 * 1024,
 } as const;
 

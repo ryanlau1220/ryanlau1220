@@ -1,5 +1,5 @@
 /** Longest edge of a stored photo. Large enough for a full-screen view, small enough to load fast. */
-export const MAX_PHOTO_EDGE = 2000;
+import { LIMITS } from "./diary";
 
 export interface PreparedPhoto {
   blob: Blob;
@@ -13,7 +13,7 @@ export interface PreparedPhoto {
  */
 export async function preparePhoto(file: File): Promise<PreparedPhoto> {
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-  const scale = Math.min(1, MAX_PHOTO_EDGE / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(1, LIMITS.photoEdge / Math.max(bitmap.width, bitmap.height));
   const width = Math.round(bitmap.width * scale);
   const height = Math.round(bitmap.height * scale);
   const canvas = document.createElement("canvas");

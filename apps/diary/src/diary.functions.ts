@@ -10,7 +10,7 @@ import {
   type PublicationDestination,
   parseEntryInput,
 } from "./lib/diary";
-import { detectPhotoFormat, hasEmbeddedMetadata } from "./lib/image-safety";
+import { inspectPhoto } from "./lib/image-safety";
 import { siteOrigin } from "./lib/seo";
 import { getAuth, isAuthConfigured, isOwnerRequest } from "./server/auth";
 import { getDb } from "./server/db";
@@ -249,9 +249,17 @@ export const uploadPhoto = createServerFn({ method: "POST" })
     }
 
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const format = detectPhotoFormat(bytes);
-    if (!format) throw new Error("Photos must be JPEG or WebP.");
-    if (hasEmbeddedMetadata(bytes)) {
+    const info = inspectPhoto(bytes);
+    if (
+      !info ||
+      Math.max(info.width, info.height) > LIMITS.photoEdge ||
+      info.width !== width ||
+      info.height !== height
+    ) {
+      throw new Error("Choose a valid JPEG or WebP within the photo size limit.");
+    }
+    const { format } = info;
+    if (info.hasMetadata) {
       throw new Error("This photo still contains metadata. Re-export it without location data.");
     }
 
