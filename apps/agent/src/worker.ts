@@ -308,10 +308,20 @@ async function answer(
   const { evidence } = await step(
     RETRIEVAL,
     async () => {
-      const [baseline, diary] = await Promise.all([
-        retrieveEvidence(question, previous, env, signal),
-        retrieveDiaryEvidence(env.DIARY_KNOWLEDGE, question, previous),
-      ]);
+      const baseline = await retrieveEvidence(
+        question,
+        previous,
+        env,
+        signal,
+        !!env.DIARY_KNOWLEDGE,
+      );
+      signal?.throwIfAborted();
+      const diary = await retrieveDiaryEvidence(
+        env.DIARY_KNOWLEDGE,
+        question,
+        previous,
+        baseline.queryVector,
+      );
       signal?.throwIfAborted();
       // Preserve the leading result from the existing project and career corpus.
       const [leading, ...rest] = baseline.evidence;

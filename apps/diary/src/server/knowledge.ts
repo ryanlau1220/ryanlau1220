@@ -8,8 +8,10 @@ import {
   type PortfolioNote,
   type PublicationRef,
 } from "@ryanlau/knowledge";
+import { DIARY_PASSAGE_LENGTH, isEmbedding } from "@ryanlau/knowledge/embeddings";
 import type { DiaryEntry } from "../lib/diary";
 import { formatKnowledgeBody, OKF_VERSION } from "./okf";
+import { vectorPublicationRef } from "./vector-sync";
 
 interface ApprovedRow {
   entry_id: string;
@@ -23,18 +25,23 @@ const activeDocuments = `
   JOIN publications AS p ON p.entry_id = d.entry_id AND p.revision = d.revision
 `;
 
-function toAgentSource(row: ApprovedRow): AgentSource {
+function toAgentSource(row: ApprovedRow, terms?: string[]): AgentSource {
   const entry = JSON.parse(row.snapshot) as DiaryEntry;
+  const text = formatKnowledgeBody(entry);
+  const lower = text.toLowerCase();
+  const hits = (terms ?? []).map((word) => lower.indexOf(word)).filter((offset) => offset >= 0);
+  const start = hits.length ? Math.max(0, Math.min(...hits) - 160) : 0;
+  const body = terms ? text.slice(start, start + DIARY_PASSAGE_LENGTH) : text;
   return {
     id: row.entry_id,
     revision: row.revision,
     title: entry.title,
     date: entry.entryDate,
-    body: formatKnowledgeBody(entry),
+    body,
   };
 }
 
-export class PortfolioKnowledge extends WorkerEntrypoint<Env> implements PortfolioKnowledgeService {
+export class PortfolioKnowledge extends WorkerEntrypoint implements PortfolioKnowledgeService {
   async listPortfolioKnowledge(): Promise<PortfolioNote[]> {
     const { results } = await this.env.DIARY_DB.prepare(`
       SELECT p.entry_id, p.revision, p.snapshot, p.diary_slug ${activeDocuments}
@@ -61,8 +68,8 @@ export class PortfolioKnowledge extends WorkerEntrypoint<Env> implements Portfol
   }
 }
 
-export class AgentKnowledge extends WorkerEntrypoint<Env> implements AgentKnowledgeService {
-  async searchAgentKnowledge(terms: string[]) {
+export class AgentKnowledge extends WorkerEntrypoint implements AgentKnowledgeService {
+  async searchAgentKnowledge(terms: string[], embedding?: number[]) {
     if (!Array.isArray(terms)) return [];
     const tokens = [
       ...new Set(
@@ -74,16 +81,51 @@ export class AgentKnowledge extends WorkerEntrypoint<Env> implements AgentKnowle
     ];
     if (!tokens.length) return [];
     const score = tokens.map(() => "(instr(lower(d.search_text), ?) > 0)").join(" + ");
-    const { results } = await this.env.DIARY_DB.prepare(`
-      SELECT p.entry_id, p.revision, p.snapshot, p.diary_slug, (${score}) AS score
-      ${activeDocuments}
-      WHERE p.agent = 1 AND score > 0
-      ORDER BY score DESC, p.published_at DESC, p.entry_id
-      LIMIT 3
-    `)
-      .bind(...tokens)
-      .all<ApprovedRow>();
-    return results.map(toAgentSource);
+    const [keyword, semantic] = await Promise.all([
+      this.env.DIARY_DB.prepare(`
+        SELECT p.entry_id, p.revision, p.snapshot, p.diary_slug, (${score}) AS score
+        ${activeDocuments}
+        WHERE p.agent = 1 AND score > 0
+        ORDER BY score DESC, p.published_at DESC, p.entry_id
+        LIMIT 5
+      `)
+        .bind(...tokens)
+        .all<ApprovedRow>(),
+      this.#semanticMatches(embedding),
+    ]);
+    const fused = new Map<string, { row: ApprovedRow; rank: number }>();
+    for (const list of [keyword.results, semantic]) {
+      list.forEach((row, index) => {
+        const oldRank = fused.get(row.entry_id)?.rank ?? 0;
+        fused.set(row.entry_id, { row, rank: oldRank + 1 / (20 + index + 1) });
+      });
+    }
+    return [...fused.values()]
+      .sort((first, second) => second.rank - first.rank)
+      .slice(0, 3)
+      .map(({ row }) => toAgentSource(row, tokens));
+  }
+
+  async #semanticMatches(embedding?: number[]): Promise<ApprovedRow[]> {
+    if (!this.env.DIARY_VECTOR || !isEmbedding(embedding)) return [];
+    try {
+      const { matches } = await this.env.DIARY_VECTOR.query(embedding, { topK: 8 });
+      const refs = matches
+        .filter(({ score }) => score >= 0.4)
+        .flatMap(({ id }) => vectorPublicationRef(id) ?? []);
+      if (!refs.length) return [];
+      const filter = refs.map(() => "(p.entry_id = ? AND p.revision = ?)").join(" OR ");
+      const { results } = await this.env.DIARY_DB.prepare(`
+        SELECT p.entry_id, p.revision, p.snapshot, p.diary_slug ${activeDocuments}
+        WHERE p.agent = 1 AND (${filter})
+      `)
+        .bind(...refs.flatMap(({ id, revision }) => [id, revision]))
+        .all<ApprovedRow>();
+      const authorized = new Map(results.map((row) => [`${row.entry_id}:${row.revision}`, row]));
+      return refs.flatMap(({ id, revision }) => authorized.get(`${id}:${revision}`) ?? []);
+    } catch {
+      return [];
+    }
   }
 
   async getAgentSource(ref: PublicationRef) {

@@ -2,5 +2,8 @@
   "name": "@ryanlau/knowledge",
   "private": true,
   "type": "module",
-  "exports": "./index.ts"
+  "exports": {
+    ".": "./index.ts",
+    "./embeddings": "./embeddings.ts"
+  }
 }

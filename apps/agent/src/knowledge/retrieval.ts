@@ -33,6 +33,7 @@ export type Retrieval = {
   evidence: Evidence[];
   /** "hybrid" means keyword and semantic matches were fused. */
   mode: "keyword" | "hybrid";
+  queryVector?: number[];
   /** Which vectors semantic search used, when it ran. */
   index?: "vectorize" | "memory";
   /** Why the preferred search path was not used. */
@@ -139,6 +140,7 @@ export async function retrieveEvidence(
   priorQuestion = "",
   env: RetrievalEnvironment = {},
   signal?: AbortSignal,
+  returnQueryVector = false,
 ): Promise<Retrieval> {
   signal?.throwIfAborted();
   const keyword = retrieve(question, priorQuestion);
@@ -151,11 +153,13 @@ export async function retrieveEvidence(
   const followup = /\b(it|its|they|them|that|those|he|his|there)\b/i.test(question);
   const query = followup && priorQuestion ? `${priorQuestion}\n${question}` : question;
 
+  let queryVector: number[] | undefined;
   let scored: Scored[] | undefined;
   let index: Retrieval["index"];
   let note: string | undefined;
   try {
     const [vector] = await embed(env.AI, [query], env.AI_GATEWAY_ID, signal);
+    if (returnQueryVector) queryVector = vector;
     if (env.VECTOR_INDEX) {
       try {
         scored = await searchIndex(env.VECTOR_INDEX, vector, signal);
@@ -175,7 +179,12 @@ export async function retrieveEvidence(
     signal?.throwIfAborted();
     if (error instanceof Error && error.name === "AbortError") throw error;
     // Keyword search still answers if the embedding model is unavailable.
-    return { evidence: keyword, mode: "keyword", note: "semantic search unavailable" };
+    return {
+      evidence: keyword,
+      mode: "keyword",
+      note: "semantic search unavailable",
+      ...(queryVector && { queryVector }),
+    };
   }
 
   const semantic: Evidence[] = [];
@@ -184,7 +193,8 @@ export async function retrieveEvidence(
     if (source && score >= threshold && !semantic.some((doc) => doc.id === source.id))
       semantic.push({ ...source, content: chunk.content });
   }
-  if (!semantic.length) return { evidence: keyword, mode: "keyword", index, note };
+  if (!semantic.length)
+    return { evidence: keyword, mode: "keyword", index, note, ...(queryVector && { queryVector }) };
 
   // Reciprocal rank fusion lets exact matches coexist with semantic matches
   // without comparing incompatible raw scoring scales.
@@ -205,6 +215,7 @@ export async function retrieveEvidence(
       .slice(0, 5)
       .map(({ doc }) => doc),
     mode: "hybrid",
+    ...(queryVector && { queryVector }),
     index,
     note,
   };

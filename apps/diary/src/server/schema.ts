@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import type { DiaryEntry, KnowledgeKind } from "../lib/diary";
 
 // ---------------------------------------------------------------------------
@@ -176,6 +176,21 @@ export const photoNotes = sqliteTable("photo_notes", {
   reviewedAt: integer("reviewed_at").notNull(),
 });
 
+export const knowledgeVectors = sqliteTable(
+  "knowledge_vectors",
+  {
+    entryId: text("entry_id").notNull(),
+    revision: integer("revision").notNull(),
+    nextAttemptAt: integer("next_attempt_at").notNull().default(0),
+    indexedAt: integer("indexed_at"),
+    embeddingHash: text("embedding_hash"),
+  },
+  (table) => [
+    primaryKey({ columns: [table.entryId, table.revision] }),
+    index("knowledge_vectors_due_idx").on(table.nextAttemptAt, table.entryId),
+  ],
+);
+
 export const schema = {
   user,
   session,
@@ -188,4 +203,5 @@ export const schema = {
   knowledgeDocuments,
   photoCleanup,
   photoNotes,
+  knowledgeVectors,
 };

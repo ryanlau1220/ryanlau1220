@@ -9,6 +9,7 @@ export async function retrieveDiaryEvidence(
   service: AgentKnowledgeService | undefined,
   question: string,
   priorQuestion: string,
+  embedding?: number[],
 ): Promise<Evidence[]> {
   if (!service) return [];
   const query = searchTerms(question);
@@ -17,7 +18,7 @@ export async function retrieveDiaryEvidence(
   ].slice(0, 8);
   if (!words.length) return [];
   try {
-    const sources = await service.searchAgentKnowledge(words);
+    const sources = await service.searchAgentKnowledge(words, embedding);
     return sources.slice(0, 2).map((source) => {
       const content = source.body.slice(0, 2200);
       return {

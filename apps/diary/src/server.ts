@@ -3,6 +3,7 @@ import { createServerEntry } from "@tanstack/react-start/server-entry";
 import { readPublicKnowledge } from "./server/knowledge";
 import { reconcileKnowledge } from "./server/knowledge-sync";
 import { cleanupPhotos } from "./server/photo-cleanup";
+import { reconcileVectors } from "./server/vector-sync";
 
 export { AgentKnowledge, PortfolioKnowledge } from "./server/knowledge";
 
@@ -66,6 +67,6 @@ const server = createServerEntry({
 export default {
   ...server,
   async scheduled() {
-    await Promise.all([reconcileKnowledge(), cleanupPhotos()]);
+    await Promise.all([reconcileKnowledge().then(reconcileVectors), cleanupPhotos()]);
   },
 };

@@ -1,6 +1,7 @@
 import { env, waitUntil } from "cloudflare:workers";
 import type { DiaryEntry } from "../lib/diary";
 import { formatKnowledgeBody, serializeConcept } from "./okf";
+import { runVectorJobs } from "./vector-sync";
 
 interface PendingPublication {
   entry_id: string;
@@ -49,6 +50,14 @@ export async function synchronizePublication(id: string) {
   await db.batch([
     apply,
     db
+      .prepare(`
+      INSERT INTO knowledge_vectors (entry_id, revision)
+      SELECT entry_id, revision FROM publications
+      WHERE entry_id = ?1 AND revision = ?2 AND agent = 1 AND EXISTS (${currentJob})
+      ON CONFLICT(entry_id, revision) DO NOTHING
+    `)
+      .bind(entry_id, revision),
+    db
       .prepare("DELETE FROM publication_outbox WHERE entry_id = ? AND revision = ?")
       .bind(entry_id, revision),
   ]);
@@ -56,9 +65,11 @@ export async function synchronizePublication(id: string) {
 
 export function schedulePublicationSync(id: string) {
   waitUntil(
-    synchronizePublication(id).catch(() => {
-      console.error("Diary knowledge synchronization is pending retry.");
-    }),
+    synchronizePublication(id)
+      .then(() => runVectorJobs(id))
+      .catch(() => {
+        console.error("Diary knowledge synchronization is pending retry.");
+      }),
   );
 }
 

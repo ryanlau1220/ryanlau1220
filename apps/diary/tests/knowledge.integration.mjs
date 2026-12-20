@@ -77,12 +77,29 @@ async function addEntry(db, id, title, diary, portfolio, agent) {
 }
 
 test("the built Workers enforce independent publication flags and immediate revocation", async () => {
+  const [diaryWorker, portfolioWorker, agentWorker] = await Promise.all([
+    localWorker("diary/dist/server/wrangler.json"),
+    localWorker("portfolio/dist/server/wrangler.json"),
+    localWorker("agent/dist/agent/wrangler.json"),
+  ]);
+  const fixture = {
+    config: {
+      name: "knowledge-fixture",
+      main: resolve(root, "diary/tests/knowledge-provider.fixture.mjs"),
+      compatibility_date: "2025-09-02",
+      d1_databases: diaryWorker.config.d1_databases.map((binding) => ({
+        ...binding,
+        binding: "DB",
+      })),
+      services: [{ binding: "SEARCH", service: "diary", entrypoint: "AgentKnowledge" }],
+    },
+  };
+  diaryWorker.config.services = [
+    { binding: "AI", service: "knowledge-fixture", entrypoint: "EmbeddingFixture" },
+    { binding: "DIARY_VECTOR", service: "knowledge-fixture", entrypoint: "VectorFixture" },
+  ];
   const server = createTestHarness({
-    workers: await Promise.all([
-      localWorker("diary/dist/server/wrangler.json"),
-      localWorker("portfolio/dist/server/wrangler.json"),
-      localWorker("agent/dist/agent/wrangler.json"),
-    ]),
+    workers: [diaryWorker, portfolioWorker, agentWorker, fixture],
   });
 
   try {
@@ -92,6 +109,14 @@ test("the built Workers enforce independent publication flags and immediate revo
     const agent = server.getWorker("agent");
     const { DIARY_DB: db, PHOTOS: bucket } = await diary.getEnv();
     await migrate(db);
+    const vectorApi = server.getWorker("knowledge-fixture");
+    await db.batch([
+      db.prepare("CREATE TABLE fixture_vectors (id text PRIMARY KEY)"),
+      db.prepare("CREATE TABLE fixture_embedding_calls (id integer PRIMARY KEY)"),
+    ]);
+    const embeddingCalls = () =>
+      db.prepare("SELECT count(*) AS total FROM fixture_embedding_calls").first("total");
+    const semanticMatches = async () => (await vectorApi.fetch("/search")).json();
     await addEntry(db, diaryId, "Diary Public Only", true, false, false);
     await addEntry(db, agentId, "Agent Approved Only", false, false, true);
     await addEntry(db, portfolioId, "Portfolio Approved Only", false, true, false);
@@ -142,10 +167,45 @@ test("the built Workers enforce independent publication flags and immediate revo
       assert.equal((await agent.fetch(citationPath(id))).status, 404);
     }
 
+    assert.equal(await embeddingCalls(), 1);
+    assert.deepEqual(
+      (await semanticMatches()).map(({ id, revision }) => ({ id, revision })),
+      [{ id: agentId, revision: 1 }],
+    );
+    await diary.scheduled({ cron: "*/5 * * * *" });
+    assert.equal(await embeddingCalls(), 1);
+
+    // A distribution-only change creates a new publication but can reuse the same embedding.
+    await db
+      .prepare("UPDATE publications SET revision = 2, portfolio = 1 WHERE entry_id = ?")
+      .bind(agentId)
+      .run();
+    assert.deepEqual(await semanticMatches(), []);
+    await diary.scheduled({ cron: "*/5 * * * *" });
+    assert.equal(await embeddingCalls(), 1);
+    assert.deepEqual(
+      (await semanticMatches()).map(({ revision }) => revision),
+      [2],
+    );
+
+    await db
+      .prepare(`
+      UPDATE publications SET revision = 3, snapshot = json_set(snapshot, '$.body', 'Newly approved note')
+      WHERE entry_id = ?
+    `)
+      .bind(agentId)
+      .run();
+    await diary.scheduled({ cron: "*/5 * * * *" });
+    assert.equal(await embeddingCalls(), 2);
+    assert.deepEqual(
+      (await semanticMatches()).map(({ revision }) => revision),
+      [3],
+    );
+
     // Keep the derived documents stale and prove the serving paths still honor D1 policy.
     await db
       .prepare(`
-      UPDATE publications SET revision = 2, agent = 0, portfolio = 0, diary_slug = NULL, snapshot = NULL
+      UPDATE publications SET revision = revision + 1, agent = 0, portfolio = 0, diary_slug = NULL, snapshot = NULL
     `)
       .run();
     assert.equal(
@@ -156,12 +216,18 @@ test("the built Workers enforce independent publication flags and immediate revo
     assert.equal((await agent.fetch(citationPath(agentId))).status, 404);
     assert.equal((await diary.fetch(`/photos/${objectKey}`)).status, 404);
     assert.doesNotMatch(await (await portfolio.fetch("/")).text(), /Portfolio Approved Only/);
+    assert.deepEqual(await semanticMatches(), []);
+    await db.prepare("UPDATE knowledge_vectors SET next_attempt_at = 0").run();
     await diary.scheduled({ cron: "*/5 * * * *" });
     assert.equal(
       (await db.prepare("SELECT count(*) AS total FROM knowledge_documents").first()).total,
       0,
     );
     assert.equal(await bucket.head(objectKey), null);
+    assert.equal(
+      await db.prepare("SELECT count(*) AS total FROM fixture_vectors").first("total"),
+      0,
+    );
   } catch (error) {
     server.debug();
     throw error;

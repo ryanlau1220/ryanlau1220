@@ -1,8 +1,10 @@
 // Shared by the Worker and the indexing scripts so every vector is built from the same text.
 // Changing the model, its dimensions or the chunking changes the corpus version, which makes
 // the Worker ignore the old index until `pnpm index` rebuilds it.
-export const EMBEDDING_MODEL = "@cf/baai/bge-m3";
-export const EMBEDDING_DIMENSIONS = 1024;
+import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL } from "@ryanlau/knowledge/embeddings";
+
+export { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL, isEmbedding } from "@ryanlau/knowledge/embeddings";
+
 const WINDOW = 1200;
 const STRIDE = 1000;
 
@@ -48,9 +50,6 @@ export async function corpusVersion(chunks: Chunk[]): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
   return [...digest.slice(0, 8)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
-
-export const isEmbedding = (value: unknown): value is number[] =>
-  Array.isArray(value) && value.length === EMBEDDING_DIMENSIONS && value.every(Number.isFinite);
 
 export function cosine(a: number[], b: number[]): number {
   let dot = 0;

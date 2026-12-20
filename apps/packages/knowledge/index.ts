@@ -21,7 +21,7 @@ export interface PortfolioKnowledgeService {
 }
 
 export interface AgentKnowledgeService {
-  searchAgentKnowledge(terms: string[]): Promise<AgentSource[]>;
+  searchAgentKnowledge(terms: string[], embedding?: number[]): Promise<AgentSource[]>;
   getAgentSource(ref: PublicationRef): Promise<AgentSource | null>;
   verifyAgentSources(refs: PublicationRef[]): Promise<boolean>;
 }

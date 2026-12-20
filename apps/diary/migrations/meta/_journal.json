@@ -43,6 +43,13 @@
       "when": 1797770548074,
       "tag": "0005_photo_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797770907384,
+      "tag": "0006_knowledge_vectors",
+      "breakpoints": true
     }
   ]
 }
