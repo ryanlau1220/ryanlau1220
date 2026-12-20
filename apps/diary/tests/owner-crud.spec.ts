@@ -153,7 +153,9 @@ test("the owner writes a page with a photo, and its location data is stripped", 
   await page.getByRole("button", { name: "Edit page" }).click();
   const edit = page.getByRole("dialog", { name: "Edit this page" });
   await edit.getByRole("button", { name: "Review photo notes" }).click();
-  await edit.getByLabel("Transcribed text", { exact: true }).fill("Reviewed private transcription");
+  await edit
+    .getByRole("textbox", { name: "Transcribed text", exact: true })
+    .fill("Reviewed private transcription");
   await edit
     .getByLabel("Suggested summary", { exact: true })
     .fill("Reviewed private interpretation");
@@ -161,7 +163,7 @@ test("the owner writes a page with a photo, and its location data is stripped", 
   await expect(edit.getByText("Review saved.", { exact: true })).toBeVisible();
   await edit.getByRole("button", { name: "Close photo notes" }).click();
   await edit.getByRole("button", { name: "Review photo notes" }).click();
-  await expect(edit.getByLabel("Transcribed text", { exact: true })).toHaveValue(
+  await expect(edit.getByRole("textbox", { name: "Transcribed text", exact: true })).toHaveValue(
     "Reviewed private transcription",
   );
   expect((await visit(knowledgePath)).body.toString()).not.toContain("Reviewed private");
