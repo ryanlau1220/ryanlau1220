@@ -28,10 +28,10 @@ Run `k6 run apps/benchmarks/public-pages.k6.js` with the three local apps up. Re
 
 Lighthouse 13.9.0 ran three cold mobile-profile navigations per home page against built Workers on December 20, 2026. The local run used headless Chromium 159, with one seeded public Diary entry. This table reports medians.
 
-| Home page | LCP | Total blocking time | CLS |
-| --- | ---: | ---: | ---: |
-| Portfolio | 777 ms | 26 ms | 0.0000 |
-| Diary | 764 ms | 0 ms | 0.0022 |
-| Documentation | 766 ms | 0 ms | 0.0000 |
+| Home page     |    LCP | Total blocking time |    CLS |
+| ------------- | -----: | ------------------: | -----: |
+| Portfolio     | 777 ms |               26 ms | 0.0000 |
+| Diary         | 764 ms |                0 ms | 0.0022 |
+| Documentation | 766 ms |                0 ms | 0.0000 |
 
 From `apps/`, run `pnpm run check`, then `bash benchmarks/lighthouse.sh` on Linux with the Playwright Chromium browser installed. The script serves the built Workers in temporary local state and saves JSON and HTML reports to `benchmark-results/lighthouse/`. The weekly CI run retains those reports as an artifact. Field LCP, INP, and CLS require real-user measurements. [Lighthouse CI configuration](https://googlechrome.github.io/lighthouse-ci/docs/configuration.html)

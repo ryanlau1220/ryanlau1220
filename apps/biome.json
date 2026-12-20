@@ -9,6 +9,7 @@
       "!**/.tanstack",
       "!**/.astro",
       "!tmp",
+      "!benchmark-results",
       "!**/.turbo",
       "!**/test-results",
       "!**/playwright-report",
