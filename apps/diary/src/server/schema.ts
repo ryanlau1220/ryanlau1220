@@ -153,6 +153,15 @@ export const knowledgeDocuments = sqliteTable("knowledge_documents", {
   synchronizedAt: integer("synchronized_at").notNull(),
 });
 
+export const photoCleanup = sqliteTable(
+  "photo_cleanup",
+  {
+    objectKey: text("object_key").primaryKey(),
+    entryId: text("entry_id").notNull(),
+  },
+  (table) => [index("photo_cleanup_entry_idx").on(table.entryId)],
+);
+
 export const schema = {
   user,
   session,
@@ -163,4 +172,5 @@ export const schema = {
   publications,
   publicationOutbox,
   knowledgeDocuments,
+  photoCleanup,
 };

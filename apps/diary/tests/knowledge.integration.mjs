@@ -90,14 +90,33 @@ test("the built Workers enforce independent publication flags and immediate revo
     const diary = server.getWorker("diary");
     const portfolio = server.getWorker("portfolio");
     const agent = server.getWorker("agent");
-    const { DIARY_DB: db } = await diary.getEnv();
+    const { DIARY_DB: db, PHOTOS: bucket } = await diary.getEnv();
     await migrate(db);
     await addEntry(db, diaryId, "Diary Public Only", true, false, false);
     await addEntry(db, agentId, "Agent Approved Only", false, false, true);
     await addEntry(db, portfolioId, "Portfolio Approved Only", false, true, false);
     await addEntry(db, draftId, "Private Draft Only", false, false, false);
+    const photoId = "55555555-5555-4555-8555-555555555555";
+    const objectKey = `entries/${diaryId}/${photoId}.jpg`;
+    await bucket.put(objectKey, "test image");
+    await db
+      .prepare(
+        "INSERT INTO photos (id, entry_id, object_key, width, height) VALUES (?, ?, ?, 1, 1)",
+      )
+      .bind(photoId, diaryId, objectKey)
+      .run();
+    await db
+      .prepare(`
+      UPDATE publications SET snapshot = json_insert(snapshot, '$.photos[0]',
+        json_object('url', '/photos/' || ?1)) WHERE entry_id = ?2
+    `)
+      .bind(objectKey, diaryId)
+      .run();
+    await db.prepare("DELETE FROM photos WHERE id = ?").bind(photoId).run();
     await diary.scheduled({ cron: "*/5 * * * *" });
 
+    assert.equal((await diary.fetch(`/photos/${objectKey}`)).status, 200);
+    assert.ok(await bucket.head(objectKey));
     const okf = await (await diary.fetch("/knowledge/index.md")).text();
     assert.match(okf, new RegExp(diaryId));
     for (const id of [agentId, portfolioId, draftId]) {
@@ -135,12 +154,14 @@ test("the built Workers enforce independent publication flags and immediate revo
     );
     assert.equal((await diary.fetch(`/knowledge/${diaryId}.md`)).status, 404);
     assert.equal((await agent.fetch(citationPath(agentId))).status, 404);
+    assert.equal((await diary.fetch(`/photos/${objectKey}`)).status, 404);
     assert.doesNotMatch(await (await portfolio.fetch("/")).text(), /Portfolio Approved Only/);
     await diary.scheduled({ cron: "*/5 * * * *" });
     assert.equal(
       (await db.prepare("SELECT count(*) AS total FROM knowledge_documents").first()).total,
       0,
     );
+    assert.equal(await bucket.head(objectKey), null);
   } catch (error) {
     server.debug();
     throw error;

@@ -21,12 +21,8 @@ import {
   readOwnerEntries,
 } from "./server/entries";
 import { schedulePublicationSync, synchronizePublication } from "./server/knowledge-sync";
-import {
-  approvePublication,
-  isPublishedPhoto,
-  parsePublicationInput,
-  revokePublication,
-} from "./server/publication";
+import { schedulePhotoCleanup } from "./server/photo-cleanup";
+import { approvePublication, parsePublicationInput, revokePublication } from "./server/publication";
 import { entries, knowledgeDocuments, photos, publications } from "./server/schema";
 
 export interface DiaryViewer {
@@ -178,6 +174,7 @@ export const publishEntry = createServerFn({ method: "POST" })
       const publication = parsePublicationInput(data);
       const result = await approvePublication(publication);
       schedulePublicationSync(publication.id);
+      schedulePhotoCleanup(publication.id);
       return result;
     } catch (error) {
       readableError(error);
@@ -196,6 +193,7 @@ export const unpublishEntry = createServerFn({ method: "POST" })
     }
     await revokePublication(data.id, data.destination);
     schedulePublicationSync(data.id);
+    schedulePhotoCleanup(data.id);
     return { ok: true };
   });
 
@@ -223,15 +221,9 @@ export const deleteEntry = createServerFn({ method: "POST" })
   .validator((id: unknown) => String(id))
   .handler(async ({ data: id }) => {
     await requireOwner();
-    const db = getDb();
-    const owned = await db
-      .select({ objectKey: photos.objectKey })
-      .from(photos)
-      .where(eq(photos.entryId, id))
-      .all();
-    await db.delete(entries).where(eq(entries.id, id)).run();
+    await getDb().delete(entries).where(eq(entries.id, id)).run();
     schedulePublicationSync(id);
-    if (owned.length > 0) await env.PHOTOS.delete(owned.map((photo) => photo.objectKey));
+    schedulePhotoCleanup(id);
     return { ok: true };
   });
 
@@ -318,7 +310,11 @@ export const deletePhoto = createServerFn({ method: "POST" })
       throw new Error("Reopen the editor to load the latest draft.");
     }
     const db = getDb();
-    const photo = await db.select().from(photos).where(eq(photos.id, id)).get();
+    const photo = await db
+      .select({ entryId: photos.entryId })
+      .from(photos)
+      .where(eq(photos.id, id))
+      .get();
     if (!photo) return { ok: true };
     const [removed, [updated]] = await db.batch([
       db
@@ -340,7 +336,7 @@ export const deletePhoto = createServerFn({ method: "POST" })
     ]);
     if (!removed.length)
       throw new Error("The draft changed. Reopen the editor to load the latest version.");
-    if (!(await isPublishedPhoto(photo.objectKey))) await env.PHOTOS.delete(photo.objectKey);
+    schedulePhotoCleanup(photo.entryId);
     return { ok: true, draftVersion: updated?.draftVersion };
   });
 

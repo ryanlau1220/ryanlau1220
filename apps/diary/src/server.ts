@@ -2,6 +2,7 @@ import { createStartHandler, defaultStreamHandler } from "@tanstack/react-start/
 import { createServerEntry } from "@tanstack/react-start/server-entry";
 import { readPublicKnowledge } from "./server/knowledge";
 import { reconcileKnowledge } from "./server/knowledge-sync";
+import { cleanupPhotos } from "./server/photo-cleanup";
 
 export { AgentKnowledge, PortfolioKnowledge } from "./server/knowledge";
 
@@ -62,4 +63,9 @@ const server = createServerEntry({
   },
 });
 
-export default { ...server, scheduled: reconcileKnowledge };
+export default {
+  ...server,
+  async scheduled() {
+    await Promise.all([reconcileKnowledge(), cleanupPhotos()]);
+  },
+};
