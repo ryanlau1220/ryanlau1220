@@ -263,9 +263,14 @@ test("the same write request is refused for a visitor and a signed-in non-owner"
 test("the owner deletes the pages, and the original entry is untouched", async () => {
   for (const slug of [RENAMED, CONTROL]) {
     await page.goto(`/${slug}`);
-    await page.getByRole("button", { name: "Tear out page" }).click();
-    await page.waitForURL(`${BASE_URL}/`);
-    await expect.poll(() => status(`/${slug}`)).toBe(404);
+    // The visible server-rendered article can precede hydration and its click handlers.
+    await page.waitForSelector(".loading-candle[data-done='true']", { timeout: 60_000 });
+    await Promise.all([
+      page.waitForURL(`${BASE_URL}/`, { timeout: 20_000 }),
+      page.getByRole("button", { name: "Tear out page" }).click(),
+    ]);
+    expect((await page.request.get(`/${slug}`)).status()).toBe(404);
+    expect(await status(`/${slug}`)).toBe(404);
   }
   expect(await status("/placeholder-event")).toBe(200);
   const feed = (await visit("/rss.xml")).body.toString();
