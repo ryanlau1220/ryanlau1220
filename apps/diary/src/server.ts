@@ -53,7 +53,10 @@ const server = createServerEntry({
       return withSecurityHeaders(await startHandler(request, options));
     } catch (error) {
       if (error instanceof Response) return withSecurityHeaders(error);
-      console.error("Unhandled diary request error", error);
+      console.error(
+        "Unhandled Diary request error.",
+        error instanceof Error ? error.name : "UnknownError",
+      );
       return withSecurityHeaders(
         new Response("The diary could not be opened. Please try again shortly.", {
           status: 500,

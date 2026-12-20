@@ -11,7 +11,8 @@ const PHOTO_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 
 export async function extractPhotoNotes(photoId: string, requestSignal: AbortSignal) {
   const { AI, PHOTO_EXTRACTION_RATE_LIMIT: rateLimiter } = env;
-  if (!AI || !rateLimiter) throw new Error("Photo extraction is unavailable here.");
+  if (!AI || !rateLimiter || env.DIARY_ALLOW_PROVIDER_CALLS === "false")
+    throw new Error("Photo extraction is unavailable here.");
   const photo = await getDb()
     .select({ key: photos.objectKey })
     .from(photos)

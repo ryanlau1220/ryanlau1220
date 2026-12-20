@@ -27,7 +27,7 @@ async function currentSource(db: D1Database, { entry_id, revision }: VectorJob) 
 
 export async function runVectorJobs(entryId?: string) {
   const { DIARY_DB: db, DIARY_VECTOR: index, AI } = env;
-  if (!index || !AI) return;
+  if (!index || !AI || env.DIARY_ALLOW_PROVIDER_CALLS === "false") return;
   const { results: jobs } = await db
     .prepare(`
     SELECT v.entry_id, v.revision FROM knowledge_vectors AS v
@@ -135,7 +135,7 @@ async function removeVector(
 }
 
 export async function reconcileVectors() {
-  if (!env.DIARY_VECTOR || !env.AI) return;
+  if (!env.DIARY_VECTOR || !env.AI || env.DIARY_ALLOW_PROVIDER_CALLS === "false") return;
   await env.DIARY_DB.prepare(`
     INSERT INTO knowledge_vectors (entry_id, revision)
     SELECT p.entry_id, p.revision FROM publications AS p

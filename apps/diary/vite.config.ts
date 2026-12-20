@@ -19,8 +19,11 @@ export default defineConfig(({ command }) => ({
           testIndex && testIndex !== "diary-knowledge"
             ? [{ binding: "DIARY_VECTOR", index_name: testIndex, remote: true }]
             : [];
-        if (config.ai && (process.env.DIARY_REMOTE_AI === "1" || config.vectorize.length))
+        if (config.ai && (process.env.DIARY_REMOTE_AI === "1" || config.vectorize.length)) {
           config.ai.remote = true;
+        } else {
+          delete config.ai;
+        }
       },
     }),
     tailwindcss(),
