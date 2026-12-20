@@ -13,6 +13,9 @@ export interface DiaryPhoto {
   alt: string;
 }
 
+export const PUBLICATION_DESTINATIONS = ["diary", "portfolio", "agent"] as const;
+export type PublicationDestination = (typeof PUBLICATION_DESTINATIONS)[number];
+
 export interface PublicationSettings {
   diary: boolean;
   portfolio: boolean;

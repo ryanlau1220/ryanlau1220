@@ -2,7 +2,14 @@ import { env } from "cloudflare:workers";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest, getRequestHeaders } from "@tanstack/react-start/server";
 import { and, eq, max, ne, sql } from "drizzle-orm";
-import { type DiaryEntry, EntryValidationError, LIMITS, parseEntryInput } from "./lib/diary";
+import {
+  type DiaryEntry,
+  EntryValidationError,
+  LIMITS,
+  PUBLICATION_DESTINATIONS,
+  type PublicationDestination,
+  parseEntryInput,
+} from "./lib/diary";
 import { detectPhotoFormat, hasEmbeddedMetadata } from "./lib/image-safety";
 import { siteOrigin } from "./lib/seo";
 import { getAuth, isAuthConfigured, isOwnerRequest } from "./server/auth";
@@ -178,11 +185,17 @@ export const publishEntry = createServerFn({ method: "POST" })
   });
 
 export const unpublishEntry = createServerFn({ method: "POST" })
-  .validator((id: unknown) => String(id))
-  .handler(async ({ data: id }) => {
+  .validator((input: unknown) => input as { id?: string; destination?: PublicationDestination })
+  .handler(async ({ data }) => {
     await requireOwner();
-    await revokePublication(id);
-    schedulePublicationSync(id);
+    if (
+      typeof data?.id !== "string" ||
+      (data.destination !== undefined && !PUBLICATION_DESTINATIONS.includes(data.destination))
+    ) {
+      throw new Error("Choose a publication destination.");
+    }
+    await revokePublication(data.id, data.destination);
+    schedulePublicationSync(data.id);
     return { ok: true };
   });
 

@@ -1,8 +1,5 @@
 import { env } from "cloudflare:workers";
-import { eq, sql } from "drizzle-orm";
-import type { PublicationSettings } from "../lib/diary";
-import { getDb } from "./db";
-import { publications } from "./schema";
+import type { PublicationDestination, PublicationSettings } from "../lib/diary";
 
 export function parsePublicationInput(input: unknown) {
   const data = input as
@@ -54,27 +51,49 @@ export async function approvePublication(input: ReturnType<typeof parsePublicati
       agent = excluded.agent,
       snapshot = excluded.snapshot,
       published_at = excluded.published_at
+    WHERE publications.snapshot IS NULL
+      OR publications.draft_version <> excluded.draft_version
+      OR publications.diary_slug IS NOT excluded.diary_slug
+      OR publications.portfolio <> excluded.portfolio
+      OR publications.agent <> excluded.agent
     RETURNING revision
   `)
     .bind(+input.diary, +input.portfolio, +input.agent, Date.now(), input.id, input.draftVersion)
     .first<{ revision: number }>();
-  if (!result)
+  if (result) return result;
+  const unchanged = await env.DIARY_DB.prepare(`
+    SELECT p.revision FROM publications AS p JOIN entries AS e ON e.id = p.entry_id
+    WHERE p.entry_id = ?1 AND p.draft_version = ?2 AND e.draft_version = ?2
+      AND p.snapshot IS NOT NULL AND (p.diary_slug IS NOT NULL) = ?3
+      AND p.portfolio = ?4 AND p.agent = ?5
+  `)
+    .bind(input.id, input.draftVersion, +input.diary, +input.portfolio, +input.agent)
+    .first<{ revision: number }>();
+  if (!unchanged)
     throw new Error("The draft changed. Reopen the editor and review the latest version.");
-  return result;
+  return unchanged;
 }
 
-export async function revokePublication(id: string) {
-  await getDb()
-    .update(publications)
-    .set({
-      revision: sql`${publications.revision} + 1`,
-      diarySlug: null,
-      portfolio: false,
-      agent: false,
-      snapshot: null,
-      publishedAt: Date.now(),
-    })
-    .where(eq(publications.entryId, id))
+export async function revokePublication(id: string, destination?: PublicationDestination) {
+  await env.DIARY_DB.prepare(`
+    UPDATE publications SET
+      revision = revision + 1,
+      diary_slug = CASE WHEN ?1 THEN NULL ELSE diary_slug END,
+      portfolio = CASE WHEN ?2 THEN 0 ELSE portfolio END,
+      agent = CASE WHEN ?3 THEN 0 ELSE agent END,
+      snapshot = CASE
+        WHEN (NOT ?1 AND diary_slug IS NOT NULL) OR (NOT ?2 AND portfolio) OR (NOT ?3 AND agent)
+        THEN snapshot ELSE NULL END,
+      published_at = ?4
+    WHERE entry_id = ?5 AND ((?1 AND diary_slug IS NOT NULL) OR (?2 AND portfolio) OR (?3 AND agent))
+  `)
+    .bind(
+      Number(!destination || destination === "diary"),
+      Number(!destination || destination === "portfolio"),
+      Number(!destination || destination === "agent"),
+      Date.now(),
+      id,
+    )
     .run();
 }
 

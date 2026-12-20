@@ -8,7 +8,14 @@ import {
   updateEntry,
   uploadPhoto,
 } from "../diary.functions";
-import { type DiaryEntry, type DiaryLink, LIMITS, slugify } from "../lib/diary";
+import {
+  type DiaryEntry,
+  type DiaryLink,
+  LIMITS,
+  PUBLICATION_DESTINATIONS,
+  type PublicationDestination,
+  slugify,
+} from "../lib/diary";
 import { preparePhoto } from "../lib/photo-prep";
 import { CloseIcon } from "./icons";
 
@@ -144,17 +151,25 @@ export default function EntryEditor({
     }
   };
 
-  const updatePublication = async (publish: boolean) => {
+  const updatePublication = async (action: "publish" | "all" | PublicationDestination) => {
     if (!entryId || !draftVersion) return;
     setBusy(true);
     setError(null);
     try {
-      if (publish) {
+      if (action === "publish") {
         await publishEntry({ data: { id: entryId, draftVersion, ...distribution } });
         setPublication({ ...distribution, draftVersion, synchronizedAt: null });
       } else {
-        await unpublishEntry({ data: entryId });
-        setPublication(null);
+        const destination = action === "all" ? undefined : action;
+        await unpublishEntry({ data: { id: entryId, destination } });
+        if (destination && publication) {
+          const updated = { ...publication, [destination]: false, synchronizedAt: null };
+          setPublication(PUBLICATION_DESTINATIONS.some((key) => updated[key]) ? updated : null);
+          setDistribution({ ...distribution, [destination]: false });
+        } else {
+          setPublication(null);
+          setDistribution({ diary: false, portfolio: false, agent: false });
+        }
       }
       await onPhotosChanged();
     } catch (publicationError) {
@@ -346,7 +361,7 @@ export default function EntryEditor({
               </p>
             ) : null}
             <div className="mt-2 flex flex-wrap gap-4">
-              {(["diary", "portfolio", "agent"] as const).map((destination) => (
+              {PUBLICATION_DESTINATIONS.map((destination) => (
                 <label className="font-story text-ink" key={destination}>
                   <input
                     className="mr-1"
@@ -369,7 +384,7 @@ export default function EntryEditor({
                   files.length > 0 ||
                   !Object.values(distribution).some(Boolean)
                 }
-                onClick={() => void updatePublication(true)}
+                onClick={() => void updatePublication("publish")}
               >
                 Publish saved revision
               </button>
@@ -378,11 +393,24 @@ export default function EntryEditor({
                   Retry synchronization
                 </button>
               ) : null}
+              {publication && PUBLICATION_DESTINATIONS.filter((key) => publication[key]).length > 1
+                ? PUBLICATION_DESTINATIONS.filter((key) => publication[key]).map((destination) => (
+                    <button
+                      key={destination}
+                      type="button"
+                      className="quiet-button"
+                      onClick={() => void updatePublication(destination)}
+                    >
+                      Revoke{" "}
+                      {{ diary: "Diary", portfolio: "Portfolio", agent: "Agent" }[destination]}
+                    </button>
+                  ))
+                : null}
               {publication ? (
                 <button
                   type="button"
                   className="quiet-button"
-                  onClick={() => void updatePublication(false)}
+                  onClick={() => void updatePublication("all")}
                 >
                   Revoke all publication
                 </button>

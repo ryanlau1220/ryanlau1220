@@ -132,7 +132,7 @@ test("the owner writes a page with a photo, and its location data is stripped", 
 
   const knowledgePath = `/knowledge/${photoPath.split("/")[3]}.md`;
   expect(await status(knowledgePath)).toBe(404);
-  await publishSavedPage();
+  await publishSavedPage(true);
   await expect.poll(() => status(knowledgePath)).toBe(200);
   const concept = await visit(knowledgePath);
   expect(concept.body.toString()).toContain('type: "DiaryEntry"');
@@ -151,12 +151,18 @@ test("the owner writes a page with a photo, and its location data is stripped", 
   expect((await visit("/rss.xml")).body.toString()).toContain(`/${SLUG}</link>`);
 });
 
-async function publishSavedPage() {
+async function publishSavedPage(includeAgent = false) {
   await page.getByRole("button", { name: "Edit page" }).click();
   const editor = page.getByRole("dialog", { name: "Edit this page" });
   await editor.getByLabel("Public Diary").check();
+  if (includeAgent) await editor.getByLabel("Agent", { exact: true }).check();
   await editor.getByRole("button", { name: "Publish saved revision" }).click();
   await expect(editor.getByText("The saved revision is approved.")).toBeVisible();
+  if (includeAgent) {
+    await editor.getByRole("button", { name: "Revoke Agent" }).click();
+    await expect(editor.getByLabel("Agent", { exact: true })).not.toBeChecked();
+    expect(await status(`/${SLUG}`)).toBe(200);
+  }
   await editor.getByRole("button", { name: "Close the editor" }).click();
 }
 
