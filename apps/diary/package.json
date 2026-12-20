@@ -10,6 +10,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run --config tests/vitest.config.ts",
+    "eval:photos": "node evals/photo-review.mjs",
     "test:knowledge": "node --test tests/knowledge.integration.mjs",
     "test:e2e": "pnpm run build && playwright test",
     "typecheck": "tsc --noEmit",

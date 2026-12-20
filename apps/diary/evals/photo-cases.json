@@ -1,0 +1,31 @@
+[
+  {
+    "id": "workshop-slide",
+    "font": "DejaVuSans.ttf",
+    "lines": [
+      "Projection Workshop",
+      "Persist an outbox with the publication.",
+      "Deduplicate repeated events.",
+      "Discard stale revisions."
+    ]
+  },
+  {
+    "id": "technical-measurement",
+    "font": "DejaVuSansMono.ttf",
+    "lines": [
+      "Internal simulation",
+      "Ledger writes 24",
+      "Duplicate events 3",
+      "Reconciliation window 15 min"
+    ]
+  },
+  {
+    "id": "italic-notes",
+    "font": "DejaVuSans-Oblique.ttf",
+    "lines": [
+      "Workshop notes",
+      "A retry should preserve the source.",
+      "Keep approval separate from editing."
+    ]
+  }
+]

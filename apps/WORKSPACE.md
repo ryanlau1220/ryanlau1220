@@ -37,3 +37,5 @@ pnpm --filter diary-app exec wrangler r2 bucket create ryanlau-benchmarks
 ```
 
 The Docs Worker exposes validated summaries from the public-report prefix. The run archive remains in the private bucket. A failed evaluation retains its run metadata and appears in the history table.
+
+The weekly benchmark run evaluates the offline dataset. Set `RUN_CLOUD_BENCHMARKS=true` and configure the repository secrets `BENCHMARK_CLOUDFLARE_API_TOKEN` and `BENCHMARK_CLOUDFLARE_ACCOUNT_ID` to also evaluate live read-only Workers AI and Vectorize paths. The live checks consume the account's inference and query quotas.
