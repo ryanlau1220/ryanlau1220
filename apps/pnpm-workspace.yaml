@@ -2,6 +2,7 @@ packages:
   - "portfolio"
   - "diary"
   - "agent"
+  - "agent/poc/pi"
   - "docs"
   - "packages/*"
 

@@ -1,0 +1,19 @@
+{
+  "name": "agent-pi-poc",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "poc:bundle": "wrangler deploy --config wrangler.jsonc --dry-run --outdir dist",
+    "poc:measure": "node measure.mjs",
+    "poc:dev": "wrangler dev --config wrangler.jsonc --port 3302 --ip 127.0.0.1"
+  },
+  "dependencies": {
+    "@earendil-works/pi-agent-core": "1.10.0",
+    "@earendil-works/pi-ai": "1.10.0",
+    "@earendil-works/pi-schema": "1.10.0",
+    "agents": "0.36.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.0"
+  }
+}
