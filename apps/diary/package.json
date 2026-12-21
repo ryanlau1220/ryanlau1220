@@ -19,8 +19,8 @@
     "seed:remote": "node scripts/seed.mjs --remote"
   },
   "dependencies": {
-    "@cf-wasm/og": "^0.5.0",
-    "@cloudflare/vite-plugin": "^1.72.1",
+    "@cf-wasm/og": "^0.7.0",
+    "@cloudflare/vite-plugin": "^1.72.2",
     "@fontsource/caveat": "^5.3.1",
     "@fontsource/im-fell-english": "^5.3.1",
     "@react-three/drei": "^10.7.9",
@@ -29,7 +29,7 @@
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-router": "1.171.0",
     "@tanstack/react-start": "1.170.1",
-    "better-auth": "^1.7.29",
+    "better-auth": "^1.7.30",
     "drizzle-orm": "^0.45.4",
     "gsap": "^3.15.1",
     "react": "^19.3.1",
@@ -38,7 +38,7 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.0",
     "@tanstack/router-plugin": "1.170.1",
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.3",
@@ -47,8 +47,8 @@
     "@vitejs/plugin-react": "^6.3.1",
     "drizzle-kit": "^0.31.11",
     "typescript": "^7.0.2",
-    "vite": "^8.4.1",
+    "vite": "^8.4.2",
     "vitest": "^5.1.2",
-    "wrangler": "^4.171.0"
+    "wrangler": "^4.173.1"
   }
 }
