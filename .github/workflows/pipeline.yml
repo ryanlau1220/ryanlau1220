@@ -224,6 +224,23 @@ jobs:
           if-no-files-found: ignore
           overwrite: true
 
+      - name: Generate workspace dependency inventory
+        id: sbom
+        if: github.event_name == 'schedule'
+        timeout-minutes: 4
+        run: bash benchmarks/sbom.sh
+
+      - name: Upload workspace dependency inventory
+        if: steps.sbom.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: workspace-sbom-${{ github.sha }}
+          path: |
+            apps/benchmark-results/workspace.cdx.json
+            apps/benchmark-results/workspace-sbom-commit.txt
+          if-no-files-found: error
+          overwrite: true
+
       - name: Run portfolio browser smoke tests
         if: needs.changes.outputs.portfolio == 'true'
         run: pnpm --filter portfolio-app exec playwright test
