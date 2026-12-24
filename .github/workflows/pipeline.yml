@@ -51,6 +51,8 @@ jobs:
               - "apps/turbo.json"
               - "apps/biome.json"
               - ".github/workflows/pipeline.yml"
+              - ".github/actions/deploy-worker/**"
+              - ".github/scripts/**"
             portfolio:
               - *shared
               - *docs
@@ -109,6 +111,9 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Verify selective deployment planning
+        run: node --test ../.github/scripts/deployment-plan.test.mjs
 
       # The agent's type-check, tests and build extract its sources from the resume PDF.
       - name: Install Poppler
