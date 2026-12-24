@@ -120,11 +120,24 @@ const prompts = [
   "Which projects use TypeScript?",
 ];
 const storageKey = "ryan-agent-session-v1";
+function restorableMessages(messages: Message[]) {
+  const usesDiary = (message: Message | undefined) => {
+    const detail = message?.detail;
+    return (
+      detail &&
+      [...detail.evidence, ...detail.citations].some(({ url }) => url.startsWith("/api/sources/diary/"))
+    );
+  };
+  return messages.filter((message, index) =>
+    message.role === "assistant" ? !usesDiary(message) : !usesDiary(messages[index + 1]),
+  );
+}
+
 function readMessages(): Message[] {
   try {
     const data: unknown = JSON.parse(sessionStorage.getItem(storageKey) ?? "[]");
     // Stored data can be stale or edited, and rendering malformed entries would crash the app.
-    return Array.isArray(data) ? data.filter(isMessage) : [];
+    return Array.isArray(data) ? restorableMessages(data.filter(isMessage)) : [];
   } catch {
     return [];
   }
@@ -166,7 +179,7 @@ function App() {
   }, []);
   useEffect(() => {
     try {
-      sessionStorage.setItem(storageKey, JSON.stringify(messages));
+      sessionStorage.setItem(storageKey, JSON.stringify(restorableMessages(messages)));
     } catch {
       /* Browser storage is optional. */
     }
@@ -506,17 +519,17 @@ function App() {
                   <div>
                     <strong>Privacy &amp; sources</strong>
                     <p>
-                      Chat stays in this browser tab for this session. Questions and relevant public
-                      sources are sent to Cloudflare Workers AI to write each answer; this site does
-                      not keep them.
+                      Chat stays in this browser tab for this session. Answers that use Diary
+                      sources disappear when you reload. Questions and relevant evidence may be sent
+                      to Cloudflare Workers AI to write a reply.
                     </p>
                     <p>
                       Cloudflare Turnstile checks your browser for automated abuse, and your network
                       address is used briefly to limit how quickly questions can be sent.
                     </p>
                     <p>
-                      Answers use the approved resume and repository documents. Check citations for
-                      supporting evidence.
+                      Answers use the approved resume, repository documents, and Diary entries.
+                      Check citations for supporting evidence.
                     </p>
                   </div>
                 </details>

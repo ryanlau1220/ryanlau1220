@@ -28,6 +28,28 @@ const answer = {
 };
 const sse = `event: status\ndata: ${JSON.stringify(event)}\n\nevent: result\ndata: ${JSON.stringify(answer)}\n\n`;
 
+test("keeps a Diary-backed turn out of reloadable browser storage", async ({ page }) => {
+  await mockVerification(page);
+  const diary = {
+    ...source,
+    url: "/api/sources/diary/22222222-2222-4222-8222-222222222222/1",
+    content: "A revocable Diary passage.",
+  };
+  const snapshot = { ...answer, evidence: [source, diary] };
+  await page.route("**/api/ag-ui", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(snapshot) }),
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: /What did Ryan do at First Pavilion/ }).click();
+  await expect(page.getByText(answer.answer)).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => sessionStorage.getItem("ryan-agent-session-v1")))
+    .toBe("[]");
+  await page.reload();
+  await expect(page.getByRole("heading", { name: /Hello World/ })).toBeVisible();
+  await expect(page.getByText(answer.answer)).toHaveCount(0);
+});
+
 test("renders an A2UI response and sends its follow-up action", async ({ page }) => {
   await page.addInitScript(() => {
     (window as unknown as { cspViolations: string[] }).cspViolations = [];
