@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { type AgentKnowledgeService, isPublicationRef } from "@ryanlau/knowledge";
+import { readApprovedKnowledge, searchApprovedKnowledge } from "@ryanlau/knowledge/tools";
 import { type Evidence, searchTerms } from "../evidence";
 
 export const DIARY_SOURCE_PATH = "/api/sources/diary/";
@@ -17,7 +18,7 @@ export async function retrieveDiaryEvidence(
   ].slice(0, 8);
   if (!words.length) return [];
   try {
-    const sources = await service.searchAgentKnowledge(words, embedding);
+    const sources = await searchApprovedKnowledge(service, words, embedding);
     return sources.slice(0, 2).map((source) => {
       const content = source.body.slice(0, 2200);
       return {
@@ -63,7 +64,7 @@ export async function handleDiaryCitation(
   const ref = { id, revision: Number(version) };
   if (!rest.length && version === String(ref.revision) && isPublicationRef(ref)) {
     try {
-      const source = await service?.getAgentSource(ref);
+      const source = service && (await readApprovedKnowledge(service, ref));
       if (source) return new Response(`${source.title}\n\n${source.body}\n`, { headers });
     } catch {
       return new Response("Source temporarily unavailable.", { status: 503, headers });

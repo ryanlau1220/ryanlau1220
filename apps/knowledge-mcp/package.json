@@ -1,0 +1,19 @@
+{
+  "name": "knowledge-mcp",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "wrangler deploy --config wrangler.jsonc --dry-run --outdir dist",
+    "dev:mcp": "wrangler dev --config wrangler.jsonc --local --ip 127.0.0.1 --port 3314",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.5.0",
+    "@ryanlau/knowledge": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "wrangler": "^4.171.0"
+  }
+}

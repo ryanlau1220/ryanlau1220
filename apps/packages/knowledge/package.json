@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./index.ts",
-    "./embeddings": "./embeddings.ts"
+    "./embeddings": "./embeddings.ts",
+    "./tools": "./tools.ts"
   }
 }

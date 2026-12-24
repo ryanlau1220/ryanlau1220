@@ -9,6 +9,7 @@ import {
   type PublicationRef,
 } from "@ryanlau/knowledge";
 import { DIARY_PASSAGE_LENGTH, isEmbedding } from "@ryanlau/knowledge/embeddings";
+import { normalizeKnowledgeTerms } from "@ryanlau/knowledge/tools";
 import type { DiaryEntry } from "../lib/diary";
 import { formatKnowledgeBody, OKF_VERSION } from "./okf";
 import { vectorPublicationRef } from "./vector-sync";
@@ -71,14 +72,7 @@ export class PortfolioKnowledge extends WorkerEntrypoint implements PortfolioKno
 export class AgentKnowledge extends WorkerEntrypoint implements AgentKnowledgeService {
   async searchAgentKnowledge(terms: string[], embedding?: number[]) {
     if (!Array.isArray(terms)) return [];
-    const tokens = [
-      ...new Set(
-        terms
-          .slice(0, 8)
-          .filter((token) => typeof token === "string" && /^[\p{L}\p{N}+#.-]{2,40}$/u.test(token))
-          .map((token) => token.toLowerCase()),
-      ),
-    ];
+    const tokens = normalizeKnowledgeTerms(terms);
     if (!tokens.length) return [];
     const query = tokens.map((token) => `"${token}"`).join(" OR ");
     const [keyword, semantic] = await Promise.all([

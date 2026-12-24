@@ -99,8 +99,23 @@ test("the built Workers enforce independent publication flags and immediate revo
     { binding: "AI", service: "knowledge-fixture", entrypoint: "EmbeddingFixture" },
     { binding: "DIARY_VECTOR", service: "knowledge-fixture", entrypoint: "VectorFixture" },
   ];
+  const mcp = JSON.parse(await readFile(resolve(root, "knowledge-mcp/wrangler.jsonc"), "utf8"));
   const server = createTestHarness({
-    workers: [diaryWorker, portfolioWorker, agentWorker, fixture],
+    workers: [
+      diaryWorker,
+      portfolioWorker,
+      agentWorker,
+      fixture,
+      {
+        config: {
+          name: mcp.name,
+          compatibility_date: mcp.compatibility_date,
+          compatibility_flags: mcp.compatibility_flags,
+          services: mcp.services,
+          main: resolve(root, "knowledge-mcp/dist/worker.js"),
+        },
+      },
+    ],
   });
 
   try {
@@ -108,6 +123,32 @@ test("the built Workers enforce independent publication flags and immediate revo
     const diary = server.getWorker("diary");
     const portfolio = server.getWorker("portfolio");
     const agent = server.getWorker("agent");
+    const knowledgeMcp = server.getWorker(mcp.name);
+    const mcpRequest = (method, params, headers = {}) =>
+      knowledgeMcp.fetch("/mcp", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+          "MCP-Protocol-Version": "2025-11-25",
+          ...headers,
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+      });
+    const mcpResult = async (method, params) => {
+      const response = await mcpRequest(method, params);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("Cache-Control"), "no-store");
+      if (response.headers.get("content-type").includes("text/event-stream")) {
+        const payload = (await response.text())
+          .split("\n")
+          .find((line) => line.startsWith("data:"));
+        assert.ok(payload);
+        return JSON.parse(payload.slice(5)).result;
+      }
+      return (await response.json()).result;
+    };
+    const mcpTool = (name, args) => mcpResult("tools/call", { name, arguments: args });
     const { DIARY_DB: db, PHOTOS: bucket } = await diary.getEnv();
     await migrate(db);
     const vectorApi = server.getWorker("knowledge-fixture");
@@ -142,6 +183,27 @@ test("the built Workers enforce independent publication flags and immediate revo
       .run();
     await db.prepare("DELETE FROM photos WHERE id = ?").bind(photoId).run();
     await diary.scheduled({ cron: "*/5 * * * *" });
+
+    const tools = await mcpResult("tools/list", {});
+    assert.deepEqual(tools.tools.map(({ name }) => name).sort(), [
+      "read_approved_diary",
+      "search_approved_diary",
+    ]);
+    assert.ok(tools.tools.every(({ annotations }) => annotations.readOnlyHint));
+    assert.equal(
+      (await mcpRequest("tools/list", {}, { Origin: "https://cross-site.example" })).status,
+      403,
+    );
+    const searchTool = (query) => mcpTool("search_approved_diary", { query });
+    const readTool = (id, revision = 1) => mcpTool("read_approved_diary", { id, revision });
+    assert.deepEqual(
+      (await searchTool("Approved")).structuredContent.sources.map(({ id }) => id),
+      [agentId],
+    );
+    assert.match((await readTool(agentId)).structuredContent.source.body, /Agent Approved Only/);
+    for (const id of [diaryId, portfolioId, draftId]) {
+      assert.equal((await readTool(id)).structuredContent.source, null);
+    }
 
     assert.equal((await diary.fetch(`/photos/${objectKey}`)).status, 200);
     assert.ok(await bucket.head(objectKey));
@@ -235,6 +297,8 @@ test("the built Workers enforce independent publication flags and immediate revo
     assert.doesNotMatch(await (await portfolio.fetch("/")).text(), /Portfolio Approved Only/);
     assert.deepEqual(await semanticMatches(), []);
     assert.deepEqual(await keywordMatches(), []);
+    assert.equal((await readTool(agentId, 3)).structuredContent.source, null);
+    assert.deepEqual((await searchTool("Approved")).structuredContent.sources, []);
     await db.prepare("UPDATE knowledge_vectors SET next_attempt_at = 0").run();
     await diary.scheduled({ cron: "*/5 * * * *" });
     assert.equal(
