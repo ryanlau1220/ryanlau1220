@@ -125,7 +125,9 @@ function restorableMessages(messages: Message[]) {
     const detail = message?.detail;
     return (
       detail &&
-      [...detail.evidence, ...detail.citations].some(({ url }) => url.startsWith("/api/sources/diary/"))
+      [...detail.evidence, ...detail.citations].some(({ url }) =>
+        url.startsWith("/api/sources/diary/"),
+      )
     );
   };
   return messages.filter((message, index) =>
