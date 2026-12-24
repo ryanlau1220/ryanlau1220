@@ -117,7 +117,7 @@ const rightTabs = [
 const prompts = [
   "Who is Ryan and what does he focus on?",
   "What did Ryan do at First Pavilion?",
-  "How are the portfolio and diary deployed?",
+  "Which projects use TypeScript?",
 ];
 const storageKey = "ryan-agent-session-v1";
 function readMessages(): Message[] {

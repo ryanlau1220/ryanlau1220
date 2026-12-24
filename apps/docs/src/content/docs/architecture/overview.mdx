@@ -26,3 +26,5 @@ The publication record and its outbox are written in the same D1 transaction. De
 Portfolio reads a bounded set of approved notes through a Portfolio-specific service binding. Agent searches its own approved Diary revisions through a separate binding. Agent citation URLs identify the source revision and recheck authorization on each request. Before returning an answer, Agent revalidates each Diary source used for that answer.
 
 Portfolio and Agent share the existing public project catalogue. Exact project descriptions, pinned lists, and counts for public Portfolio categories come directly from that catalogue and cite the Portfolio. Broader questions use evidence retrieval. Counts describe the published catalogue and do not infer completion or cover unpublished work.
+
+Agent also uses the relationship logic behind Portfolio’s skills visualization for exact technology searches and project comparisons. It presents the relationships as an accessible answer card with follow-up buttons. Technologies inherited from a linked event describe an association with that project.

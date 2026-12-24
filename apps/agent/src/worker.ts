@@ -345,9 +345,9 @@ async function answer(
       "catalog" in result ? "Structured Portfolio catalogue" : describeRetrieval(result),
   );
   if ("catalog" in retrieval && retrieval.catalog) {
-    const { answer, source } = retrieval.catalog;
+    const { answer, source, followUps } = retrieval.catalog;
     const { id, title, section, url } = source;
-    const a2ui = await step(INTERFACE, () => createAnswerSurface(answer, [], "card"));
+    const a2ui = await step(INTERFACE, () => createAnswerSurface(answer, followUps, "card"));
     return json({
       answer,
       a2ui,

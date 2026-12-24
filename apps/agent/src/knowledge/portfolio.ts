@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { PROJECTS } from "@ryanlau/portfolio-catalog";
 import type { Evidence } from "../evidence";
+import { lookupRelationships } from "./relationships";
 
 const COUNT =
   /^how many (?:(open[- ]source|hackathon|internship|coursework|pinned|featured) )?projects (.+)$/i;
@@ -12,17 +13,21 @@ const DETAILS = /^(?:tell me about|what is|what was|describe) (.+)$/i;
 
 export function lookupPortfolio(
   question: string,
-): { answer: string; source: Evidence } | undefined {
+): { answer: string; source: Evidence; followUps?: string[] } | undefined {
   const query = question.trim().replace(/\s+/g, " ").replace(/\?$/, "");
   const count = COUNT.exec(query);
   if (count && !COUNT_SCOPE.test(count[2])) return;
   const pinned = PINNED.test(query);
+  const relationship = lookupRelationships(query);
   let section = "Projects";
   let id: string;
   let content: string;
   let answer: string;
 
-  if (count || pinned) {
+  if (relationship) {
+    ({ id, section, answer } = relationship);
+    content = answer;
+  } else if (count || pinned) {
     const category = count?.[1]?.toLowerCase().replace("open source", "open-source");
     const pinnedOnly = pinned || category === "featured" || category === "pinned";
     id = `portfolio-projects-${pinnedOnly ? "pinned" : (category ?? "all")}`;
@@ -48,11 +53,12 @@ export function lookupPortfolio(
 
   return {
     answer,
+    followUps: relationship?.followUps,
     source: {
       id,
       title: "Ryan Lau — Portfolio",
       section,
-      url: "https://ryanlau1220.dev/#projects",
+      url: `https://ryanlau1220.dev/#${relationship ? "skills" : "projects"}`,
       content,
       hash: createHash("sha256").update(content).digest("hex").slice(0, 12),
     },

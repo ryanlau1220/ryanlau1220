@@ -1,5 +1,6 @@
 import { PROJECTS } from "@ryanlau/portfolio-catalog";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { isAnswerSurface } from "../src/a2ui";
 import worker, { rateLimitKey } from "../src/worker";
 
 let siteverify: ReturnType<typeof vi.fn>;
@@ -88,6 +89,19 @@ describe("chat endpoint", () => {
     const question = "How many projects from the resume use PostgreSQL?";
     await worker.fetch(request([{ role: "user", content: question }]), env);
     expect(modelCalls(env.AI.run)).toHaveLength(1);
+  });
+
+  it.each([
+    ["Which projects use TypeScript?", "AntiBocor"],
+    ["Compare the tech stacks of AntiBocor and SirenZero", "**Shared:**"],
+  ])("shows verified project relationships with A2UI follow-ups (%s)", async (content, match) => {
+    const env = environment({});
+    const body = await (await worker.fetch(request([{ role: "user", content }]), env)).json();
+    expect(body.answer).toContain(match);
+    expect(body.citations[0].url).toBe("https://ryanlau1220.dev/#skills");
+    expect(isAnswerSurface(body.a2ui, body.answer)).toBe(true);
+    expect(JSON.stringify(body.a2ui)).toContain("Tell me about AntiBocor");
+    expect(env.AI.run).not.toHaveBeenCalled();
   });
 
   it("streams measured progress before the final validated answer", async () => {
