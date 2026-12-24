@@ -1,4 +1,18 @@
 <figure>
+  <figcaption>System context</figcaption>
+  <pre class="mermaid" aria-label="System context and external dependencies">
+flowchart LR
+    owner["Ryan · knowledge owner"] -->|Writes and approves| system["Personal digital ecosystem"]
+    visitors["Visitors · readers and recruiters"] -->|Explore public work and ask questions| system
+    system -->|Owner sign-in| github["GitHub"]
+    system -->|Visitor verification| turnstile["Cloudflare Turnstile"]
+    system -->|Inference on eligible input| ai["Cloudflare Workers AI"]
+    source["GitHub Actions"] -->|Builds, validates, and records measurements| system
+  </pre>
+</figure>
+
+<figure>
+  <figcaption>Application and storage boundaries</figcaption>
   <pre class="mermaid" aria-label="Diary publication boundaries">
 flowchart LR
     owner["Owner"] -->|Authenticate and approve| diary["Diary Worker"]
