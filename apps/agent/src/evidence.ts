@@ -9,11 +9,61 @@ const stop = new Set(
     " ",
   ),
 );
-export const searchTerms = (s: string) =>
-  s
-    .toLowerCase()
-    .match(/[a-z0-9][a-z0-9+.#-]*/g)
-    ?.filter((x) => x.length > 1 && !stop.has(x)) ?? [];
+function lexicalTokens(text: string) {
+  return (
+    text
+      .toLowerCase()
+      .replace(/[’']s\b/g, "")
+      .match(/[\p{L}\p{N}][\p{L}\p{N}+#.-]*/gu)
+      ?.map((term) => term.replace(/[.-]+$/, ""))
+      .filter((term) => term.length > 1) ?? []
+  );
+}
+
+const relatedWords: Record<string, string> = {
+  school: "education",
+  schools: "education",
+  qualification: "education",
+  qualifications: "education",
+  kelulusan: "education",
+  gpa: "cgpa",
+  awards: "achievements",
+  competitions: "achievements",
+  competition: "achievements",
+  hackathons: "hackathon",
+  universities: "university",
+  companies: "company",
+  intern: "internship",
+  internships: "internship",
+  educational: "education",
+  graduated: "graduate",
+  deployed: "deploy",
+  deployment: "deploy",
+  deploying: "deploy",
+  deployments: "deploy",
+  photos: "photo",
+  frameworks: "framework",
+};
+
+function canonical(term: string) {
+  return Object.hasOwn(relatedWords, term) ? relatedWords[term] : term;
+}
+
+export const searchTerms = (text: string) => lexicalTokens(text).filter((term) => !stop.has(term));
+
+const lexicalCorpus = documents.map((doc) => ({
+  doc,
+  text: `${doc.title} ${doc.section} ${doc.content}`.toLowerCase(),
+  heading: new Set(lexicalTokens(doc.section).map(canonical)),
+  body: new Set(lexicalTokens(doc.content).map(canonical)),
+}));
+
+const documentFrequency = new Map<string, number>();
+for (const { heading, body } of lexicalCorpus) {
+  for (const word of new Set([...heading, ...body])) {
+    documentFrequency.set(word, (documentFrequency.get(word) ?? 0) + 1);
+  }
+}
 
 export function retrieve(question: string, priorQuestion = ""): Evidence[] {
   const query = searchTerms(question);
@@ -33,10 +83,21 @@ export function retrieve(question: string, priorQuestion = ""): Evidence[] {
   const identity = /\b(who is ryan|who am i|about ryan|ryan.s background|introduce ryan)\b/i.test(
     question,
   );
-  const ranked = documents
-    .map((doc) => {
-      const body = `${doc.title} ${doc.section} ${doc.content}`.toLowerCase();
-      const score = words.reduce((n, word) => n + (body.includes(word) ? 1 : 0), 0);
+  const terms = new Map<string, { original: string; weight: number }>();
+  for (const original of words) {
+    const token = canonical(original);
+    const count = documentFrequency.get(token) ?? 0;
+    const weight = Math.log1p((lexicalCorpus.length - count + 0.5) / (count + 0.5));
+    if (!terms.has(token)) terms.set(token, { original, weight });
+  }
+  const ranked = lexicalCorpus
+    .map(({ doc, heading, body, text }) => {
+      let score = 0;
+      for (const [token, { original, weight }] of terms) {
+        if (heading.has(token)) score += 2 * weight;
+        else if (body.has(token)) score += weight;
+        else if (original.length > 2 && text.includes(original)) score += 0.25;
+      }
       return { doc, score };
     })
     .filter((item) => item.score > 0)
