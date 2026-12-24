@@ -9,6 +9,7 @@
         <th scope="col">Commit</th>
         <th scope="col">Dataset</th>
         <th scope="col">Recall@5</th>
+        <th scope="col">Change vs. previous</th>
       </tr>
     </thead>
     <tbody></tbody>
@@ -31,6 +32,10 @@
 
   use([CanvasRenderer, GridComponent, LineChart, TooltipComponent]);
   const number = new Intl.NumberFormat("en", { style: "percent", maximumFractionDigits: 1 });
+  const signed = new Intl.NumberFormat("en", {
+    maximumFractionDigits: 1,
+    signDisplay: "exceptZero",
+  });
   const date = new Intl.DateTimeFormat("en", {
     dateStyle: "medium",
     timeZone: "UTC",
@@ -60,7 +65,7 @@
 
         status.textContent = records.length ? "" : "No benchmark runs have been published yet.";
         table.hidden = records.length === 0;
-        const rows = records.map(({ run, recallHits, answerable, datasetSha256 }) => {
+        const rows = records.map(({ run, recallHits, answerable, datasetSha256 }, index) => {
           const row = document.createElement("tr");
           row.insertCell().textContent = date.format(new Date(run.timestamp));
           const link = document.createElement("a");
@@ -72,13 +77,25 @@
             recallHits && answerable
               ? `${recallHits[5]}/${answerable} (${number.format(recallHits[5] / answerable)})`
               : "Run failed";
+          const previous = records.slice(index + 1).find((candidate) =>
+            candidate.status === "passed" &&
+            candidate.datasetSha256 === datasetSha256 &&
+            candidate.run.environment === run.environment
+          );
+          const previousHits = previous?.recallHits;
+          const previousTotal = previous?.answerable;
+          row.insertCell().textContent =
+            recallHits && answerable && previousHits && previousTotal
+              ? `${signed.format(100 * (recallHits[5] / answerable - previousHits[5] / previousTotal))} pp`
+              : "—";
           return row;
         });
         table.tBodies[0]?.replaceChildren(...rows);
 
-        const dataset = records.find(({ datasetSha256 }) => datasetSha256)?.datasetSha256;
+        const latest = records.find(({ status }) => status === "passed");
         const points = records.flatMap(({ run, recallHits, answerable, datasetSha256 }) =>
-          recallHits && answerable && datasetSha256 === dataset
+          recallHits && answerable && latest &&
+            datasetSha256 === latest.datasetSha256 && run.environment === latest.run.environment
             ? [[run.timestamp, 100 * recallHits[5] / answerable]]
             : [],
         ).reverse();
