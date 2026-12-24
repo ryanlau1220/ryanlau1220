@@ -119,7 +119,26 @@ jobs:
         run: pnpm run check
 
       - name: Verify cross-app knowledge authorization
-        run: pnpm --filter diary-app test:knowledge
+        id: knowledge
+        env:
+          DIARY_MEASURE_PUBLICATION: ${{ github.event_name == 'schedule' && '1' || '0' }}
+        run: |
+          set -o pipefail
+          if [[ "$DIARY_MEASURE_PUBLICATION" == "1" ]]; then
+            mkdir -p benchmark-results
+            pnpm --filter diary-app test:knowledge | tee benchmark-results/diary-publication.txt
+          else
+            pnpm --filter diary-app test:knowledge
+          fi
+
+      - name: Keep local publication measurements
+        if: always() && github.event_name == 'schedule' && (steps.knowledge.outcome == 'success' || steps.knowledge.outcome == 'failure')
+        uses: actions/upload-artifact@v7
+        with:
+          name: diary-publication-lab
+          path: apps/benchmark-results/diary-publication.txt
+          if-no-files-found: error
+          overwrite: true
 
       - name: Record Agent keyword retrieval
         id: retrieval

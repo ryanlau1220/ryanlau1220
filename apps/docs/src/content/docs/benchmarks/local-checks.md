@@ -35,3 +35,15 @@ Lighthouse 13.9.0 ran three cold mobile-profile navigations per home page agains
 | Documentation | 766 ms |                0 ms | 0.0000 |
 
 From `apps/`, run `pnpm run check`, then `bash benchmarks/lighthouse.sh` on Linux with the Playwright Chromium browser installed. The script serves the built Workers in temporary local state and saves JSON and HTML reports to `benchmark-results/lighthouse/`. The weekly CI run retains those reports as an artifact. Field LCP, INP, and CLS require real-user measurements. [Lighthouse CI configuration](https://googlechrome.github.io/lighthouse-ci/docs/configuration.html)
+
+## Diary publication across consumers
+
+Twenty successive replacements of one synthetic note exercised the built Workers with local D1 and simulated Vectorize. Timers start before the approval-record write. The harness triggers reconciliation immediately, then reads the approved revision through each consumer and checks a unique token for that revision.
+
+| Consumer       |    P50 |    P95 |
+| -------------- | -----: | -----: |
+| Diary OKF      |  99 ms | 106 ms |
+| Portfolio home | 105 ms | 116 ms |
+| Agent citation | 104 ms | 115 ms |
+
+This lab excludes the browser approval flow, scheduled trigger wait, remote inference, and network latency. It measures availability through the citation endpoint rather than completion of an Agent answer. Run `DIARY_MEASURE_PUBLICATION=1 pnpm --filter diary-app test:knowledge` from `apps/` after building. The weekly CI run retains the local report.

@@ -76,6 +76,58 @@ async function addEntry(db, id, title, diary, portfolio, agent) {
   }
 }
 
+async function measurePublication({ diary, portfolio, agent, db }) {
+  const samples = 20;
+  const id = "66666666-6666-4666-8666-666666666666";
+  const durations = { diary: [], portfolio: [], agent: [] };
+  await addEntry(db, id, "Synthetic Publication Timing", true, true, true);
+  const project = () => diary.scheduled({ cron: "*/5 * * * *" });
+  await project();
+  for (let revision = 2; revision <= samples + 1; revision++) {
+    const token = `synthetic-timing-${revision}-done`;
+    const started = performance.now();
+    await db
+      .prepare(`
+        UPDATE publications SET revision = ?, snapshot = json_set(snapshot, '$.takeaways[0]', ?)
+        WHERE entry_id = ?
+      `)
+      .bind(revision, token, id)
+      .run();
+    await project();
+    const reads = {
+      diary: diary.fetch(`/knowledge/${id}.md`),
+      portfolio: portfolio.fetch("/"),
+      agent: agent.fetch(`/api/sources/diary/${id}/${revision}`),
+    };
+    await Promise.all(
+      Object.entries(reads).map(async ([consumer, request]) => {
+        const response = await request;
+        assert.equal(response.status, 200);
+        assert.ok(
+          (await response.text()).includes(token),
+          `${consumer} must serve the new revision`,
+        );
+        durations[consumer].push(performance.now() - started);
+      }),
+    );
+  }
+  const endpoints = Object.fromEntries(
+    Object.entries(durations).map(([name, values]) => {
+      const sorted = values.sort((left, right) => left - right);
+      const nearestRank = (p) => Math.round(sorted[Math.ceil(p * sorted.length) - 1]);
+      return [name, { p50Ms: nearestRank(0.5), p95Ms: nearestRank(0.95) }];
+    }),
+  );
+  console.log(
+    JSON.stringify({
+      schemaVersion: 1,
+      workload: "local synthetic revision write, immediate reconciliation, consumer HTTP read",
+      samples,
+      endpoints,
+    }),
+  );
+}
+
 test("the built Workers enforce independent publication flags and immediate revocation", async () => {
   const [diaryWorker, portfolioWorker, agentWorker] = await Promise.all([
     localWorker("diary/dist/server/wrangler.json"),
@@ -310,6 +362,8 @@ test("the built Workers enforce independent publication flags and immediate revo
       await db.prepare("SELECT count(*) AS total FROM fixture_vectors").first("total"),
       0,
     );
+    if (process.env.DIARY_MEASURE_PUBLICATION === "1")
+      await measurePublication({ diary, portfolio, agent, db });
   } catch (error) {
     server.debug();
     throw error;
