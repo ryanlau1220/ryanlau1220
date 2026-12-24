@@ -65,7 +65,7 @@
 
         status.textContent = records.length ? "" : "No benchmark runs have been published yet.";
         table.hidden = records.length === 0;
-        const rows = records.map(({ run, recallHits, answerable, datasetSha256 }, index) => {
+        const rows = records.map(({ run, recallHits, answerable, datasetSha256, status }, index) => {
           const row = document.createElement("tr");
           row.insertCell().textContent = date.format(new Date(run.timestamp));
           const link = document.createElement("a");
@@ -75,7 +75,7 @@
           row.insertCell().textContent = datasetSha256?.slice(0, 8) ?? "—";
           row.insertCell().textContent =
             recallHits && answerable
-              ? `${recallHits[5]}/${answerable} (${number.format(recallHits[5] / answerable)})`
+              ? `${recallHits[5]}/${answerable} (${number.format(recallHits[5] / answerable)})${status === "regressed" ? " · Gate missed" : ""}`
               : "Run failed";
           const previous = records.slice(index + 1).find((candidate) =>
             candidate.status === "passed" &&

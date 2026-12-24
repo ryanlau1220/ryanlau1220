@@ -205,7 +205,7 @@
         "properties": {
           "schemaVersion": { "const": 1 },
           "benchmark": { "const": "agent-keyword-retrieval" },
-          "status": { "enum": ["passed", "failed"] },
+          "status": { "enum": ["passed", "regressed", "failed"] },
           "run": {
             "type": "object",
             "required": ["id", "commit", "timestamp", "environment"],

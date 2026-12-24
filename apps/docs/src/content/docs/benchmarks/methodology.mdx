@@ -8,7 +8,7 @@ import BenchmarkTrend from "../../../components/BenchmarkTrend.astro";
 
 Record the commit, environment, dataset version, model version when applicable, workload, sample size, and units with every measurement. Compare runs with equivalent inputs and resource limits. Mark unavailable measurements explicitly and describe any manual comparator or synthetic workload.
 
-For retrieval, report Recall@1, Recall@3, and Recall@5 over labelled answerable questions. Record how often unanswerable questions reach inference. Evaluate factual accuracy and citation support separately using manually checked answers.
+For retrieval, report Recall@1, Recall@3, and Recall@5 over labelled answerable questions. A question is counted as a hit when any labelled source appears in the top results. Record how often unanswerable questions retrieve evidence. Evaluate factual accuracy and citation support separately using manually checked answers.
 
 For publication, measure elapsed time from the accepted approval to availability through each authorized consumer. Report P95 with the sample size and distinguish search indexing from authorization. Check draft isolation and revocation against public pages, feeds, metadata, media, and stale search results before public rollout.
 
@@ -36,6 +36,8 @@ On the unchanged 57-question dataset, commit `8db1c32` improved keyword-only Rec
 | Recall@5 | 33/49 | 37/49 |
 
 The dataset SHA-256 for both runs is `dda5cdc31b1cdaf21cf3eaeaa2c18211206c5f15ad91c54cd8bdff75b571339f`. [Ranking change](https://github.com/ryanlau1220/ryanlau1220/commit/8db1c32)
+
+CI requires a matching dataset digest, at least 37 top-five hits, and at most two unanswerable cases with evidence. A regression fails validation and retains its measurements for comparison. Review and update the checked-in floor when intentionally replacing the dataset.
 
 ## Published retrieval history
 

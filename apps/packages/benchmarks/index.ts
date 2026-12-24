@@ -8,7 +8,7 @@ const environments = /^github-actions\/[A-Za-z]+\/v\d+\.\d+\.\d+$/;
 export interface RetrievalRun {
   schemaVersion: 1;
   benchmark: typeof RETRIEVAL_BENCHMARK;
-  status: "passed" | "failed";
+  status: "passed" | "regressed" | "failed";
   run: { id: string; commit: string; timestamp: string; environment: string };
   datasetSha256?: string;
   cases?: number;
@@ -44,7 +44,7 @@ export function sanitizeRetrievalRun(input: unknown): RetrievalRun {
   if (
     value.schemaVersion !== 1 ||
     value.benchmark !== RETRIEVAL_BENCHMARK ||
-    (value.status !== "passed" && value.status !== "failed")
+    (value.status !== "passed" && value.status !== "regressed" && value.status !== "failed")
   ) {
     throw new Error("Unsupported benchmark record");
   }

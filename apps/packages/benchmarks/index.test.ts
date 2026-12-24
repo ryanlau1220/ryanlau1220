@@ -22,6 +22,10 @@ const sample = {
 
 test("publishes the known numeric fields and omits all raw input and extras", () => {
   assert.deepEqual(sanitizeRetrievalRun({ ...sample, transcript: "private data" }), sample);
+  assert.deepEqual(sanitizeRetrievalRun({ ...sample, status: "regressed", raw: "private data" }), {
+    ...sample,
+    status: "regressed",
+  });
   assert.deepEqual(sanitizeRetrievalRun({ ...sample, status: "failed" }), {
     schemaVersion: sample.schemaVersion,
     benchmark: sample.benchmark,

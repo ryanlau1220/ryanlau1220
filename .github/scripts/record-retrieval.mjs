@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { sanitizeRetrievalRun } from "../../apps/packages/benchmarks/index.ts";
 
 const run = {
@@ -13,6 +13,16 @@ try {
   execFileSync("pnpm", ["--filter", "personal-agent", "ingest"], { stdio: "inherit" });
   const raw = JSON.parse(execFileSync(process.execPath, ["agent/evals/retrieval.mjs", "--offline"], { encoding: "utf8" }));
   report = sanitizeRetrievalRun({ ...raw, run, status: "passed" });
+  const floor = JSON.parse(await readFile("agent/evals/retrieval-floor.json", "utf8"));
+  if (
+    report.datasetSha256 !== floor.datasetSha256 ||
+    report.recallHits[5] < floor.minimumTopFiveHits ||
+    report.unanswerableWithEvidence > floor.maximumUnanswerableWithEvidence
+  ) {
+    report.status = "regressed";
+    console.error("Agent keyword evaluation missed its versioned dataset or acceptance floor.");
+    process.exitCode = 1;
+  }
 } catch {
   report = sanitizeRetrievalRun({ schemaVersion: 1, benchmark: "agent-keyword-retrieval", run, status: "failed" });
   console.error("Agent keyword evaluation failed. The run metadata has been preserved.");
