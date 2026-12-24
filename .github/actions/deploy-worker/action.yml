@@ -76,6 +76,12 @@ runs:
         fi
         printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/deployed-$APP.txt"
 
+    - name: Sync Agent's static corpus index
+      if: inputs.app == 'agent' && steps.plan.outputs.deploy == 'true'
+      shell: bash
+      working-directory: apps/agent
+      run: pnpm run index
+
     - name: Record successful deployment
       if: steps.plan.outputs.deploy == 'true'
       uses: actions/upload-artifact@v7
@@ -84,9 +90,3 @@ runs:
         path: ${{ runner.temp }}/deployed-${{ inputs.app }}.txt
         if-no-files-found: error
         overwrite: true
-
-    - name: Sync Agent's static corpus index
-      if: inputs.app == 'agent' && steps.plan.outputs.deploy == 'true'
-      shell: bash
-      working-directory: apps/agent
-      run: pnpm run index
