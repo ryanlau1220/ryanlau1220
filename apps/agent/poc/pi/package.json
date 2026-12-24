@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "poc:bundle": "wrangler deploy --config wrangler.jsonc --dry-run --outdir dist",
+    "poc:test": "pnpm run poc:bundle && node --test proof.test.mjs",
     "poc:measure": "node measure.mjs",
     "poc:dev": "wrangler dev --config wrangler.jsonc --port 3302 --ip 127.0.0.1"
   },

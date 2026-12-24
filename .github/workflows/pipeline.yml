@@ -165,6 +165,10 @@ jobs:
           mkdir -p benchmark-results
           pnpm --filter personal-agent eval:retrieval > benchmark-results/agent-hybrid.txt
 
+      - name: Verify Pi fixture deadlines and recovery
+        if: github.event_name == 'schedule'
+        run: pnpm --filter agent-pi-poc poc:test
+
       - name: Upload hybrid evaluation record
         if: always() && (steps.hybrid.outcome == 'success' || steps.hybrid.outcome == 'failure')
         uses: actions/upload-artifact@v7

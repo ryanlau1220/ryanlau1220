@@ -11,7 +11,7 @@ const modelId = "@cf/google/gemma-4-26b-a4b-it";
 const limit = 512;
 const toolName = "lookup_approved_evidence";
 type AiBinding = Extract<AISettings, { binding: unknown }>["binding"];
-type Env = { AI: AiBinding };
+type Env = { AI: AiBinding; POC_TIMEOUT_MS?: string };
 type Report = {
   answer: string;
   citations: string[];
@@ -184,45 +184,66 @@ export default {
     ) {
       return new Response("Not found", { status: 404 });
     }
+    const origin = request.headers.get("origin");
+    if (origin !== null && origin !== url.origin) {
+      return new Response("Forbidden", { status: 403 });
+    }
     const name = url.searchParams.get("case") ?? "diary";
     const engine = url.searchParams.get("engine") ?? "pi";
     if (!Object.hasOwn(cases, name) || (engine !== "pi" && engine !== "native"))
       return new Response("Invalid fixture", { status: 400 });
     const fixture = cases[name as keyof typeof cases];
+    const configuredTimeout = Number(env.POC_TIMEOUT_MS);
+    const timeout =
+      Number.isInteger(configuredTimeout) && configuredTimeout > 0
+        ? Math.min(configuredTimeout, 35_000)
+        : 35_000;
     const disconnected = new AbortController();
     const signal = AbortSignal.any([
       request.signal,
       disconnected.signal,
-      AbortSignal.timeout(35_000),
+      AbortSignal.timeout(timeout),
     ]);
     const started = performance.now();
     const runId = crypto.randomUUID();
     const stream = new ReadableStream({
-      async start(controller) {
+      start(controller) {
         const encoder = new TextEncoder();
-        const emit: Progress = (type, properties = {}) => {
-          if (!request.signal.aborted && !disconnected.signal.aborted)
-            controller.enqueue(
-              encoder.encode(`data: ${JSON.stringify({ type, ...properties })}\n\n`),
-            );
+        const write = (frame: string) => {
+          if (request.signal.aborted || disconnected.signal.aborted) return;
+          try {
+            controller.enqueue(encoder.encode(frame));
+          } catch {
+            disconnected.abort();
+          }
         };
+        const emit: Progress = (type, properties = {}) =>
+          write(`data: ${JSON.stringify({ type, ...properties })}\n\n`);
         emit("RUN_STARTED", { threadId: runId, runId });
-        try {
-          const result =
-            engine === "pi"
-              ? await runPi(env, fixture, signal, emit, started)
-              : await runNative(env, fixture, signal, emit);
-          emit("STATE_SNAPSHOT", {
-            snapshot: { ...result, elapsedMs: performance.now() - started, engine, case: name },
-          });
-          emit("RUN_FINISHED", { threadId: runId, runId });
-        } catch (error) {
-          emit("RUN_ERROR", {
-            message: error instanceof Error ? error.message : "Proof of concept failed",
-          });
-        } finally {
-          if (!disconnected.signal.aborted) controller.close();
-        }
+        const heartbeat = setInterval(
+          () => write(": keep-alive\n\n"),
+          Math.min(2_000, timeout / 4),
+        );
+        const run = async () => {
+          try {
+            const result =
+              engine === "pi"
+                ? await runPi(env, fixture, signal, emit, started)
+                : await runNative(env, fixture, signal, emit);
+            emit("STATE_SNAPSHOT", {
+              snapshot: { ...result, elapsedMs: performance.now() - started, engine, case: name },
+            });
+            emit("RUN_FINISHED", { threadId: runId, runId });
+          } catch (error) {
+            emit("RUN_ERROR", {
+              message: error instanceof Error ? error.message : "Proof of concept failed",
+            });
+          } finally {
+            clearInterval(heartbeat);
+            if (!disconnected.signal.aborted) controller.close();
+          }
+        };
+        void run();
       },
       cancel() {
         disconnected.abort();

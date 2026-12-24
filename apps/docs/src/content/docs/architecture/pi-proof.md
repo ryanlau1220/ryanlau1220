@@ -17,6 +17,8 @@ Both engines produced a valid source ID and A2UI message set on both questions. 
 
 Retain native orchestration for the public Agent. The fixtures established Workers compatibility and tool execution, while the extra model turn made the tested requests slower. The sample is too small for latency percentiles or accuracy claims. Worker CPU and memory under live concurrency, provider failure recovery, cancellation propagation, and a broad matched dataset still need evaluation before an adoption decision changes.
 
+The offline Worker test uses a simulated provider to verify timeouts reach the provider binding, the client can disconnect, and a subsequent run completes with valid tool events, citations, and A2UI. Run `pnpm --filter agent-pi-poc poc:test`. The fixture test does not establish that a live provider stops work immediately on a client disconnect.
+
 From `apps/`, run `pnpm --filter agent-pi-poc poc:bundle` and `pnpm --filter agent-pi-poc poc:dev` in separate terminals, then use `pnpm --filter agent-pi-poc poc:measure`. The local proof issues a bounded set of live model requests and requires a Wrangler session with Workers AI access.
 
 References: [Pi Agent Core](https://github.com/earendil-works/pi/tree/main/packages/agent), [Cloudflare Agents SDK Pi integration](https://github.com/cloudflare/agents/blob/main/docs/agents/harnesses/pi.md).
