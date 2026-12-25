@@ -15,11 +15,5 @@
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
     "turbo": "^2.11.14"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "esbuild",
-      "lightningcss"
-    ]
   }
 }

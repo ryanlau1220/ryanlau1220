@@ -7,6 +7,10 @@ packages:
   - "mcp"
   - "packages/*"
 
+allowBuilds:
+  esbuild: true
+  lightningcss: true
+
 # Refuse package versions published less than 7 days ago (10080 minutes) when pnpm resolves
 # dependencies. This matches the 7-day cooldown in .github/dependabot.yml. Dependabot applies its
 # cooldown to pnpm in strict mode, so one younger entry anywhere in pnpm-lock.yaml makes every
