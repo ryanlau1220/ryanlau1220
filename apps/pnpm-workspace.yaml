@@ -17,3 +17,9 @@ minimumReleaseAge: 10080
 
 overrides:
   seroval: 1.8.5
+
+# Scalar's toast component imports Vue but does not declare it.
+packageExtensions:
+  "vue-sonner@2.1.0":
+    peerDependencies:
+      vue: "^3.5.0"
