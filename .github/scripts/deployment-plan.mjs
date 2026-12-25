@@ -28,7 +28,7 @@ function decide() {
     ".github/workflows/pipeline.yml",
     ".github/actions/deploy-worker/action.yml",
     ".github/scripts/deployment-plan.mjs",
-    ".node-version",
+    "apps/.node-version",
   ];
   if (files.some((file) => external.includes(file))) return [true, "Deployment tooling changed"];
 
