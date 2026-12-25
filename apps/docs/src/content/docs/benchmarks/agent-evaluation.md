@@ -14,4 +14,6 @@ Mechanical checks verify that required evidence was retrieved, citations refer t
 
 The 19-case run used an isolated local Worker and live Workers AI. Eighteen cases passed the mechanical checks on the first attempt. One request was interrupted by a local Worker reload during a build and passed when retried. Review of the answers identified a degree start date worded as a future event. A targeted repeat with the UTC date included in the model context described the study period as ongoing.
 
-The 18 completed first-attempt cases reported a median Worker answer duration of 9.54 s and a maximum of 22.97 s. The interval starts after request admission and ends at the completed answer or refusal. First-token timing requires measurement on the streaming path.
+The 18 completed first-attempt cases reported a median Worker answer duration of 9.54 s and a maximum of 22.97 s. The interval starts after request admission and ends at the completed answer or refusal.
+
+In a separate three-request AG-UI lab sample, the first run event arrived in 23–80 ms. The structured catalogue answer arrived in 84 ms. The two generated answers arrived in 17.94 s and 19.57 s, beyond the provisional three-second target. The usable answer is the first validated answer snapshot, after citation checks.
