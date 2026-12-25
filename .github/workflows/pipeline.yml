@@ -23,12 +23,10 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      # A manual run validates and deploys every app.
-      portfolio: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.portfolio == 'true' }}
-      diary: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.diary == 'true' }}
-      docs_site: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.docs_site == 'true' }}
-      mcp: ${{ steps.filter.outputs.mcp }}
-      agent: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || steps.filter.outputs.agent == 'true' || steps.filter.outputs.agent_sources == 'true' }}
+      browser_apps: ${{ steps.plan.outputs.browser_apps }}
+      workspace: ${{ steps.plan.outputs.workspace }}
+      docs_site: ${{ steps.plan.outputs.docs_site }}
+      agent: ${{ steps.plan.outputs.agent }}
     steps:
       - name: Check out source
         uses: actions/checkout@v7
@@ -82,14 +80,37 @@ jobs:
               - "apps/diary/SETUP.md"
               - "apps/portfolio/SETUP.md"
 
-  validate:
-    name: Validate apps
+      - name: Plan validation jobs
+        id: plan
+        env:
+          # A manual run validates every app. The scheduled run exercises Agent.
+          PORTFOLIO: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.portfolio == 'true' }}
+          DIARY: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.diary == 'true' }}
+          DOCS_SITE: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.docs_site == 'true' }}
+          MCP: ${{ steps.filter.outputs.mcp == 'true' }}
+          AGENT: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || steps.filter.outputs.agent == 'true' || steps.filter.outputs.agent_sources == 'true' }}
+          OWNER_PUSH: ${{ github.event_name == 'push' && github.actor == github.repository_owner }}
+        run: |
+          browser_apps=()
+          if [[ "$PORTFOLIO" == true ]]; then browser_apps+=(portfolio); fi
+          if [[ "$DIARY" == true ]]; then browser_apps+=(diary); fi
+          if [[ "$AGENT" == true ]]; then browser_apps+=(agent); fi
+          workspace=false
+          if [[ ${#browser_apps[@]} -gt 0 || "$DOCS_SITE" == true || "$MCP" == true || "$OWNER_PUSH" == true ]]; then
+            workspace=true
+          fi
+          browser_matrix=$(jq -cn --args '$ARGS.positional' "${browser_apps[@]}")
+          {
+            echo "browser_apps=$browser_matrix"
+            echo "workspace=$workspace"
+            echo "docs_site=$DOCS_SITE"
+            echo "agent=$AGENT"
+          } >> "$GITHUB_OUTPUT"
+
+  workspace:
+    name: Workspace checks
     needs: changes
-    if: |
-      needs.changes.outputs.portfolio == 'true' || needs.changes.outputs.diary == 'true'
-      || needs.changes.outputs.agent == 'true' || needs.changes.outputs.docs_site == 'true'
-      || needs.changes.outputs.mcp == 'true'
-      || (github.event_name == 'push' && github.actor == github.repository_owner)
+    if: needs.changes.outputs.workspace == 'true'
     concurrency:
       group: apps-validation-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -199,30 +220,8 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
-      - name: Resolve Playwright version
-        id: playwright
-        if: needs.changes.outputs.portfolio == 'true' || needs.changes.outputs.diary == 'true' || needs.changes.outputs.agent == 'true'
-        run: echo "version=$(pnpm --filter portfolio-app exec node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
-
-      - name: Cache Playwright browser
-        id: playwright-cache
-        if: needs.changes.outputs.portfolio == 'true' || needs.changes.outputs.diary == 'true' || needs.changes.outputs.agent == 'true'
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
-
-      # The cache holds the browser binaries, not the apt system libraries, so always install deps.
-      - name: Install Playwright browser (cached)
-        if: |
-          (needs.changes.outputs.portfolio == 'true' || needs.changes.outputs.diary == 'true' || needs.changes.outputs.agent == 'true')
-          && steps.playwright-cache.outputs.cache-hit == 'true'
-        run: pnpm --filter portfolio-app exec playwright install-deps chromium
-
-      - name: Install Playwright browser (full)
-        if: |
-          (needs.changes.outputs.portfolio == 'true' || needs.changes.outputs.diary == 'true' || needs.changes.outputs.agent == 'true')
-          && steps.playwright-cache.outputs.cache-hit != 'true'
+      - name: Install Chromium for Lighthouse
+        if: github.event_name == 'schedule'
         run: pnpm --filter portfolio-app exec playwright install --with-deps chromium
 
       - name: Measure public pages with Lighthouse CI
@@ -257,36 +256,112 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
-      - name: Run portfolio browser smoke tests
-        if: needs.changes.outputs.portfolio == 'true'
-        run: pnpm --filter portfolio-app exec playwright test
+  browser:
+    name: Browser tests (${{ matrix.app }})
+    needs: changes
+    if: needs.changes.outputs.browser_apps != '' && needs.changes.outputs.browser_apps != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.changes.outputs.browser_apps) }}
+    concurrency:
+      group: apps-browser-${{ matrix.app }}-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v7
 
-      - name: Run diary browser smoke tests
-        if: needs.changes.outputs.diary == 'true'
-        run: pnpm --filter diary-app exec playwright test
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.32.1
 
-      - name: Run agent browser smoke tests
-        if: needs.changes.outputs.agent == 'true'
-        run: pnpm --filter personal-agent exec playwright test
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: apps/.node-version
+          cache: pnpm
+          cache-dependency-path: apps/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Poppler
+        if: matrix.app == 'agent'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
+
+      - name: Build app for browser tests
+        run: pnpm run build
+
+      - name: Resolve Playwright version
+        id: playwright
+        run: echo "version=$(pnpm exec node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browser
+        id: playwright-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      # The cache contains browser binaries. Each runner still needs system libraries.
+      - name: Install Playwright system libraries
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
+
+      - name: Install Playwright browser and system libraries
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run browser smoke tests
+        run: pnpm exec playwright test
 
       - name: Upload browser test results
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-results
-          path: |
-            apps/portfolio/test-results/
-            apps/diary/test-results/
-            apps/agent/test-results/
+          name: playwright-results-${{ matrix.app }}-${{ github.run_attempt }}
+          path: apps/${{ matrix.app }}/test-results/
           if-no-files-found: ignore
           retention-days: 7
 
+  validate:
+    # Keep the required check name and require every selected job before deployment.
+    name: Validate apps
+    needs: [changes, workspace, browser]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Check validation results
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          WORKSPACE_SELECTED: ${{ needs.changes.outputs.workspace }}
+          WORKSPACE_RESULT: ${{ needs.workspace.result }}
+          BROWSER_APPS: ${{ needs.changes.outputs.browser_apps }}
+          BROWSER_RESULT: ${{ needs.browser.result }}
+        run: |
+          if [[ "$CHANGES_RESULT" != success ]]; then
+            echo "::error::App change detection finished with $CHANGES_RESULT"
+            exit 1
+          fi
+          expected_workspace=success
+          expected_browser=success
+          if [[ "$WORKSPACE_SELECTED" == false ]]; then expected_workspace=skipped; fi
+          if [[ "$BROWSER_APPS" == '[]' ]]; then expected_browser=skipped; fi
+          if [[ "$WORKSPACE_RESULT" != "$expected_workspace" || "$BROWSER_RESULT" != "$expected_browser" ]]; then
+            echo "::error::Workspace checks: $WORKSPACE_RESULT (expected $expected_workspace). Browser tests: $BROWSER_RESULT (expected $expected_browser)."
+            exit 1
+          fi
+
   publish-benchmarks:
     name: Publish benchmark history
-    needs: [changes, validate]
+    needs: workspace
     if: |
       always() && (github.event_name == 'push' || github.event_name == 'schedule')
-      && github.ref == 'refs/heads/main' && vars.BENCHMARK_PUBLICATION_ENABLED == 'true' && needs.validate.outputs.retrieval_attempt != ''
+      && github.ref == 'refs/heads/main' && vars.BENCHMARK_PUBLICATION_ENABLED == 'true' && needs.workspace.outputs.retrieval_attempt != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: production
@@ -307,7 +382,7 @@ jobs:
       - name: Retrieve and publish an immutable benchmark run
         env:
           GH_TOKEN: ${{ github.token }}
-          RETRIEVAL_ATTEMPT: ${{ needs.validate.outputs.retrieval_attempt }}
+          RETRIEVAL_ATTEMPT: ${{ needs.workspace.outputs.retrieval_attempt }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
