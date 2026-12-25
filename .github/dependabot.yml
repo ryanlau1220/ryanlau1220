@@ -8,6 +8,10 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    # Revisit when apps/.node-version moves off Node 24.
+    ignore:
+      - dependency-name: "@types/node"
+        versions: [">=25.0.0"]
     # Wait after a release before opening a PR, so a bad or compromised version has time to
     # surface. Longer for majors, which are reviewed by hand anyway.
     cooldown:
