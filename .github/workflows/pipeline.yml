@@ -77,6 +77,7 @@ jobs:
             # They need their own filter because *docs would exclude them.
             agent_sources:
               - "apps/WORKSPACE.md"
+              - "apps/SETUP.md"
               - "apps/diary/SETUP.md"
               - "apps/portfolio/SETUP.md"
 

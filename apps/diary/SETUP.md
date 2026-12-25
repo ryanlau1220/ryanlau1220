@@ -74,3 +74,13 @@ Save an entry and a photo first. In the entry editor, open **Review photo notes*
 Browser uploads and camera capture use the same metadata-stripping preparation. The Worker checks the image format, dimensions, metadata, and byte limit again before upload or inference. The image or reviewed notes can be edited or re-opened after a failed extraction.
 
 To run extraction against Workers AI from local development, start Diary with `DIARY_REMOTE_AI=1 pnpm dev` and a Wrangler session that can access Workers AI. The default local setup can save and review notes without a remote inference connection.
+
+## Semantic indexing
+
+Before the first production release with semantic indexing, create the Diary index if it does not already exist. From `apps/diary`:
+
+```sh
+pnpm exec wrangler vectorize create diary-knowledge --dimensions 1024 --metric cosine
+```
+
+Diary uses this index for Agent-approved revisions. Agent's static corpus uses its own `agent-knowledge` index. Local Diary development leaves Vectorize off by default. Set `DIARY_DEV_VECTOR_INDEX` to the name of a separate test index when you want to test semantic search.

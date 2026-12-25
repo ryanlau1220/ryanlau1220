@@ -34,6 +34,7 @@ function decide() {
 
   if (app === "agent" && files.some((file) => [
     "apps/WORKSPACE.md",
+    "apps/SETUP.md",
     "apps/diary/SETUP.md",
     "apps/portfolio/SETUP.md",
     "apps/portfolio/public/Ryan Lau_Resume.pdf",

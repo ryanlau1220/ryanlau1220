@@ -75,9 +75,12 @@ for (const [id, title, section, path, url] of sources) {
     content = content.slice(start + "## Safeguards included".length, end);
   }
   if (id === "workspace") {
-    if (!content.includes("## Dependency release-age window"))
-      throw new Error(`Source boundary not found: ${path}`);
-    content = content.split("## Dependency release-age window")[0];
+    const setupPath = "apps/SETUP.md";
+    const setup = readFileSync(resolve(root, setupPath), "utf8");
+    const start = setup.indexOf("## Local development\n");
+    const end = setup.indexOf("\n## Dependency updates", start + 1);
+    if (start < 0 || end < 0) throw new Error(`Source boundaries not found: ${setupPath}`);
+    content = `${content.trim()}\n\n${setup.slice(start, end).trim()}`;
   }
   if (!content.trim()) throw new Error(`Approved source is empty: ${path}`);
   docs.push({ id, title, section, url, content: content.trim() });

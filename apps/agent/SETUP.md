@@ -54,9 +54,10 @@ resume needs `pdftotext` (Poppler).
 ## Approved sources
 
 `pnpm ingest`, which `pnpm dev`, `pnpm build` and the tests run first, extracts the resume
-sections from `apps/portfolio/public/Ryan Lau_Resume.pdf` and reads parts of `WORKSPACE.md`,
-the diary setup and the portfolio guestbook safeguards into `src/documents.generated.json`. The
-agent can cite nothing else. To add or change a source, edit `scripts/ingest.mjs`.
+sections from `apps/portfolio/public/Ryan Lau_Resume.pdf` and reads the workspace overview, the
+local development section of `apps/SETUP.md`, the Diary overview, and the Portfolio guestbook
+safeguards into `src/documents.generated.json`. Agent also reads Diary revisions explicitly
+approved for Agent access. To change the static sources, edit `scripts/ingest.mjs`.
 
 After the sources change, rebuild the index:
 
