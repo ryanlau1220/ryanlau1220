@@ -122,6 +122,31 @@ describe("knowledge retrieval", () => {
     const invalid = await retrieveEvidence(QUESTION, "", { ...env, VECTOR_SCORE_THRESHOLD: "x" });
     expect(invalid.mode).toBe("hybrid");
   });
+  it("checks the corpus while the question embedding is in flight", async () => {
+    const AI = embedder();
+    const VECTOR_INDEX = indexFor(vi.fn().mockResolvedValue({ matches: await matchesFor() }));
+    const original = AI.run.getMockImplementation()!;
+    let releaseEmbedding = () => {};
+    const embedding = new Promise<void>((resolve) => {
+      releaseEmbedding = resolve;
+    });
+    AI.run.mockImplementation(async (...args) => {
+      await embedding;
+      return original(...args);
+    });
+    const result = retrieveEvidence(QUESTION, "", { AI, VECTOR_INDEX });
+    try {
+      await vi.waitFor(() => {
+        expect(AI.run).toHaveBeenCalled();
+        expect(VECTOR_INDEX.getByIds).toHaveBeenCalled();
+      });
+      expect(VECTOR_INDEX.query).not.toHaveBeenCalled();
+    } finally {
+      releaseEmbedding();
+      await result;
+    }
+    expect(await result).toMatchObject({ mode: "hybrid", index: "vectorize" });
+  });
   it("returns approved text, never text from the index", async () => {
     const query = vi.fn().mockResolvedValue({ matches: await matchesFor() });
     const result = await retrieveEvidence(QUESTION, "", {

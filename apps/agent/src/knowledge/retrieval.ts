@@ -102,11 +102,7 @@ async function searchMemory(
  * Use Vectorize only when every match was built from the sources deployed with this Worker.
  * Text and links always come from the approved sources, never from the index.
  */
-async function searchIndex(
-  index: VectorIndex,
-  vector: number[],
-  signal?: AbortSignal,
-): Promise<Scored[] | undefined> {
+async function verifiedCorpus(index: VectorIndex, signal?: AbortSignal) {
   signal?.throwIfAborted();
   if (!version) version = corpusVersion(chunks);
   const deployed = await version;
@@ -122,6 +118,16 @@ async function searchIndex(
     if (expected.some((chunk) => byId.get(chunk.id)?.metadata?.corpus !== deployed))
       return undefined;
   }
+  return deployed;
+}
+
+async function searchIndex(
+  index: VectorIndex,
+  vector: number[],
+  deployed: string,
+  signal?: AbortSignal,
+): Promise<Scored[] | undefined> {
+  signal?.throwIfAborted();
   const { matches } = await index.query(vector, { topK: 20, returnMetadata: "all" });
   signal?.throwIfAborted();
   const scored: Scored[] = [];
@@ -158,13 +164,24 @@ export async function retrieveEvidence(
   let index: Retrieval["index"];
   let note: string | undefined;
   try {
+    // Both reads can start together. Querying still requires the verified corpus and embedding.
+    const verification = env.VECTOR_INDEX
+      ? verifiedCorpus(env.VECTOR_INDEX, signal).then(
+          (corpus) => ({ corpus, note: "index out of date" }),
+          () => ({ corpus: undefined, note: "index unavailable" }),
+        )
+      : undefined;
     const [vector] = await embed(env.AI, [query], env.AI_GATEWAY_ID, signal);
     if (returnQueryVector) queryVector = vector;
     if (env.VECTOR_INDEX) {
       try {
-        scored = await searchIndex(env.VECTOR_INDEX, vector, signal);
+        const result = await verification;
+        signal?.throwIfAborted();
+        if (result?.corpus) {
+          scored = await searchIndex(env.VECTOR_INDEX, vector, result.corpus, signal);
+        }
         if (scored) index = "vectorize";
-        else note = "index out of date";
+        else note = result?.note;
       } catch (error) {
         signal?.throwIfAborted();
         if (error instanceof Error && error.name === "AbortError") throw error;
