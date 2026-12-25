@@ -17,9 +17,20 @@ updates:
     cooldown:
       default-days: 7
       semver-major-days: 14
-    # One PR for routine minor/patch bumps; majors stay separate for manual review.
+    # Keep coupled Cloudflare updates together and review Playwright on its own.
     groups:
+      cloudflare-toolchain:
+        patterns:
+          - "@cloudflare/vite-plugin"
+          - "wrangler"
+        update-types:
+          - minor
+          - patch
       apps-minor-patch:
+        exclude-patterns:
+          - "@cloudflare/vite-plugin"
+          - "wrangler"
+          - "@playwright/test"
         update-types:
           - minor
           - patch
