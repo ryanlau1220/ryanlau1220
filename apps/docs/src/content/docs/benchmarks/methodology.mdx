@@ -27,7 +27,7 @@ From `apps/`, run `pnpm --filter personal-agent eval:retrieval --offline` to rep
 
 ## Lexical retrieval comparison
 
-On the unchanged 57-question dataset, commit `8db1c32` improved keyword-only Recall@5 from 33/49 to 37/49 compared with its parent. Recall@1 rose from 26/49 to 35/49, and unanswerable queries that retrieved evidence stayed at 2/8 in these two runs. The change builds an exact-token index once and ranks specific words and section heading matches ahead of substrings. This comparison measures retrieval on a development dataset. Citation support, multilingual quality, and the proposed 90% Recall@5 target still require separate evaluation.
+On the unchanged 57-question dataset, the ranking change introduced in commit `12cacee9` improved keyword-only Recall@5 from 33/49 to 37/49 in the original local comparison. Recall@1 rose from 26/49 to 35/49, and unanswerable queries that retrieved evidence stayed at 2/8 in these two runs. The change builds an exact-token index once and ranks specific words and section heading matches ahead of substrings. This comparison measures retrieval on a development dataset. Citation support, multilingual quality, and the proposed 90% Recall@5 target still require separate evaluation.
 
 | Metric | Before | After |
 | --- | ---: | ---: |
@@ -35,7 +35,7 @@ On the unchanged 57-question dataset, commit `8db1c32` improved keyword-only Rec
 | Recall@3 | 32/49 | 37/49 |
 | Recall@5 | 33/49 | 37/49 |
 
-The dataset SHA-256 for both runs is `dda5cdc31b1cdaf21cf3eaeaa2c18211206c5f15ad91c54cd8bdff75b571339f`. [Ranking change](https://github.com/ryanlau1220/ryanlau1220/commit/8db1c32)
+The dataset SHA-256 for both runs is `dda5cdc31b1cdaf21cf3eaeaa2c18211206c5f15ad91c54cd8bdff75b571339f`. [Ranking change](https://github.com/ryanlau1220/ryanlau1220/commit/12cacee9)
 
 CI requires a matching dataset digest, at least 37 top-five hits, and at most two unanswerable cases with evidence. A regression fails validation and retains its measurements for comparison. Review and update the checked-in floor when intentionally replacing the dataset.
 
