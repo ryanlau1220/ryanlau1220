@@ -16,11 +16,6 @@ overrides:
 
 packageExtensionsChecksum: sha256-VMROUpodh2HsMFIb7c7Lp7C63Urf7ykdwGobQKpP0RA=
 
-patchedDependencies:
-  zod@3.25.76:
-    hash: 752ec0f995514eb3cc376cbeed4a01b5e1be1dae3d1e45ccaf96a46d83602f6e
-    path: patches/zod@3.25.76.patch
-
 importers:
 
   .:
@@ -39,7 +34,7 @@ importers:
         version: 0.2.6(@a2ui/web_core@0.18.0)
       '@a2ui/react':
         specifier: 0.17.1
-        version: 0.17.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@3.25.76(patch_hash=752ec0f995514eb3cc376cbeed4a01b5e1be1dae3d1e45ccaf96a46d83602f6e))
+        version: 0.17.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@3.25.76)
       '@a2ui/web_core':
         specifier: 0.18.0
         version: 0.18.0
@@ -66,7 +61,7 @@ importers:
         version: 19.3.1(react@19.3.1)
       zod:
         specifier: 3.25.76
-        version: 3.25.76(patch_hash=752ec0f995514eb3cc376cbeed4a01b5e1be1dae3d1e45ccaf96a46d83602f6e)
+        version: 3.25.76
     devDependencies:
       '@cloudflare/vite-plugin':
         specifier: ^1.72.2
@@ -7145,7 +7140,7 @@ snapshots:
       dompurify: 3.5.1
       markdown-it: 14.3.3
 
-  '@a2ui/react@0.17.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@3.25.76(patch_hash=752ec0f995514eb3cc376cbeed4a01b5e1be1dae3d1e45ccaf96a46d83602f6e))':
+  '@a2ui/react@0.17.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@3.25.76)':
     dependencies:
       '@a2ui/markdown-it': 0.2.6(@a2ui/web_core@0.18.0)
       '@a2ui/web_core': 0.18.0
@@ -7153,7 +7148,7 @@ snapshots:
       markdown-it: 14.3.3
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-      zod: 3.25.76(patch_hash=752ec0f995514eb3cc376cbeed4a01b5e1be1dae3d1e45ccaf96a46d83602f6e)
+      zod: 3.25.76
 
   '@a2ui/web_core@0.18.0':
     dependencies:
@@ -7161,8 +7156,8 @@ snapshots:
       '@preact/signals-core': 1.15.0
       lit: 3.3.3
       validate-color: 2.2.4
-      zod: 3.25.76(patch_hash=752ec0f995514eb3cc376cbeed4a01b5e1be1dae3d1e45ccaf96a46d83602f6e)
-      zod-to-json-schema: 3.25.2(zod@3.25.76(patch_hash=752ec0f995514eb3cc376cbeed4a01b5e1be1dae3d1e45ccaf96a46d83602f6e))
+      zod: 3.25.76
+      zod-to-json-schema: 3.25.2(zod@3.25.76)
 
   '@ai-sdk/gateway@4.0.163(zod@4.6.7)':
     dependencies:
@@ -14604,11 +14599,11 @@ snapshots:
       cookie: 1.1.1
       youch-core: 0.3.3
 
-  zod-to-json-schema@3.25.2(zod@3.25.76(patch_hash=752ec0f995514eb3cc376cbeed4a01b5e1be1dae3d1e45ccaf96a46d83602f6e)):
+  zod-to-json-schema@3.25.2(zod@3.25.76):
     dependencies:
-      zod: 3.25.76(patch_hash=752ec0f995514eb3cc376cbeed4a01b5e1be1dae3d1e45ccaf96a46d83602f6e)
+      zod: 3.25.76
 
-  zod@3.25.76(patch_hash=752ec0f995514eb3cc376cbeed4a01b5e1be1dae3d1e45ccaf96a46d83602f6e): {}
+  zod@3.25.76: {}
 
   zod@4.6.6: {}
 
