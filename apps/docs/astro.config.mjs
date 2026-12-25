@@ -5,7 +5,8 @@ export default defineConfig({
   site: "https://docs.ryanlau1220.dev",
   integrations: [
     starlight({
-      title: "Ryan Lau Engineering",
+      title: "Ryan's Documentation",
+      favicon: "/favicon.svg",
       sidebar: [
         { label: "Architecture", items: [{ autogenerate: { directory: "architecture" } }] },
         { label: "API", items: [{ autogenerate: { directory: "api" } }] },

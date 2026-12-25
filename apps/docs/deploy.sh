@@ -39,7 +39,8 @@ get() {
     --retry-max-time 75 --connect-timeout 5 --max-time 10 "$site$1"
 }
 
-get / | grep -F 'Engineering documentation' >/dev/null
+get / | grep -F "<title>Ryan's Documentation</title>" >/dev/null
+get /favicon.svg | grep -F '<svg' >/dev/null
 get /openapi.json | node -e '
   const spec = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
   if (spec.info?.title !== "Personal Digital Ecosystem" || !spec.paths?.["/api/ag-ui"]?.post) {
