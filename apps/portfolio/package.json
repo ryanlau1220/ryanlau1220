@@ -18,7 +18,7 @@
   "dependencies": {
     "@orpc/server": "1.17.4",
     "@workspace/api": "workspace:*",
-    "@cloudflare/vite-plugin": "^1.72.3",
+    "@cloudflare/vite-plugin": "^2.0.3",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-devtools": "latest",
     "@tanstack/react-router": "latest",
