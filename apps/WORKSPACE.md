@@ -40,4 +40,4 @@ The Docs Worker exposes validated summaries from the public-report prefix. The r
 
 The weekly benchmark run evaluates the offline dataset. Set `RUN_CLOUD_BENCHMARKS=true` and configure the repository secrets `BENCHMARK_CLOUDFLARE_API_TOKEN` and `BENCHMARK_CLOUDFLARE_ACCOUNT_ID` to also evaluate live read-only Workers AI and Vectorize paths. The live checks consume the account's inference and query quotas.
 
-After building the workspace, run `bash benchmarks/lighthouse.sh` on Linux with the Playwright Chromium browser installed. It measures Portfolio, Diary, and Documentation with isolated local Workers and saves lab reports under `benchmark-results/lighthouse/`.
+Shared tooling lives in `tools/`. Git and Biome ignore generated reports under `tools/results/`. After building the workspace, run `bash tools/lighthouse.sh` on Linux with Playwright Chromium installed. It measures Portfolio, Diary, and Documentation with isolated local Workers and writes reports to `tools/results/lighthouse/`.

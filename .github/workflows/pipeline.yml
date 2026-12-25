@@ -130,8 +130,8 @@ jobs:
         run: |
           set -o pipefail
           if [[ "$DIARY_MEASURE_PUBLICATION" == "1" ]]; then
-            mkdir -p benchmark-results
-            pnpm --filter diary-app test:knowledge | tee benchmark-results/diary-publication.txt
+            mkdir -p tools/results
+            pnpm --filter diary-app test:knowledge | tee tools/results/diary-publication.txt
           else
             pnpm --filter diary-app test:knowledge
           fi
@@ -141,7 +141,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: diary-publication-lab
-          path: apps/benchmark-results/diary-publication.txt
+          path: apps/tools/results/diary-publication.txt
           if-no-files-found: error
           overwrite: true
 
@@ -155,7 +155,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: agent-keyword-retrieval
-          path: apps/benchmark-results/agent-keyword.json
+          path: apps/tools/results/agent-keyword.json
           if-no-files-found: error
           overwrite: true
 
@@ -167,8 +167,8 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.BENCHMARK_CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.BENCHMARK_CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          mkdir -p benchmark-results
-          pnpm --filter personal-agent eval:retrieval > benchmark-results/agent-hybrid.txt
+          mkdir -p tools/results
+          pnpm --filter personal-agent eval:retrieval > tools/results/agent-hybrid.txt
 
       - name: Verify Pi fixture deadlines and recovery
         if: github.event_name == 'schedule'
@@ -179,7 +179,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: agent-hybrid-evaluation
-          path: apps/benchmark-results/agent-hybrid.txt
+          path: apps/tools/results/agent-hybrid.txt
           if-no-files-found: error
           overwrite: true
 
@@ -213,14 +213,14 @@ jobs:
         id: lighthouse
         if: github.event_name == 'schedule'
         timeout-minutes: 6
-        run: bash benchmarks/lighthouse.sh
+        run: bash tools/lighthouse.sh
 
       - name: Upload Lighthouse lab reports
         if: always() && (steps.lighthouse.outcome == 'success' || steps.lighthouse.outcome == 'failure')
         uses: actions/upload-artifact@v7
         with:
           name: lighthouse-lab
-          path: apps/benchmark-results/lighthouse/
+          path: apps/tools/results/lighthouse/
           if-no-files-found: ignore
           overwrite: true
 
@@ -228,7 +228,7 @@ jobs:
         id: sbom
         if: github.event_name == 'schedule'
         timeout-minutes: 4
-        run: bash benchmarks/sbom.sh
+        run: bash tools/sbom.sh
 
       - name: Upload workspace dependency inventory
         if: steps.sbom.outcome == 'success'
@@ -236,8 +236,8 @@ jobs:
         with:
           name: workspace-sbom-${{ github.sha }}
           path: |
-            apps/benchmark-results/workspace.cdx.json
-            apps/benchmark-results/workspace-sbom-commit.txt
+            apps/tools/results/workspace.cdx.json
+            apps/tools/results/workspace-sbom-commit.txt
           if-no-files-found: error
           overwrite: true
 
@@ -294,11 +294,11 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          mkdir -p benchmark-results
-          gh run download "$GITHUB_RUN_ID" --name agent-keyword-retrieval --dir benchmark-results
-          key=$(node ../.github/scripts/sanitize-retrieval.mjs benchmark-results/agent-keyword.json benchmark-results/public.json)
-          pnpm --filter diary-app exec wrangler r2 object put "ryanlau-benchmarks/history/$key" --remote --file ../benchmark-results/agent-keyword.json --content-type application/json
-          pnpm --filter diary-app exec wrangler r2 object put "ryanlau-benchmarks/public/$key" --remote --file ../benchmark-results/public.json --content-type application/json
+          mkdir -p tools/results
+          gh run download "$GITHUB_RUN_ID" --name agent-keyword-retrieval --dir tools/results
+          key=$(node ../.github/scripts/sanitize-retrieval.mjs tools/results/agent-keyword.json tools/results/public.json)
+          pnpm --filter diary-app exec wrangler r2 object put "ryanlau-benchmarks/history/$key" --remote --file ../tools/results/agent-keyword.json --content-type application/json
+          pnpm --filter diary-app exec wrangler r2 object put "ryanlau-benchmarks/public/$key" --remote --file ../tools/results/public.json --content-type application/json
 
   deploy-diary:
     name: Deploy Diary

@@ -28,5 +28,5 @@ try {
   console.error("Agent keyword evaluation failed. The run metadata has been preserved.");
   process.exitCode = 1;
 }
-await mkdir("benchmark-results", { recursive: true });
-await writeFile("benchmark-results/agent-keyword.json", JSON.stringify(report, null, 2) + "\n");
+await mkdir("tools/results", { recursive: true });
+await writeFile("tools/results/agent-keyword.json", JSON.stringify(report, null, 2) + "\n");

@@ -35,7 +35,7 @@ Use UTC timestamps and record the environment, deployed SHA, denominator, and mi
 
 Begin with latency, traffic, errors, and saturation from Workers Analytics and model usage from Workers AI. Compare lab accessibility and performance separately from real-user Web Vitals. Report CI deployment outcomes against actual deliveries and recovery events.
 
-The weekly validation run generates a CycloneDX 1.6 dependency inventory from the pnpm lockfile and retains it as a CI artifact with its source commit. It covers workspace resolution, including development dependencies. A shipped Worker inventory and build attestation would require capturing the actual release artifacts. Reproduce the inventory with `bash benchmarks/sbom.sh` from `apps/`. [CycloneDX generator](https://github.com/cdxgen/cdxgen)
+The weekly validation run generates a CycloneDX 1.6 dependency inventory from the pnpm lockfile and retains it as a CI artifact with its source commit. It covers workspace resolution, including development dependencies. A shipped Worker inventory and build attestation would require capturing the actual release artifacts. Reproduce the inventory with `bash tools/sbom.sh` from `apps/`. [CycloneDX generator](https://github.com/cdxgen/cdxgen)
 
 ## Free-plan feasibility
 

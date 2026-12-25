@@ -40,8 +40,8 @@ serve diary diary/dist/server/wrangler.json 3311 --var DIARY_ALLOW_PROVIDER_CALL
 
 export CHROME_PATH="${CHROME_PATH:-$(pnpm --filter portfolio-app exec node -p "require('@playwright/test').chromium.executablePath()")}"
 cd "$lab_dir"
-config="$apps_dir/benchmarks/lighthouserc.cjs"
-output="$apps_dir/benchmark-results/lighthouse"
+config="$apps_dir/tools/lighthouserc.cjs"
+output="$apps_dir/tools/results/lighthouse"
 if ! pnpm dlx @lhci/cli@0.18.0 collect --config="$config" "$@"; then
   mkdir -p "$output"
   if [[ -d .lighthouseci ]]; then cp .lighthouseci/lhr-* "$output/" 2>/dev/null || true; fi
