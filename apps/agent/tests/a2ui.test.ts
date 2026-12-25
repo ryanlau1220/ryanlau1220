@@ -1,23 +1,6 @@
 import { ActionMessageSchema, AgentToRendererMessageSchema } from "@a2ui/web_core/v1_0";
 import { describe, expect, it, vi } from "vitest";
-import { z } from "zod";
 import { createAnswerSurface, isAnswerSurface } from "../src/a2ui";
-
-it("enforces Zod collection size limits before validating members", async () => {
-  const validateMember = vi.fn(() => true);
-  const member = z.string().refine(validateMember);
-  for (const [schema, values] of [
-    [z.array(member).max(1), ["first", "second"]],
-    [z.array(member).length(1), ["first", "second"]],
-    [z.set(member).max(1), new Set(["first", "second"])],
-  ] as const) {
-    expect(schema.safeParse(values).error?.issues[0]?.code).toBe("too_big");
-    expect((await schema.safeParseAsync(values)).error?.issues[0]?.code).toBe("too_big");
-  }
-  expect(validateMember).not.toHaveBeenCalled();
-  expect(z.array(member).max(1).safeParse(["first"]).success).toBe(true);
-  expect(validateMember).toHaveBeenCalledOnce();
-});
 
 describe("A2UI answer surfaces", () => {
   it("emits a surface, bound data and components for a validated answer", () => {
@@ -56,18 +39,20 @@ describe("A2UI answer surfaces", () => {
     expect(isAnswerSurface(unsafe, "Approved answer")).toBe(false);
   });
 
-  it("rejects oversized and malformed component collections", () => {
+  it("rejects oversized component collections before reading their members", () => {
     const surface = createAnswerSurface("Approved answer", []);
     const update = surface[2];
     if (!("updateComponents" in update)) throw new Error("Missing components");
-    update.updateComponents.components = Array.from({ length: 21 }, (_, index) => ({
-      id: `text_${index}`,
-      component: "Text",
-      text: "Unexpected",
-    }));
+    const components = new Array<Record<string, unknown>>(21);
+    const readComponent = vi.fn();
+    Object.defineProperty(components, 0, { get: readComponent });
+    update.updateComponents.components = components;
     expect(isAnswerSurface(surface, "Approved answer")).toBe(false);
+    expect(readComponent).not.toHaveBeenCalled();
+  });
 
-    const malformed = structuredClone(surface) as unknown as {
+  it("rejects malformed component collections", () => {
+    const malformed = createAnswerSurface("Approved answer", []) as unknown as {
       updateComponents?: { components: unknown[] };
     }[];
     malformed[2].updateComponents!.components = [null, null];
