@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { sanitizeRetrievalRun } from "../../apps/packages/benchmarks/index.ts";
 
 const run = {
@@ -30,3 +30,23 @@ try {
 }
 await mkdir("tools/results", { recursive: true });
 await writeFile("tools/results/agent-keyword.json", JSON.stringify(report, null, 2) + "\n");
+if (process.env.GITHUB_OUTPUT) {
+  await appendFile(process.env.GITHUB_OUTPUT, `attempt=${process.env.GITHUB_RUN_ATTEMPT}\n`);
+}
+if (process.env.GITHUB_STEP_SUMMARY) {
+  const lines = [
+    "## Agent keyword retrieval",
+    "",
+    `- Run: \`${report.run.id}\``,
+    `- Commit: \`${report.run.commit}\``,
+    `- Result: **${report.status}**`,
+  ];
+  if (report.status !== "failed") {
+    lines.push(
+      `- Recall@5: ${report.recallHits[5]}/${report.answerable}`,
+      `- Unanswerable cases with retrieved evidence: ${report.unanswerableWithEvidence}/${report.unanswerable}`,
+      `- Dataset: \`${report.datasetSha256}\``,
+    );
+  }
+  await appendFile(process.env.GITHUB_STEP_SUMMARY, `${lines.join("\n")}\n`);
+}

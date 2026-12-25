@@ -94,7 +94,7 @@ jobs:
       group: apps-validation-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     outputs:
-      retrieval_attempted: ${{ steps.retrieval.outcome == 'success' || steps.retrieval.outcome == 'failure' }}
+      retrieval_attempt: ${{ steps.retrieval.outputs.attempt }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -167,10 +167,10 @@ jobs:
         run: node ../.github/scripts/record-retrieval.mjs
 
       - name: Upload retrieval measurements
-        if: always() && (steps.retrieval.outcome == 'success' || steps.retrieval.outcome == 'failure')
+        if: always() && steps.retrieval.outputs.attempt != ''
         uses: actions/upload-artifact@v7
         with:
-          name: agent-keyword-retrieval
+          name: agent-keyword-retrieval-${{ steps.retrieval.outputs.attempt }}
           path: apps/tools/results/agent-keyword.json
           if-no-files-found: error
           overwrite: true
@@ -286,7 +286,7 @@ jobs:
     needs: [changes, validate]
     if: |
       always() && (github.event_name == 'push' || github.event_name == 'schedule')
-      && github.ref == 'refs/heads/main' && vars.BENCHMARK_PUBLICATION_ENABLED == 'true' && needs.validate.outputs.retrieval_attempted == 'true'
+      && github.ref == 'refs/heads/main' && vars.BENCHMARK_PUBLICATION_ENABLED == 'true' && needs.validate.outputs.retrieval_attempt != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: production
@@ -307,11 +307,12 @@ jobs:
       - name: Retrieve and publish an immutable benchmark run
         env:
           GH_TOKEN: ${{ github.token }}
+          RETRIEVAL_ATTEMPT: ${{ needs.validate.outputs.retrieval_attempt }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           mkdir -p tools/results
-          gh run download "$GITHUB_RUN_ID" --name agent-keyword-retrieval --dir tools/results
+          gh run download "$GITHUB_RUN_ID" --name "agent-keyword-retrieval-$RETRIEVAL_ATTEMPT" --dir tools/results
           key=$(node ../.github/scripts/sanitize-retrieval.mjs tools/results/agent-keyword.json tools/results/public.json)
           pnpm --filter diary-app exec wrangler r2 object put "docs-benchmarks/history/$key" --remote --file ../tools/results/agent-keyword.json --content-type application/json
           pnpm --filter diary-app exec wrangler r2 object put "docs-benchmarks/public/$key" --remote --file ../tools/results/public.json --content-type application/json
