@@ -4,11 +4,21 @@ title: First publication rollout
 description: Prepare the Cloudflare release, verify each public boundary, and recover from a failed rollout.
 ---
 
+## Verified release
+
+The first successful owner release recorded commit `296817d4` for Diary, Portfolio, Agent, and Documentation. The Diary placeholder still served its original photo and appeared in RSS. Its Diary-only revision returned 404 through the Agent citation route. The live benchmark endpoint returned an empty history with publication disabled. [Deployment workflow and artifacts](https://github.com/ryanlau1220/ryanlau1220/actions/runs/51732849595)
+
+On December 25, 2026 at 08:05 UTC, five sequential GET requests per route returned HTTP 200 from one development network. Median time to first byte was 291 ms for Portfolio, 291 ms for the Diary placeholder, 246 ms for the Agent home page, and 253 ms for Documentation. This snapshot measures HTTP delivery and excludes Agent inference.
+
+Portfolio's field p75 for the 28 days ending December 25 at 08:00 UTC was 2.44 s for LCP, 56 ms for INP, and 0.002 for CLS. Cloudflare Web Analytics reported 30 valid LCP and CLS observations and 10 valid INP observations. This small window spans earlier releases. Documentation had no field samples. Use a release-specific window before evaluating Web Vitals or availability for this deployment. [Cloudflare Web Analytics measurement](https://developers.cloudflare.com/web-analytics/data-metrics/core-web-vitals/)
+
+The deployment planner test covers an earlier dependency-only merge followed by an owner change. Production still needs a release where the affected and unaffected application markers can be compared. Real Diary content and production publication latency still need an owner-approved note.
+
 ## Preflight
 
 Run the workspace check and built-Worker integration suite from `apps/`. Use a synthetic draft with distinct text for the private and approved revisions. Exercise public Diary, Portfolio, and Agent approval independently, then replace a revision and revoke one destination. Verify the unaffected readers still receive the approved revision. Compare existing Portfolio order, projects, and guestbook behavior before considering any registry migration.
 
-Confirm the production Cloudflare account has the Diary D1 database, the private photo bucket, the `diary-knowledge` cosine index with 1,024 dimensions, and the private `docs-benchmarks` bucket. Confirm the named Worker service bindings point to this account. Enable `BENCHMARK_PUBLICATION_ENABLED` only after verifying the benchmark token and bucket. Record the deployed SHA and Worker version for each app before the rollout. [Workspace setup](https://github.com/ryanlau1220/ryanlau1220/blob/main/apps/WORKSPACE.md)
+Confirm the production Cloudflare account has the Diary D1 database, the private photo bucket, the `diary-knowledge` cosine index with 1,024 dimensions, and the private `docs-benchmarks` bucket. Confirm the named Worker service bindings point to this account. Enable `BENCHMARK_PUBLICATION_ENABLED` only after verifying the benchmark token and bucket. Record the deployed SHA and Worker version for each app before the rollout. [Workspace setup](https://github.com/ryanlau1220/ryanlau1220/blob/main/apps/SETUP.md)
 
 ## Order and checks
 
