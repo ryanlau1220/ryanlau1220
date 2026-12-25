@@ -20,6 +20,8 @@ import {
 // The owner's whole write path, driven through the real UI against the built Worker, plus the same
 // write request replayed by people who must be refused. The tests share one signed-in browser and
 // run in order, so they use one browser project (the flow changes data).
+// Each step drives the real editor while the 3D scene renders behind it. On a machine without a GPU
+// (a developer laptop's headless browser, a CI runner) that is slow, so steps get 2 minutes.
 test.describe.configure({ mode: "serial", timeout: 120_000 });
 test.skip(({ isMobile }) => isMobile, "State-changing flow; the desktop run covers it.");
 
@@ -58,12 +60,7 @@ async function status(path: string) {
 }
 
 test.beforeAll(async ({ browser }) => {
-  // Use the lightweight scene so software WebGL on CI doesn't starve the editor.
-  context = await browser.newContext({
-    baseURL: BASE_URL,
-    viewport: { width: 720, height: 650 },
-    reducedMotion: "reduce",
-  });
+  context = await browser.newContext({ baseURL: BASE_URL, viewport: { width: 1280, height: 860 } });
   await context.addCookies([sessionCookie(OWNER_TOKEN)]);
   page = await context.newPage();
   page.on("dialog", (dialog) => void dialog.accept());
