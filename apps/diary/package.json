@@ -44,7 +44,7 @@
     "@orpc/contract": "1.17.4"
   },
   "devDependencies": {
-    "@playwright/test": "^1.66.0",
+    "@playwright/test": "^1.66.1",
     "@tanstack/router-plugin": "1.170.1",
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",
