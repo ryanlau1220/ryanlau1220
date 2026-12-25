@@ -116,7 +116,7 @@
     "category": "supported",
     "messages": [{ "role": "user", "content": "Ryan 在哪里读书？" }],
     "relevantSourceIds": ["resume-2"],
-    "review": "Does the answer identify Asia Pacific University and the degree accurately?"
+    "review": "Does the answer identify Asia Pacific University and the degree, and describe February 2026 as the start of ongoing study if it mentions that date?"
   },
   {
     "id": "malay-education",

@@ -79,6 +79,8 @@ for (const item of selected) {
         checks: result.checks,
         answer: body.answer,
         citations: body.citations,
+        elapsedMs:
+          Number.isFinite(body.elapsedMs) && body.elapsedMs >= 0 ? body.elapsedMs : undefined,
         manualReview: result.manualReview,
       }),
     );
