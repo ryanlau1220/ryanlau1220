@@ -42,7 +42,7 @@ export type Retrieval = {
 
 // A noise filter, not a confidence score: answerable and unanswerable questions overlap in
 // score. Measured for bge-m3 with `pnpm eval:retrieval`; recalibrate when the model changes.
-const DEFAULT_THRESHOLD = 0.4;
+const DEFAULT_THRESHOLD = 0.45;
 const BATCH_SIZE = 50;
 
 const chunks = chunkSources(documents);

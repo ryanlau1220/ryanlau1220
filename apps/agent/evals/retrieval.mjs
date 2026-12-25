@@ -3,6 +3,7 @@
 //
 //   pnpm eval:retrieval
 //   pnpm eval:retrieval --offline
+//   pnpm eval:retrieval --offline --holdout
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -16,7 +17,10 @@ const load = async (path) =>
 const { retrieveEvidence } = await load("src/knowledge/retrieval.ts");
 const chunking = await load("src/knowledge/chunks.ts");
 const documents = JSON.parse(await readFile(join(root, "src/documents.generated.json"), "utf8"));
-const dataset = await readFile(join(root, "evals/retrieval-cases.json"), "utf8");
+const datasetFile = process.argv.includes("--holdout")
+  ? "retrieval-holdout.json"
+  : "retrieval-cases.json";
+const dataset = await readFile(join(root, "evals", datasetFile), "utf8");
 const cases = JSON.parse(dataset);
 const offline = process.argv.includes("--offline");
 const answerable = cases.filter((item) => item.relevantSourceIds.length);

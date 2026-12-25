@@ -109,6 +109,7 @@ Worker serves only `agent.ryanlau1220.dev`; `workers_dev` is off.
 ```sh
 pnpm eval --url http://localhost:3002   # live answers to evals/cases.json
 pnpm eval:retrieval                     # retrieval recall for evals/retrieval-cases.json
+pnpm eval:retrieval --offline --holdout # additional labelled questions with keyword retrieval
 ```
 
 Both make real Workers AI requests. `pnpm eval` sends Cloudflare's test Turnstile token, so it

@@ -12,6 +12,7 @@ const stop = new Set(
 function lexicalTokens(text: string) {
   return (
     text
+      .normalize("NFKC")
       .toLowerCase()
       .replace(/[’']s\b/g, "")
       .match(/[\p{L}\p{N}][\p{L}\p{N}+#.-]*/gu)
@@ -41,6 +42,7 @@ const relatedWords: Record<string, string> = {
   deployment: "deploy",
   deploying: "deploy",
   deployments: "deploy",
+  observability: "metrics",
   photos: "photo",
   frameworks: "framework",
 };

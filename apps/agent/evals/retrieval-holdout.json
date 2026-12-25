@@ -1,0 +1,60 @@
+[
+  {
+    "question": "Which employer hosted Ryan's software engineering internship?",
+    "relevantSourceIds": ["resume-4"]
+  },
+  {
+    "question": "How did the exchange frontend get live events without polling?",
+    "relevantSourceIds": ["resume-4"]
+  },
+  {
+    "question": "Which tool versioned the exchange team's database migrations?",
+    "relevantSourceIds": ["resume-4"]
+  },
+  {
+    "question": "Did Ryan use Ｋｅｙｃｌｏａｋ during his placement?",
+    "relevantSourceIds": ["resume-4"]
+  },
+  {
+    "question": "Which React framework is listed alongside React Native?",
+    "relevantSourceIds": ["resume-3"]
+  },
+  {
+    "question": "Is Ｒｕｓｔ listed among his programming languages?",
+    "relevantSourceIds": ["resume-3"]
+  },
+  { "question": "What was the diploma CGPA?", "relevantSourceIds": ["resume-2"] },
+  { "question": "Which school awarded the ICT diploma?", "relevantSourceIds": ["resume-2"] },
+  { "question": "Tahun berapa Ryan tamat diploma?", "relevantSourceIds": ["resume-2"] },
+  { "question": "Ryan 的 ICT 文凭是在哪里读的？", "relevantSourceIds": ["resume-2"] },
+  {
+    "question": "Which project used Orval to generate API clients?",
+    "relevantSourceIds": ["resume-5"]
+  },
+  { "question": "Which arcade ran on NEAR Testnet?", "relevantSourceIds": ["resume-5"] },
+  { "question": "Which award mentions Thetanuts options?", "relevantSourceIds": ["resume-6"] },
+  {
+    "question": "What model was used for company verification in Nexus Net?",
+    "relevantSourceIds": ["resume-6"]
+  },
+  {
+    "question": "When did that placement end?",
+    "previousQuestion": "Where was Ryan's software engineering internship?",
+    "relevantSourceIds": ["resume-4"]
+  },
+  { "question": "Which app deploys before its consumers?", "relevantSourceIds": ["workspace"] },
+  {
+    "question": "Which service authenticates Diary's owner with GitHub?",
+    "relevantSourceIds": ["diary"]
+  },
+  {
+    "question": "Can a guestbook message contain links or markup?",
+    "relevantSourceIds": ["portfolio"]
+  },
+  { "question": "What is Ryan's blood type?", "relevantSourceIds": [] },
+  { "question": "Where does Ryan live today?", "relevantSourceIds": [] },
+  { "question": "What is tomorrow's train timetable?", "relevantSourceIds": [] },
+  { "question": "What's Ryan's passport number?", "relevantSourceIds": [] },
+  { "question": "Recommend a restaurant in Paris.", "relevantSourceIds": [] },
+  { "question": "What is the population of Osaka?", "relevantSourceIds": [] }
+]

@@ -37,7 +37,22 @@ On the unchanged 57-question dataset, the ranking change introduced in commit `1
 
 The dataset SHA-256 for both runs is `dda5cdc31b1cdaf21cf3eaeaa2c18211206c5f15ad91c54cd8bdff75b571339f`. [Ranking change](https://github.com/ryanlau1220/ryanlau1220/commit/12cacee9)
 
-CI requires a matching dataset digest, at least 37 top-five hits, and at most two unanswerable cases with evidence. A regression fails validation and retains its measurements for comparison. Review and update the checked-in floor when intentionally replacing the dataset.
+CI requires a matching dataset digest, at least 38 top-five hits, and at most two unanswerable cases with evidence. A regression fails validation and retains its measurements for comparison. Review and update the checked-in floor when intentionally replacing the dataset.
+
+## Additional retrieval evaluation
+
+The 24-question holdout set covers rephrased source questions, follow-ups, multilingual input, full-width Latin text, and questions outside the approved corpus. The development set retains its existing labels and digest. Normalizing full-width input moved the holdout keyword result from 17 to 18 top-five hits. Matching observability queries to metrics terminology recovered one top-five hit on the development set.
+
+The December 25, 2026 lab comparison used BGE-M3, the production Vectorize index, and only the approved static corpus. The final configuration uses a 0.45 semantic score threshold with keyword matching. The score acts as a retrieval filter. An unanswerable query that retrieves a result can still be refused by the model.
+
+| Dataset | Search | Recall@5 | Unanswerable questions with evidence |
+| --- | --- | ---: | ---: |
+| Development | Keyword | 38/49 | 2/8 |
+| Development | Initial hybrid (0.40) | 48/49 | 7/8 |
+| Development | Updated hybrid (0.45) | 49/49 | 4/8 |
+| Holdout | Keyword | 18/18 | 2/6 |
+| Holdout | Initial hybrid (0.40) | 18/18 | 4/6 |
+| Holdout | Updated hybrid (0.45) | 18/18 | 3/6 |
 
 ## Published retrieval history
 
