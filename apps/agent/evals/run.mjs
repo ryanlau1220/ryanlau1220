@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import cases from "./cases.json" with { type: "json" };
 import { evaluate } from "./evaluate.mjs";
 
 const usage = "Usage: node evals/run.mjs --url http://localhost:3002 [--case CASE_ID]";
@@ -30,11 +30,13 @@ try {
   console.error("Invalid endpoint URL");
   process.exit(2);
 }
-if (!["http:", "https:"].includes(url.protocol)) {
-  console.error("Expected an HTTP(S) endpoint");
+if (
+  !["http:", "https:"].includes(url.protocol) ||
+  !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
+) {
+  console.error("Expected a local HTTP(S) endpoint");
   process.exit(2);
 }
-const cases = JSON.parse(await readFile(new URL("./cases.json", import.meta.url), "utf8"));
 // Cloudflare's Turnstile test keys accept this token, so evaluate a local Worker that uses them
 // (see .env.example). A Worker with a real secret key rejects it.
 const TEST_TOKEN = "XXXX.DUMMY.TOKEN.XXXX";
@@ -55,6 +57,7 @@ for (const item of selected) {
         method: "POST",
         headers: { "content-type": "application/json", origin: url.origin },
         body: JSON.stringify({ messages: item.messages, turnstileToken: TEST_TOKEN }),
+        redirect: "error",
         signal: AbortSignal.timeout(60000),
       });
       if (response.status !== 429 || attempt === 3) break;
