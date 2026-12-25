@@ -1,5 +1,5 @@
-import { PROJECTS, SKILL_CATEGORIES, TECHNOLOGY_CATEGORIES } from "@ryanlau/portfolio-catalog";
-import { projectMatchesSkill, projectSkills } from "@ryanlau/portfolio-catalog/relationships";
+import { PROJECTS, SKILL_CATEGORIES, TECHNOLOGY_CATEGORIES } from "@workspace/portfolio-catalog";
+import { projectMatchesSkill, projectSkills } from "@workspace/portfolio-catalog/relationships";
 
 const TECH_PROJECTS =
   /^(?:which|what) (?:of )?(?:ryan(?: lau)?['’]s )?projects (?:use|used|mention|are linked to) (.+)$/i;

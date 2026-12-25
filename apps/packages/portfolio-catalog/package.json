@@ -1,5 +1,5 @@
 {
-  "name": "@ryanlau/portfolio-catalog",
+  "name": "@workspace/portfolio-catalog",
   "private": true,
   "type": "module",
   "exports": {

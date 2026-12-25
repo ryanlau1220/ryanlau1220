@@ -1,4 +1,4 @@
-import type { PublicationRef } from "@ryanlau/knowledge";
+import type { PublicationRef } from "@workspace/knowledge";
 import documents from "./documents.generated.json";
 
 export type Evidence = (typeof documents)[number] & { publication?: PublicationRef };

@@ -1,10 +1,10 @@
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
-import { type AgentKnowledgeService, isPublicationId } from "@ryanlau/knowledge";
+import { type AgentKnowledgeService, isPublicationId } from "@workspace/knowledge";
 import {
   knowledgeSearchTerms,
   readApprovedKnowledge,
   searchApprovedKnowledge,
-} from "@ryanlau/knowledge/tools";
+} from "@workspace/knowledge/tools";
 import { z } from "zod";
 
 const loopback = new Set(["localhost", "127.0.0.1", "[::1]"]);
@@ -35,7 +35,7 @@ const unavailable = {
 };
 
 function createServer(service: AgentKnowledgeService) {
-  const server = new McpServer({ name: "ryanlau-knowledge", version: "1.0.0" });
+  const server = new McpServer({ name: "knowledge-mcp", version: "1.0.0" });
   server.registerTool(
     "search_approved_diary",
     {

@@ -303,8 +303,8 @@ jobs:
           mkdir -p tools/results
           gh run download "$GITHUB_RUN_ID" --name agent-keyword-retrieval --dir tools/results
           key=$(node ../.github/scripts/sanitize-retrieval.mjs tools/results/agent-keyword.json tools/results/public.json)
-          pnpm --filter diary-app exec wrangler r2 object put "ryanlau-benchmarks/history/$key" --remote --file ../tools/results/agent-keyword.json --content-type application/json
-          pnpm --filter diary-app exec wrangler r2 object put "ryanlau-benchmarks/public/$key" --remote --file ../tools/results/public.json --content-type application/json
+          pnpm --filter diary-app exec wrangler r2 object put "docs-benchmarks/history/$key" --remote --file ../tools/results/agent-keyword.json --content-type application/json
+          pnpm --filter diary-app exec wrangler r2 object put "docs-benchmarks/public/$key" --remote --file ../tools/results/public.json --content-type application/json
 
   deploy-diary:
     name: Deploy Diary

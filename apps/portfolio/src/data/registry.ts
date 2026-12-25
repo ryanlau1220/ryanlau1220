@@ -1,1 +1,1 @@
-export * from "@ryanlau/portfolio-catalog";
+export * from "@workspace/portfolio-catalog";

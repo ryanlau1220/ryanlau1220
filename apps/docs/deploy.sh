@@ -25,7 +25,7 @@ if [[ "${1:-}" != --verify ]]; then
   fi
 
   echo "Checking the benchmark bucket..."
-  wrangler r2 bucket info ryanlau-benchmarks
+  wrangler r2 bucket info docs-benchmarks
 
   echo "Deploying Documentation to Cloudflare Workers..."
   wrangler deploy

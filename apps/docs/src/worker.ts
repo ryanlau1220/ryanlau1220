@@ -1,4 +1,4 @@
-import { RETRIEVAL_BENCHMARK, sanitizeRetrievalRun } from "@ryanlau/benchmarks";
+import { RETRIEVAL_BENCHMARK, sanitizeRetrievalRun } from "@workspace/benchmarks";
 
 interface BenchmarksBucket {
   list(options: {

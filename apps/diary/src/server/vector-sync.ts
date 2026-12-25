@@ -1,7 +1,11 @@
 import { env } from "cloudflare:workers";
 import { createHash } from "node:crypto";
-import { isPublicationRef } from "@ryanlau/knowledge";
-import { DIARY_PASSAGE_LENGTH, EMBEDDING_MODEL, isEmbedding } from "@ryanlau/knowledge/embeddings";
+import { isPublicationRef } from "@workspace/knowledge";
+import {
+  DIARY_PASSAGE_LENGTH,
+  EMBEDDING_MODEL,
+  isEmbedding,
+} from "@workspace/knowledge/embeddings";
 import type { DiaryEntry } from "../lib/diary";
 import { formatKnowledgeBody } from "./okf";
 

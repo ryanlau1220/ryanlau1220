@@ -22,8 +22,8 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zod": "3.25.76",
-    "@ryanlau/knowledge": "workspace:*",
-    "@ryanlau/portfolio-catalog": "workspace:*"
+    "@workspace/knowledge": "workspace:*",
+    "@workspace/portfolio-catalog": "workspace:*"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.72.2",

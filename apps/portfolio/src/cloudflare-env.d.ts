@@ -14,7 +14,7 @@ declare module "cloudflare:workers" {
     ASSETS?: { fetch(request: Request | URL | string): Promise<Response> };
     SITE_URL?: string;
     DIARY_URL?: string;
-    DIARY_KNOWLEDGE?: import("@ryanlau/knowledge").PortfolioKnowledgeService;
+    DIARY_KNOWLEDGE?: import("@workspace/knowledge").PortfolioKnowledgeService;
     CF_ANALYTICS_TOKEN?: string;
     VISITOR_LOG_DB?: GuestbookD1Database;
     TURNSTILE_SITE_KEY?: string;

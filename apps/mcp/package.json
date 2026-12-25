@@ -9,7 +9,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.5.0",
-    "@ryanlau/knowledge": "workspace:*",
+    "@workspace/knowledge": "workspace:*",
     "zod": "4.6.7"
   },
   "devDependencies": {

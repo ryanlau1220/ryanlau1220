@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../../", import.meta.url));
 
 test("per-app release history includes an earlier merge-only lockfile change", async () => {
-  const fixture = await mkdtemp(join(tmpdir(), "ryan-deployment-plan-"));
+  const fixture = await mkdtemp(join(tmpdir(), "deployment-plan-"));
   const git = (...args) => execFileSync("git", args, { cwd: fixture, encoding: "utf8" }).trim();
   try {
     const createFile = async (path, content) => {

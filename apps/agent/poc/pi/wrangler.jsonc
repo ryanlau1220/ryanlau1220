@@ -1,5 +1,5 @@
 {
-  "name": "ryan-pi-poc",
+  "name": "agent-pi-poc",
   "main": "worker.ts",
   "compatibility_date": "2025-09-02",
   "compatibility_flags": ["nodejs_compat", "enable_request_signal", "enable_abortsignal_rpc"],

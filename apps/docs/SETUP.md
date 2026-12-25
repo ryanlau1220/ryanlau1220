@@ -25,10 +25,10 @@ The deploy builds the site, checks the benchmark bucket, and verifies the live h
 
 ## Benchmark history
 
-The private `ryanlau-benchmarks` R2 bucket is already provisioned in production and bound as `BENCHMARKS`. If setting up a new Cloudflare account, create it from `apps/`:
+The private `docs-benchmarks` R2 bucket is already provisioned in production and bound as `BENCHMARKS`. If setting up a new Cloudflare account, create it from `apps/`:
 
 ```sh
-pnpm --filter diary-app exec wrangler r2 bucket create ryanlau-benchmarks --config ../docs/wrangler.jsonc
+pnpm --filter diary-app exec wrangler r2 bucket create docs-benchmarks --config ../docs/wrangler.jsonc
 ```
 
 Set the GitHub repository variable `BENCHMARK_PUBLICATION_ENABLED` to `true` when ready to publish. The production environment's Cloudflare token needs R2 write access. The workflow retains full run records in the private bucket and publishes sanitized summaries from a separate prefix. Docs can serve new results without a redeploy.

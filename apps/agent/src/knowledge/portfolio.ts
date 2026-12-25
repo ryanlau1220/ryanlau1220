@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { PROJECTS } from "@ryanlau/portfolio-catalog";
+import { PROJECTS } from "@workspace/portfolio-catalog";
 import type { Evidence } from "../evidence";
 import { lookupRelationships } from "./relationships";
 

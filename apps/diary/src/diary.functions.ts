@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
-import { isPublicationId } from "@ryanlau/knowledge";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest, getRequestHeaders } from "@tanstack/react-start/server";
+import { isPublicationId } from "@workspace/knowledge";
 import { and, eq, max, ne, sql } from "drizzle-orm";
 import {
   type DiaryEntry,

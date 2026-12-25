@@ -7,9 +7,9 @@ import {
   type PortfolioKnowledgeService,
   type PortfolioNote,
   type PublicationRef,
-} from "@ryanlau/knowledge";
-import { DIARY_PASSAGE_LENGTH, isEmbedding } from "@ryanlau/knowledge/embeddings";
-import { normalizeKnowledgeTerms } from "@ryanlau/knowledge/tools";
+} from "@workspace/knowledge";
+import { DIARY_PASSAGE_LENGTH, isEmbedding } from "@workspace/knowledge/embeddings";
+import { normalizeKnowledgeTerms } from "@workspace/knowledge/tools";
 import type { DiaryEntry } from "../lib/diary";
 import { formatKnowledgeBody, OKF_VERSION } from "./okf";
 import { vectorPublicationRef } from "./vector-sync";

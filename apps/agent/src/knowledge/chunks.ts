@@ -1,9 +1,13 @@
 // Shared by the Worker and the indexing scripts so every vector is built from the same text.
 // Changing the model, its dimensions or the chunking changes the corpus version, which makes
 // the Worker ignore the old index until `pnpm index` rebuilds it.
-import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL } from "@ryanlau/knowledge/embeddings";
+import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL } from "@workspace/knowledge/embeddings";
 
-export { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL, isEmbedding } from "@ryanlau/knowledge/embeddings";
+export {
+  EMBEDDING_DIMENSIONS,
+  EMBEDDING_MODEL,
+  isEmbedding,
+} from "@workspace/knowledge/embeddings";
 
 const WINDOW = 1200;
 const STRIDE = 1000;

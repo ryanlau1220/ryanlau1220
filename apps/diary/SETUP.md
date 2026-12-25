@@ -77,10 +77,12 @@ To run extraction against Workers AI from local development, start Diary with `D
 
 ## Semantic indexing
 
-Before the first production release with semantic indexing, create the Diary index if it does not already exist. From `apps/diary`:
+The production Diary index is `diary-knowledge`. If setting up a new account, create it from `apps/diary` before deploying:
 
 ```sh
 pnpm exec wrangler vectorize create diary-knowledge --dimensions 1024 --metric cosine
 ```
 
 Diary uses this index for Agent-approved revisions. Agent's static corpus uses its own `agent-knowledge` index. Local Diary development leaves Vectorize off by default. Set `DIARY_DEV_VECTOR_INDEX` to the name of a separate test index when you want to test semantic search.
+
+On the first rollout of revisioned publication, existing entries remain in Diary as private drafts. Review and approve each entry for the destinations where it should appear.

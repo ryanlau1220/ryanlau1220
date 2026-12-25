@@ -1,4 +1,4 @@
-import type { AgentKnowledgeService } from "@ryanlau/knowledge";
+import type { AgentKnowledgeService } from "@workspace/knowledge";
 import { createAnswerSurface, isAskAction } from "./a2ui";
 import { AG_UI_ENDPOINT, PROGRESS_EVENT, readAgUiInput } from "./ag-ui";
 import {

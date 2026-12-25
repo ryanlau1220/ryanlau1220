@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { type AgentKnowledgeService, isPublicationRef } from "@ryanlau/knowledge";
-import { readApprovedKnowledge, searchApprovedKnowledge } from "@ryanlau/knowledge/tools";
+import { type AgentKnowledgeService, isPublicationRef } from "@workspace/knowledge";
+import { readApprovedKnowledge, searchApprovedKnowledge } from "@workspace/knowledge/tools";
 import { type Evidence, searchTerms } from "../evidence";
 
 export const DIARY_SOURCE_PATH = "/api/sources/diary/";

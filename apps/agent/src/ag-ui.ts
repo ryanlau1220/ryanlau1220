@@ -1,7 +1,7 @@
 import { type ChatMessage, CONTEXT_MESSAGES, requestHistory } from "./conversation";
 
 export const AG_UI_ENDPOINT = "/api/ag-ui";
-export const PROGRESS_EVENT = "ryan.agent.progress";
+export const PROGRESS_EVENT = "agent.progress";
 
 interface RunIdentity {
   threadId: string;

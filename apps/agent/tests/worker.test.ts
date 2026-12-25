@@ -1,4 +1,4 @@
-import { PROJECTS } from "@ryanlau/portfolio-catalog";
+import { PROJECTS } from "@workspace/portfolio-catalog";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isAnswerSurface } from "../src/a2ui";
 import worker, { rateLimitKey } from "../src/worker";
@@ -611,9 +611,9 @@ describe("AG-UI admission and transport", () => {
       answer: "Ryan worked at First Pavilion.",
       citations: [{ id: "resume-4" }],
     });
-    expect(
-      events.some((event) => event.type === "CUSTOM" && event.name === "ryan.agent.progress"),
-    ).toBe(true);
+    expect(events.some((event) => event.type === "CUSTOM" && event.name === "agent.progress")).toBe(
+      true,
+    );
   });
 
   it("rejects caller-supplied tools and unverified clients before inference", async () => {

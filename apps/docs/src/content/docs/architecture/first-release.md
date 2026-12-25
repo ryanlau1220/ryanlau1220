@@ -8,7 +8,7 @@ description: Prepare the Cloudflare release, verify each public boundary, and re
 
 Run the workspace check and built-Worker integration suite from `apps/`. Use a synthetic draft with distinct text for the private and approved revisions. Exercise public Diary, Portfolio, and Agent approval independently, then replace a revision and revoke one destination. Verify the unaffected readers still receive the approved revision. Compare existing Portfolio order, projects, and guestbook behavior before considering any registry migration.
 
-Confirm the production Cloudflare account has the Diary D1 database, the private photo bucket, the `diary-knowledge` cosine index with 1,024 dimensions, and the private `ryanlau-benchmarks` bucket. Confirm the named Worker service bindings point to this account. Enable `BENCHMARK_PUBLICATION_ENABLED` only after verifying the benchmark token and bucket. Record the deployed SHA and Worker version for each app before the rollout. [Workspace setup](https://github.com/ryanlau1220/ryanlau1220/blob/main/apps/WORKSPACE.md)
+Confirm the production Cloudflare account has the Diary D1 database, the private photo bucket, the `diary-knowledge` cosine index with 1,024 dimensions, and the private `docs-benchmarks` bucket. Confirm the named Worker service bindings point to this account. Enable `BENCHMARK_PUBLICATION_ENABLED` only after verifying the benchmark token and bucket. Record the deployed SHA and Worker version for each app before the rollout. [Workspace setup](https://github.com/ryanlau1220/ryanlau1220/blob/main/apps/WORKSPACE.md)
 
 ## Order and checks
 

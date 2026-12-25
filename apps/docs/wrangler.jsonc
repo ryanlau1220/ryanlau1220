@@ -1,7 +1,7 @@
 {
-  "name": "ryanlau-docs",
+  "name": "docs",
   "main": "./src/worker.ts",
-  "r2_buckets": [{ "binding": "BENCHMARKS", "bucket_name": "ryanlau-benchmarks" }],
+  "r2_buckets": [{ "binding": "BENCHMARKS", "bucket_name": "docs-benchmarks" }],
   "compatibility_date": "2025-09-02",
   "routes": [{ "pattern": "docs.ryanlau1220.dev", "custom_domain": true }],
   "workers_dev": false,

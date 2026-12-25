@@ -1,5 +1,5 @@
 {
-  "name": "@ryanlau/knowledge",
+  "name": "@workspace/knowledge",
   "private": true,
   "type": "module",
   "exports": {

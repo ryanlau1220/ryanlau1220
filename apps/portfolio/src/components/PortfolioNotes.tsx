@@ -1,4 +1,4 @@
-import type { PortfolioNote } from "@ryanlau/knowledge";
+import type { PortfolioNote } from "@workspace/knowledge";
 import { ArrowUpRight } from "lucide-react";
 
 const dateFormat = new Intl.DateTimeFormat("en", {

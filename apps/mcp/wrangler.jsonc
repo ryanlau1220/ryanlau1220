@@ -1,5 +1,5 @@
 {
-  "name": "ryanlau-knowledge-mcp",
+  "name": "mcp",
   "main": "src/worker.ts",
   "compatibility_date": "2025-09-02",
   "compatibility_flags": ["nodejs_compat"],
