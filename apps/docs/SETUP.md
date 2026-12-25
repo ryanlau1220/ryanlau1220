@@ -32,3 +32,5 @@ pnpm --filter diary-app exec wrangler r2 bucket create docs-benchmarks --config 
 ```
 
 Set the GitHub repository variable `BENCHMARK_PUBLICATION_ENABLED` to `true` when ready to publish. The production environment's Cloudflare token needs R2 write access. The workflow retains full run records in the private bucket and publishes sanitized summaries from a separate prefix. Docs can serve new results without a redeploy.
+
+After the next owner push that runs the retrieval benchmark or the weekly scheduled run, confirm the **Publish benchmark history** job succeeded. Check that the public endpoint lists the expected run ID and commit. The archive and public summary are written under separate prefixes. The public endpoint reads the summary prefix only.
