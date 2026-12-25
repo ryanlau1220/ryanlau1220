@@ -44,6 +44,7 @@ export async function synchronizePublication(id: string) {
     : db
         .prepare(`
       DELETE FROM knowledge_documents WHERE entry_id = ?1 AND EXISTS (${currentJob})
+      AND NOT EXISTS (SELECT 1 FROM publications WHERE entry_id = ?1 AND snapshot IS NOT NULL)
     `)
         .bind(entry_id, revision);
 
@@ -84,7 +85,8 @@ export async function reconcileKnowledge() {
     WHERE (p.snapshot IS NOT NULL AND (d.revision IS NULL OR d.revision <> p.revision))
        OR (p.snapshot IS NULL AND d.entry_id IS NOT NULL)
     LIMIT 50
-    ON CONFLICT(entry_id) DO NOTHING
+    ON CONFLICT(entry_id) DO UPDATE SET revision = excluded.revision,
+      updated_at = excluded.updated_at WHERE publication_outbox.revision <> excluded.revision
   `)
     .run();
   const { results } = await db

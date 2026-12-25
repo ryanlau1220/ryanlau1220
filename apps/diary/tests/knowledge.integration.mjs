@@ -76,6 +76,66 @@ async function addEntry(db, id, title, diary, portfolio, agent) {
   }
 }
 
+async function verifyPublicationRetries(diary, db) {
+  const id = "77777777-7777-4777-8777-777777777777";
+  const sync = () => diary.scheduled({ cron: "*/5 * * * *" });
+  const read = () => diary.fetch(`/knowledge/${id}.md`);
+  const queued = () =>
+    db
+      .prepare("SELECT revision FROM publication_outbox WHERE entry_id = ?")
+      .bind(id)
+      .first("revision");
+  const replay = (revision) =>
+    db
+      .prepare("INSERT OR REPLACE INTO publication_outbox VALUES (?, ?, 0)")
+      .bind(id, revision)
+      .run();
+  const publish = (revision, snapshot, slug) =>
+    db
+      .prepare(
+        "UPDATE publications SET revision = ?, snapshot = ?, diary_slug = ? WHERE entry_id = ?",
+      )
+      .bind(revision, snapshot, slug, id)
+      .run();
+  await addEntry(db, id, "Publication Retry Fixture", true, false, false);
+  const original = JSON.parse(
+    await db
+      .prepare("SELECT snapshot FROM publications WHERE entry_id = ?")
+      .bind(id)
+      .first("snapshot"),
+  );
+  let seed = 137;
+  let revision = 1;
+  for (let sample = 0; sample < 12; sample++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const stale = 1 + (seed % revision);
+    revision += 2 + (seed % 3);
+    const marker = `revision-fixture-${revision}-approved`;
+    const snapshot = JSON.stringify({ ...original, takeaways: [marker] });
+    if (sample % 4 === 0) {
+      await publish(revision, "{", original.slug);
+      await sync();
+      assert.equal(await queued(), revision, "a failed projection must stay queued");
+    }
+    await publish(revision, snapshot, original.slug);
+    await replay(stale);
+    assert.equal((await read()).status, 404, "a stale projection must stay private");
+    await sync();
+    await replay(revision);
+    await sync();
+    const current = await read();
+    assert.equal(current.status, 200);
+    assert.ok((await current.text()).includes(marker));
+    assert.equal(await queued(), null);
+    await publish(++revision, null, null);
+    await replay(stale);
+    assert.equal((await read()).status, 404, "revoke takes effect before synchronization");
+    await sync();
+    assert.equal(await queued(), null);
+    assert.equal((await read()).status, 404);
+  }
+}
+
 async function measurePublication({ diary, portfolio, agent, db }) {
   const samples = 20;
   const id = "66666666-6666-4666-8666-666666666666";
@@ -377,6 +437,7 @@ test("the built Workers enforce independent publication flags and immediate revo
       await db.prepare("SELECT count(*) AS total FROM fixture_vectors").first("total"),
       0,
     );
+    await verifyPublicationRetries(diary, db);
     if (process.env.DIARY_MEASURE_PUBLICATION === "1")
       await measurePublication({ diary, portfolio, agent, db });
   } catch (error) {
