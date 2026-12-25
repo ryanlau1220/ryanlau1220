@@ -16,7 +16,8 @@
       "!**/blob-report",
       "!**/routeTree.gen.ts",
       "!**/worker-configuration.d.ts",
-      "!**/migrations/meta"
+      "!**/migrations/meta",
+      "!docs/public/openapi.json"
     ]
   },
   "assist": {
@@ -31,7 +32,24 @@
     "rules": {
       "preset": "recommended",
       "style": {
-        "noNonNullAssertion": "off"
+        "noNonNullAssertion": "off",
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "patterns": [
+              {
+                "group": [
+                  "**/agent/src/**",
+                  "**/diary/src/**",
+                  "**/docs/src/**",
+                  "**/mcp/src/**",
+                  "**/portfolio/src/**"
+                ],
+                "message": "Use a workspace package export or the published service across application boundaries."
+              }
+            ]
+          }
+        }
       },
       "correctness": {
         "noUnusedVariables": "error"
@@ -60,7 +78,9 @@
       "includes": ["agent/src/style.css"],
       "linter": {
         "rules": {
-          "style": { "noDescendingSpecificity": "off" }
+          "style": {
+            "noDescendingSpecificity": "off"
+          }
         }
       }
     }

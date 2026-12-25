@@ -60,6 +60,7 @@ jobs:
               - *docs
               - "apps/portfolio/**"
             docs_site:
+              # Include Markdown, MDX, and the API contracts in apps/packages/api.
               - *shared
               - "apps/docs/**"
             diary:
@@ -128,6 +129,15 @@ jobs:
       # Lints the whole workspace, then type-checks, unit-tests and builds every app.
       - name: Lint, type-check, test, and build
         run: pnpm run check
+
+      - name: Upload generated public API specification
+        if: needs.changes.outputs.docs_site == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: public-openapi
+          path: apps/docs/dist/openapi.json
+          if-no-files-found: error
+          overwrite: true
 
       - name: Verify cross-app knowledge authorization
         id: knowledge

@@ -1,5 +1,6 @@
 import { createStartHandler, defaultStreamHandler } from "@tanstack/react-start/server";
 import { createServerEntry } from "@tanstack/react-start/server-entry";
+import { diaryKnowledgePrefix } from "@workspace/api/diary";
 import { readPublicKnowledge } from "./server/knowledge";
 import { reconcileKnowledge } from "./server/knowledge-sync";
 import { cleanupPhotos } from "./server/photo-cleanup";
@@ -47,8 +48,10 @@ const server = createServerEntry({
   async fetch(request, options) {
     try {
       const path = new URL(request.url).pathname;
-      if (request.method === "GET" && path.startsWith("/knowledge/")) {
-        return withSecurityHeaders(await readPublicKnowledge(path.slice("/knowledge/".length)));
+      if (request.method === "GET" && path.startsWith(diaryKnowledgePrefix)) {
+        return withSecurityHeaders(
+          await readPublicKnowledge(path.slice(diaryKnowledgePrefix.length)),
+        );
       }
       return withSecurityHeaders(await startHandler(request, options));
     } catch (error) {

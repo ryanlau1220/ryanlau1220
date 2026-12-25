@@ -1,0 +1,22 @@
+{
+  "name": "@workspace/api",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./agent": "./agent.ts",
+    "./diary": "./diary.ts",
+    "./docs": "./docs.ts",
+    "./portfolio": "./portfolio.ts",
+    "./agent-protocol": "./agent-protocol.ts",
+    "./diary-domain": "./diary-domain.ts"
+  },
+  "dependencies": {
+    "@orpc/contract": "1.17.4",
+    "@workspace/benchmarks": "workspace:*",
+    "@workspace/knowledge": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "imports": {
+    "#http-errors": "./http-errors.ts"
+  }
+}

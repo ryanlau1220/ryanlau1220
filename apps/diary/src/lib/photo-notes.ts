@@ -1,21 +1,13 @@
+import type { PhotoNotes } from "@workspace/api/diary";
+
+export type { PhotoNotes, PhotoReview } from "@workspace/api/diary";
+
 export const PHOTO_NOTES_LIMITS = {
   title: 120,
   transcript: 5000,
   summary: 1500,
   terms: 10,
 } as const;
-
-export interface PhotoNotes {
-  title: string;
-  transcript: string;
-  summary: string;
-  terms: string[];
-}
-
-export interface PhotoReview extends PhotoNotes {
-  photoId: string;
-  reviewedAt: number;
-}
 
 export function parsePhotoNotes(value: unknown): PhotoNotes {
   if (!value || typeof value !== "object") throw new Error("Photo notes must be an object.");

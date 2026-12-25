@@ -11,6 +11,8 @@ pnpm dev                 # http://localhost:3003
 pnpm test
 ```
 
+The Docs dev server and build both generate `public/openapi.json` from `apps/packages/api`. Run `pnpm api:generate` from `apps/docs` to refresh the spec after changing a contract during an active dev session. CI builds the spec and attaches it to validation runs that affect Docs.
+
 ## Manual deployment
 
 From `apps/docs`, use the deployment script with a Wrangler login for the production account:

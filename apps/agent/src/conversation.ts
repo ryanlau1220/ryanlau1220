@@ -1,11 +1,15 @@
-/** Request limits shared by the browser client and the Worker's validation. */
-export const MAX_MESSAGES = 10;
-export const MAX_MESSAGE_CHARS = 2000;
-export const MAX_BODY_BYTES = 16000;
-/** The model receives at most this many recent messages, so the client sends no more. */
-export const CONTEXT_MESSAGES = 6;
+import type { ChatMessage } from "@workspace/api/agent";
 
-export type ChatMessage = { role: "user" | "assistant"; content: string };
+export type { ChatMessage } from "@workspace/api/agent";
+
+import { CONTEXT_MESSAGES, MAX_BODY_BYTES, MAX_MESSAGE_CHARS } from "@workspace/api/agent-protocol";
+
+export {
+  CONTEXT_MESSAGES,
+  MAX_BODY_BYTES,
+  MAX_MESSAGE_CHARS,
+  MAX_MESSAGES,
+} from "@workspace/api/agent-protocol";
 
 const encoder = new TextEncoder();
 /**

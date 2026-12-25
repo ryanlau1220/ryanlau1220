@@ -1,4 +1,6 @@
 import { env, WorkerEntrypoint } from "cloudflare:workers";
+import { call, implement, ORPCError } from "@orpc/server";
+import { diaryPublicContract } from "@workspace/api/diary";
 import {
   type AgentKnowledgeService,
   type AgentSource,
@@ -148,31 +150,37 @@ export class AgentKnowledge extends WorkerEntrypoint implements AgentKnowledgeSe
   }
 }
 
+const publicProcedures = implement(diaryPublicContract);
+
+const readIndex = publicProcedures.readDiaryKnowledgeIndex.handler(async () => {
+  const { results } = await env.DIARY_DB.prepare(`
+    SELECT p.entry_id, p.diary_slug ${activeDocuments}
+    WHERE p.diary_slug IS NOT NULL ORDER BY p.published_at DESC, p.entry_id LIMIT 100
+  `).all<Pick<ApprovedRow, "entry_id" | "diary_slug">>();
+  const links = results.map((entry) => `* [${entry.diary_slug}](${entry.entry_id}.md)`);
+  return `---\nokf_version: "${OKF_VERSION}"\n---\n\n# Diary knowledge\n\n${links.join("\n")}\n`;
+});
+
+const readConcept = publicProcedures.readDiaryKnowledge.handler(async ({ input: { id } }) => {
+  const document = await env.DIARY_DB.prepare(`
+    SELECT d.markdown ${activeDocuments} WHERE d.entry_id = ? AND p.diary_slug IS NOT NULL
+  `)
+    .bind(id)
+    .first<string>("markdown");
+  if (!document) throw new ORPCError("NOT_FOUND");
+  return document;
+});
+
 export async function readPublicKnowledge(path: string) {
   const headers = { "Content-Type": "text/markdown; charset=utf-8" };
-  const db = env.DIARY_DB;
-  if (path === "index.md") {
-    const { results } = await db
-      .prepare(`
-      SELECT p.entry_id, p.diary_slug ${activeDocuments}
-      WHERE p.diary_slug IS NOT NULL ORDER BY p.published_at DESC, p.entry_id LIMIT 100
-    `)
-      .all<Pick<ApprovedRow, "entry_id" | "diary_slug">>();
-    const links = results.map((entry) => `* [${entry.diary_slug}](${entry.entry_id}.md)`);
-    return new Response(
-      `---\nokf_version: "${OKF_VERSION}"\n---\n\n# Diary knowledge\n\n${links.join("\n")}\n`,
-      { headers },
-    );
-  }
   const id = path.endsWith(".md") ? path.slice(0, -3) : "";
+  if (path === "index.md") return new Response(await call(readIndex, undefined), { headers });
   if (isPublicationId(id)) {
-    const document = await db
-      .prepare(`
-      SELECT d.markdown ${activeDocuments} WHERE d.entry_id = ? AND p.diary_slug IS NOT NULL
-    `)
-      .bind(id)
-      .first<string>("markdown");
-    if (document) return new Response(document, { headers });
+    try {
+      return new Response(await call(readConcept, { id }), { headers });
+    } catch (error) {
+      if (!(error instanceof ORPCError && error.code === "NOT_FOUND")) throw error;
+    }
   }
-  return new Response("Not found.", { status: 404 });
+  return new Response("Not found.", { status: 404, headers });
 }

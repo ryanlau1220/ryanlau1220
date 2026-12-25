@@ -16,6 +16,8 @@
     "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
+    "@orpc/server": "1.17.4",
+    "@workspace/api": "workspace:*",
     "@cloudflare/vite-plugin": "^1.72.2",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-devtools": "latest",
@@ -30,7 +32,8 @@
     "tailwindcss": "^4.3.5",
     "three": "^0.187.0",
     "@workspace/knowledge": "workspace:*",
-    "@workspace/portfolio-catalog": "workspace:*"
+    "@workspace/portfolio-catalog": "workspace:*",
+    "@orpc/openapi": "1.17.4"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",

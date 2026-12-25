@@ -96,6 +96,8 @@ export default function EntryEditor({
     if (!window.confirm("Remove this photo from the page?")) return;
     setBusy(true);
     try {
+      if (draftVersion === undefined)
+        throw new Error("Reopen the editor to load the latest draft.");
       const result = await deletePhoto({ data: { id, draftVersion } });
       if (result.draftVersion) setDraftVersion(result.draftVersion);
       setPhotos((current) => current.filter((photo) => photo.id !== id));
@@ -127,10 +129,14 @@ export default function EntryEditor({
         tags: form.tags.split(","),
         links: linesToLinks(form.links),
       };
+      if (entryId && draftVersion === undefined) {
+        throw new Error("Reopen the editor to load the latest draft.");
+      }
       setStatus("Writing the page…");
-      const saved = entryId
-        ? await updateEntry({ data: { id: entryId, draftVersion, ...payload } })
-        : await createEntry({ data: payload });
+      const saved =
+        entryId && draftVersion !== undefined
+          ? await updateEntry({ data: { id: entryId, draftVersion, ...payload } })
+          : await createEntry({ data: payload });
       if (!saved) throw new Error("The page could not be saved.");
       setEntryId(saved.id);
       setDraftVersion(saved.draftVersion);

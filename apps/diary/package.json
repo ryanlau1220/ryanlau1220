@@ -21,6 +21,8 @@
     "seed:remote": "node scripts/seed.mjs --remote"
   },
   "dependencies": {
+    "@orpc/server": "1.17.4",
+    "@workspace/api": "workspace:*",
     "@cf-wasm/og": "^0.7.0",
     "@cloudflare/vite-plugin": "^1.72.2",
     "@fontsource/caveat": "^5.3.1",
@@ -38,7 +40,8 @@
     "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5",
     "three": "^0.187.0",
-    "@workspace/knowledge": "workspace:*"
+    "@workspace/knowledge": "workspace:*",
+    "@orpc/contract": "1.17.4"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",

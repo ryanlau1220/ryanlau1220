@@ -65,7 +65,13 @@
 
         status.textContent = records.length ? "" : "No benchmark runs have been published yet.";
         table.hidden = records.length === 0;
-        const rows = records.map(({ run, recallHits, answerable, datasetSha256, status }, index) => {
+        const measured = records.filter((record) => record.status !== "failed");
+        const rows = records.map((record, index) => {
+          const { run, status } = record;
+          const measurement = record.status === "failed" ? undefined : record;
+          const recallHits = measurement?.recallHits;
+          const answerable = measurement?.answerable;
+          const datasetSha256 = measurement?.datasetSha256;
           const row = document.createElement("tr");
           row.insertCell().textContent = date.format(new Date(run.timestamp));
           const link = document.createElement("a");
@@ -82,8 +88,8 @@
             candidate.datasetSha256 === datasetSha256 &&
             candidate.run.environment === run.environment
           );
-          const previousHits = previous?.recallHits;
-          const previousTotal = previous?.answerable;
+          const previousHits = previous?.status === "passed" ? previous.recallHits : undefined;
+          const previousTotal = previous?.status === "passed" ? previous.answerable : undefined;
           row.insertCell().textContent =
             recallHits && answerable && previousHits && previousTotal
               ? `${signed.format(100 * (recallHits[5] / answerable - previousHits[5] / previousTotal))} pp`
@@ -92,8 +98,8 @@
         });
         table.tBodies[0]?.replaceChildren(...rows);
 
-        const latest = records.find(({ status }) => status === "passed");
-        const points = records.flatMap(({ run, recallHits, answerable, datasetSha256 }) =>
+        const latest = measured.find(({ status }) => status === "passed");
+        const points = measured.flatMap(({ run, recallHits, answerable, datasetSha256 }) =>
           recallHits && answerable && latest &&
             datasetSha256 === latest.datasetSha256 && run.environment === latest.run.environment
             ? [[run.timestamp, 100 * recallHits[5] / answerable]]

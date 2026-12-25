@@ -1,9 +1,12 @@
 import { createHash } from "node:crypto";
+import { call, implement, ORPCError } from "@orpc/server";
+import { agentPublicContract } from "@workspace/api/agent";
+import { diarySourcePath } from "@workspace/api/agent-protocol";
 import { type AgentKnowledgeService, isPublicationRef } from "@workspace/knowledge";
 import { readApprovedKnowledge, searchApprovedKnowledge } from "@workspace/knowledge/tools";
 import { type Evidence, searchTerms } from "../evidence";
 
-export const DIARY_SOURCE_PATH = "/api/sources/diary/";
+export const DIARY_SOURCE_PATH = diarySourcePath;
 
 export async function retrieveDiaryEvidence(
   service: AgentKnowledgeService | undefined,
@@ -50,6 +53,14 @@ export async function verifyDiaryEvidence(
   }
 }
 
+const readCitation = implement(agentPublicContract.readAgentDiarySource)
+  .$context<{ service: AgentKnowledgeService | undefined }>()
+  .handler(async ({ input, context: { service } }) => {
+    const source = service && (await readApprovedKnowledge(service, input));
+    if (!source) throw new ORPCError("NOT_FOUND");
+    return `${source.title}\n\n${source.body}\n`;
+  });
+
 export async function handleDiaryCitation(
   path: string,
   service: AgentKnowledgeService | undefined,
@@ -64,10 +75,10 @@ export async function handleDiaryCitation(
   const ref = { id, revision: Number(version) };
   if (!rest.length && version === String(ref.revision) && isPublicationRef(ref)) {
     try {
-      const source = service && (await readApprovedKnowledge(service, ref));
-      if (source) return new Response(`${source.title}\n\n${source.body}\n`, { headers });
-    } catch {
-      return new Response("Source temporarily unavailable.", { status: 503, headers });
+      return new Response(await call(readCitation, ref, { context: { service } }), { headers });
+    } catch (error) {
+      if (!(error instanceof ORPCError && error.code === "NOT_FOUND"))
+        return new Response("Source temporarily unavailable.", { status: 503, headers });
     }
   }
   return new Response("Source not found.", { status: 404, headers });

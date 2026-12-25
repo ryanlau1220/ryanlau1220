@@ -17,6 +17,12 @@ The Diary owner records and approves knowledge. Visitors use Portfolio to discov
 | Agent Worker     | Evidence retrieval, inference, citations, and interactive answers                 | Existing source corpus, Vectorize, and Agent-approved Diary revisions |
 | Documentation    | Architecture and reproducible engineering measurements                            | Versioned content and sanitized results                               |
 
+## API contracts
+
+Each app owns its procedures in the shared `@workspace/api` package. Runtime handlers implement those contracts, and the Docs build generates the [public OpenAPI reference](/api/public/) from them. Owner procedures stay behind Diary’s TanStack Start session and origin checks. Authentication, media, feeds, and Agent streaming retain their existing transports.
+
+Portfolio and Agent use Diary’s read-only service bindings. Docs reads sanitized benchmark summaries and renders the generated spec. The workspace lint check rejects direct imports from another app’s source tree.
+
 ## Publication boundary
 
 Each saved Diary draft starts private. An explicit owner action approves a revision for selected destinations. Public requests resolve the approved revision through Diary. Draft edits leave it in place until a replacement is approved or the owner revokes access.

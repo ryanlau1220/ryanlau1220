@@ -1,60 +1,18 @@
 /** Shapes and validation shared by the server functions and the browser. */
 
-export interface DiaryLink {
-  label: string;
-  url: string;
-}
+import type { DiaryEntry, DiaryLink } from "@workspace/api/diary";
+import { knowledgeKinds } from "@workspace/api/diary-domain";
 
-export interface DiaryPhoto {
-  id: string;
-  url: string;
-  width: number;
-  height: number;
-  alt: string;
-}
-
-export const PUBLICATION_DESTINATIONS = ["diary", "portfolio", "agent"] as const;
-export type PublicationDestination = (typeof PUBLICATION_DESTINATIONS)[number];
-
-export interface PublicationSettings {
-  diary: boolean;
-  portfolio: boolean;
-  agent: boolean;
-}
-
-export const KNOWLEDGE_KINDS = {
-  memory: "Memory",
-  note: "Learning note",
-  project: "Project",
-  experience: "Experience",
-  event: "Event",
-  certification: "Certification",
-  achievement: "Achievement",
-  resource: "Resource",
-  profile: "Profile",
-} as const;
+export type {
+  DiaryEntry,
+  DiaryLink,
+  DiaryPhoto,
+  PublicationSettings,
+} from "@workspace/api/diary";
+export { publicationDestinations as PUBLICATION_DESTINATIONS } from "@workspace/api/diary-domain";
+export type PublicationDestination = keyof import("@workspace/api/diary").PublicationSettings;
+export const KNOWLEDGE_KINDS = knowledgeKinds;
 export type KnowledgeKind = keyof typeof KNOWLEDGE_KINDS;
-
-export interface DiaryEntry {
-  id: string;
-  slug: string;
-  title: string;
-  kind?: KnowledgeKind;
-  body?: string;
-  eventName: string | null;
-  entryDate: string;
-  takeaways: string[];
-  feeling: string;
-  tags: string[];
-  links: DiaryLink[];
-  photos: DiaryPhoto[];
-  owner?: {
-    draftVersion: number;
-    publication:
-      | (PublicationSettings & { draftVersion: number; synchronizedAt: number | null })
-      | null;
-  };
-}
 
 export interface EntryInput {
   slug: string;

@@ -1,45 +1,7 @@
-/** A2UI 1.0 messages emitted by this agent's approved response catalog. */
-export type A2uiMessage =
-  | { version: "1.0"; createSurface: { surfaceId: string; catalogId: string } }
-  | {
-      version: "1.0";
-      updateDataModel: { surfaceId: string; path: string; value: { answer: string } };
-    }
-  | {
-      version: "1.0";
-      updateComponents: { surfaceId: string; components: Record<string, unknown>[] };
-    };
+import type { a2uiMessage } from "@workspace/api/agent";
 
-/** The 1.0 client-to-agent action envelope supported by this app. */
-export type A2uiAction = {
-  version: "1.0";
-  action: {
-    name: "ask";
-    surfaceId: "answer";
-    sourceComponentId: string;
-    timestamp: string;
-    context: { question: string };
-  };
-};
-
-export function isAskAction(value: unknown, question: string): value is A2uiAction {
-  if (!value || typeof value !== "object") return false;
-  const input = value as Partial<A2uiAction>;
-  const action = input.action;
-  return (
-    input.version === "1.0" &&
-    !!action &&
-    action.name === "ask" &&
-    action.surfaceId === "answer" &&
-    typeof action.sourceComponentId === "string" &&
-    /^[a-zA-Z][a-zA-Z0-9_]{0,39}$/.test(action.sourceComponentId) &&
-    typeof action.timestamp === "string" &&
-    Number.isFinite(Date.parse(action.timestamp)) &&
-    !!action.context &&
-    action.context.question === question &&
-    question.length <= 160
-  );
-}
+export type { A2uiAction } from "@workspace/api/agent";
+export type A2uiMessage = (typeof a2uiMessage)["_output"];
 
 const CATALOG = "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json";
 

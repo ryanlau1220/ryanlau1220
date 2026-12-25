@@ -1,13 +1,17 @@
-import type { AgentKnowledgeService } from "@workspace/knowledge";
-import { createAnswerSurface, isAskAction } from "./a2ui";
-import { AG_UI_ENDPOINT, PROGRESS_EVENT, readAgUiInput } from "./ag-ui";
+import { call, implement, ORPCError } from "@orpc/server";
 import {
-  type ChatMessage,
-  CONTEXT_MESSAGES,
-  MAX_BODY_BYTES,
-  MAX_MESSAGE_CHARS,
-  MAX_MESSAGES,
-} from "./conversation";
+  type AgentAgUiInput,
+  type AgentChatInput,
+  agentAgUiEnvelope,
+  agentChatEnvelope,
+  agentPublicContract,
+  askAction,
+} from "@workspace/api/agent";
+import { agentChatPath, agentConfigPath } from "@workspace/api/agent-protocol";
+import type { AgentKnowledgeService } from "@workspace/knowledge";
+import { createAnswerSurface } from "./a2ui";
+import { AG_UI_ENDPOINT, PROGRESS_EVENT } from "./ag-ui";
+import { type ChatMessage, CONTEXT_MESSAGES, MAX_BODY_BYTES } from "./conversation";
 import type { Evidence } from "./evidence";
 import { handleDiaryCitation, retrieveDiaryEvidence, verifyDiaryEvidence } from "./knowledge/diary";
 import { lookupPortfolio } from "./knowledge/portfolio";
@@ -200,14 +204,29 @@ async function verifyTurnstile(token: string, ip: string, secret: string, hostna
   );
 }
 
+function readAgUiInput(value: unknown) {
+  const parsed = agentAgUiEnvelope.safeParse(value);
+  if (!parsed.success) return null;
+  const { threadId, runId, messages, forwardedProps } = parsed.data;
+  return {
+    run: { threadId, runId },
+    messageIds: messages.map(({ id }) => id),
+    payload: {
+      messages: messages.map(({ role, content }) => ({ role, content })),
+      turnstileToken: forwardedProps?.turnstileToken,
+      ...(forwardedProps?.a2uiAction === undefined
+        ? {}
+        : { a2uiAction: forwardedProps.a2uiAction }),
+    },
+  };
+}
+
 /** Reject a request before any model work unless it is valid, within limits and verified. */
 async function admit(
   request: Request,
   env: WorkerEnv,
   agUi: boolean,
-): Promise<
-  { messages: ChatMessage[]; run?: { threadId: string; runId: string } } | { response: Response }
-> {
+): Promise<{ input: AgentChatInput | AgentAgUiInput } | { response: Response }> {
   const url = new URL(request.url);
   const reject = async (error: string, status: number, headers?: Record<string, string>) => {
     // Discard an unread body so the connection can be reused for the visitor's next request.
@@ -242,30 +261,17 @@ async function admit(
   const input = agUi ? readAgUiInput(payload) : null;
   if (agUi && !input) return reject("Invalid AG-UI run.", 400);
   if (input) payload = input.payload;
-  if (
-    !payload ||
-    typeof payload !== "object" ||
-    !("messages" in payload) ||
-    !Array.isArray(payload.messages)
-  )
-    return reject("Invalid conversation.", 400);
-  const messages: ChatMessage[] = payload.messages;
-  if (
-    !messages.length ||
-    messages.length > MAX_MESSAGES ||
-    messages.some(
-      (m) =>
-        !m ||
-        !["user", "assistant"].includes(m.role) ||
-        typeof m.content !== "string" ||
-        !m.content.trim() ||
-        m.content.length > MAX_MESSAGE_CHARS,
-    ) ||
-    messages.at(-1)?.role !== "user"
-  )
-    return reject("Conversation is invalid or too long.", 400);
-  if ("a2uiAction" in payload && !isAskAction(payload.a2uiAction, messages.at(-1)!.content))
-    return reject("Invalid interface action.", 400);
+  const chat = agentChatEnvelope.safeParse(payload);
+  if (!chat.success) return reject("Conversation is invalid or too long.", 400);
+  const messages = chat.data.messages;
+  if (!payload || typeof payload !== "object") return reject("Invalid conversation.", 400);
+  const a2uiAction = "a2uiAction" in payload ? payload.a2uiAction : undefined;
+  const parsedAction = askAction.safeParse(a2uiAction);
+  const action =
+    parsedAction.success && parsedAction.data.action.context.question === messages.at(-1)!.content
+      ? parsedAction.data
+      : undefined;
+  if ("a2uiAction" in payload && !action) return reject("Invalid interface action.", 400);
   const token = "turnstileToken" in payload ? payload.turnstileToken : undefined;
   if (typeof token !== "string" || !token || token.length > 2048)
     return reject("Please complete the verification and try again.", 403);
@@ -273,7 +279,17 @@ async function admit(
   if (verified === "unavailable")
     return reject("Verification is unavailable right now. Please try again.", 503);
   if (!verified) return reject("Verification failed. Please try again.", 403);
-  return { messages: messages.map(({ role, content }) => ({ role, content })), run: input?.run };
+  const forwardedProps = { turnstileToken: token, ...(action && { a2uiAction: action }) };
+  if (!input) return { input: { messages, ...forwardedProps } };
+  return {
+    input: {
+      ...input.run,
+      messages: messages.map((message, index) => ({ ...message, id: input.messageIds[index]! })),
+      tools: [],
+      context: [],
+      forwardedProps,
+    },
+  };
 }
 
 async function answer(
@@ -281,7 +297,7 @@ async function answer(
   env: WorkerEnv,
   onEvent?: (event: ProgressEvent) => void,
   signal?: AbortSignal,
-): Promise<Response> {
+) {
   const question = messages.at(-1)!.content;
   const previous =
     [...messages.slice(0, -1)].reverse().find((m) => m.role === "user")?.content ?? "";
@@ -348,7 +364,7 @@ async function answer(
     const { answer, source, followUps } = retrieval.catalog;
     const { id, title, section, url } = source;
     const a2ui = await step(INTERFACE, () => createAnswerSurface(answer, followUps, "card"));
-    return json({
+    return {
       answer,
       a2ui,
       citations: [{ id, title, section, url }],
@@ -357,11 +373,11 @@ async function answer(
       elapsedMs: Date.now() - started,
       grounded: true,
       events,
-    });
+    };
   }
   const { evidence = [] } = retrieval;
   if (!evidence.length)
-    return json({
+    return {
       answer:
         "I couldn't find supporting evidence in the approved sources. Try asking about Ryan’s experience, resume, or this repository.",
       a2ui: createAnswerSurface(
@@ -374,7 +390,7 @@ async function answer(
       elapsedMs: Date.now() - started,
       grounded: false,
       events,
-    });
+    };
   const context = evidence
     .map((d) => `[${d.id}] ${d.title} — ${d.section}\n${d.content}`)
     .join("\n\n");
@@ -388,10 +404,9 @@ async function answer(
   } catch {
     // Provider errors may contain the prompt or a visitor's question.
     if (!signal?.aborted) console.error("Answer generation failed.");
-    return json(
-      { error: "The agent couldn't produce an answer right now. Please try again." },
-      503,
-    );
+    throw new ORPCError("SERVICE_UNAVAILABLE", {
+      message: "The agent couldn't produce an answer right now. Please try again.",
+    });
   }
   let parsed: ReturnType<typeof parseAnswer>;
   try {
@@ -414,10 +429,12 @@ async function answer(
     console.error(
       error instanceof SyntaxError ? "Answer invalid JSON." : "Answer validation failed.",
     );
-    return json({ error: "The agent couldn't produce a verified answer. Please try again." }, 503);
+    throw new ORPCError("SERVICE_UNAVAILABLE", {
+      message: "The agent couldn't produce a verified answer. Please try again.",
+    });
   }
   if (!parsed)
-    return json({
+    return {
       answer: "I couldn't find enough information in the approved sources to answer that.",
       a2ui: createAnswerSurface(
         "I couldn't find enough information in the approved sources to answer that.",
@@ -429,7 +446,7 @@ async function answer(
       elapsedMs: Date.now() - started,
       grounded: false,
       events,
-    });
+    };
   const a2ui = await step(
     INTERFACE,
     () => createAnswerSurface(parsed.answer, parsed.suggestions, parsed.layout, parsed.components),
@@ -438,7 +455,7 @@ async function answer(
       return "updateComponents" in update ? "Validated A2UI 1.0 surface" : "A2UI 1.0";
     },
   );
-  return json({
+  return {
     answer: parsed.answer,
     a2ui,
     citations: parsed.cited.map(({ id, title, section, url }) => ({ id, title, section, url })),
@@ -454,31 +471,70 @@ async function answer(
     elapsedMs: Date.now() - started,
     grounded: true,
     events,
-  });
+  };
+}
+
+const configProcedure = implement(agentPublicContract.getAgentConfig)
+  .$context<{ env: WorkerEnv }>()
+  .handler(({ context: { env } }) => ({ turnstileSiteKey: env.TURNSTILE_SITE_KEY ?? "" }));
+
+type AnswerContext = {
+  env: WorkerEnv;
+  onEvent?: (event: ProgressEvent) => void;
+  signal: AbortSignal;
+};
+
+function handleAnswer({
+  input,
+  context,
+}: {
+  input: { messages: ChatMessage[] };
+  context: AnswerContext;
+}) {
+  return answer(input.messages, context.env, context.onEvent, context.signal);
+}
+
+const answerProcedure = implement(agentPublicContract.answerAgentChat)
+  .$context<AnswerContext>()
+  .handler(handleAnswer);
+
+const agUiProcedure = implement(agentPublicContract.runAgentChat)
+  .$context<AnswerContext>()
+  .handler(handleAnswer);
+
+function answerError(error: unknown) {
+  return error instanceof ORPCError && error.code === "SERVICE_UNAVAILABLE"
+    ? error.message
+    : "Could not complete the request.";
 }
 
 export default {
   async fetch(request: Request, env: WorkerEnv): Promise<Response> {
     const url = new URL(request.url);
-    if (url.pathname === "/api/config" && request.method === "GET")
-      return json({ turnstileSiteKey: env.TURNSTILE_SITE_KEY ?? "" });
+    if (url.pathname === agentConfigPath && request.method === "GET")
+      return json(await call(configProcedure, undefined, { context: { env } }));
     if (request.method === "GET") {
       const citation = await handleDiaryCitation(url.pathname, env.DIARY_KNOWLEDGE);
       if (citation) return citation;
     }
     const agUi = url.pathname === AG_UI_ENDPOINT;
-    if (!agUi && url.pathname !== "/api/chat") return env.ASSETS.fetch(request);
+    if (!agUi && url.pathname !== agentChatPath) return env.ASSETS.fetch(request);
     // Rejections return a real HTTP status, so logs and clients see them even when
     // the visitor asked for a stream.
     const admission = await admit(request, env, agUi);
     if ("response" in admission) return admission.response;
-    const { messages, run } = admission;
+    const { input } = admission;
+    const run = "runId" in input ? { threadId: input.threadId, runId: input.runId } : undefined;
     const deadline = AbortSignal.timeout(ANSWER_DEADLINE_MS);
-    if (!run && !request.headers.get("accept")?.includes("text/event-stream")) {
+    if (!("runId" in input) && !request.headers.get("accept")?.includes("text/event-stream")) {
       try {
-        return await answer(messages, env, undefined, AbortSignal.any([request.signal, deadline]));
-      } catch {
-        return json({ error: "Could not complete the request." }, 503);
+        return json(
+          await call(answerProcedure, input, {
+            context: { env, signal: AbortSignal.any([request.signal, deadline]) },
+          }),
+        );
+      } catch (error) {
+        return json({ error: answerError(error) }, 503);
       }
     }
     const encoder = new TextEncoder();
@@ -506,28 +562,28 @@ export default {
         // closing the stream, and a failed write is how the runtime notices a lost visitor.
         const heartbeat = setInterval(() => write(": keep-alive\n\n"), 2000);
         try {
-          const response = await answer(
-            messages,
+          const context: AnswerContext = {
             env,
-            (event) => {
+            signal,
+            onEvent: (event) => {
               if (!run) return send("status", event);
               if (event.status === "started") agEvent("STEP_STARTED", { stepName: event.id });
               if (event.status === "completed") agEvent("STEP_FINISHED", { stepName: event.id });
               agEvent("CUSTOM", { name: PROGRESS_EVENT, value: event });
             },
-            signal,
-          );
-          const body = (await response.json()) as { error?: string };
-          if (!run) send(response.ok ? "result" : "error", body);
-          else if (response.ok) {
+          };
+          const body =
+            "runId" in input
+              ? await call(agUiProcedure, input, { context })
+              : await call(answerProcedure, input, { context });
+          if (!run) send("result", body);
+          else {
             agEvent("STATE_SNAPSHOT", { snapshot: body });
             agEvent("RUN_FINISHED", run);
-          } else {
-            agEvent("RUN_ERROR", { message: body.error ?? "Could not complete the request." });
           }
-        } catch {
-          if (run) agEvent("RUN_ERROR", { message: "Could not complete the request." });
-          else send("error", { error: "Could not complete the request." });
+        } catch (error) {
+          if (run) agEvent("RUN_ERROR", { message: answerError(error) });
+          else send("error", { error: answerError(error) });
         } finally {
           clearInterval(heartbeat);
           if (!cancelled) controller.close();

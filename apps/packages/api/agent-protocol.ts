@@ -1,0 +1,9 @@
+export const agentConfigPath = "/api/config";
+export const agentChatPath = "/api/chat";
+export const agentAgUiPath = "/api/ag-ui";
+export const diarySourcePath = "/api/sources/diary/";
+export const MAX_MESSAGES = 10;
+export const MAX_MESSAGE_CHARS = 2000;
+export const MAX_BODY_BYTES = 16000;
+export const CONTEXT_MESSAGES = 6;
+export const runIdPattern = /^[a-zA-Z0-9_-]{1,128}$/;

@@ -203,6 +203,21 @@ test("the built Workers enforce independent publication flags and immediate revo
     const mcpTool = (name, args) => mcpResult("tools/call", { name, arguments: args });
     const { DIARY_DB: db, PHOTOS: bucket } = await diary.getEnv();
     await migrate(db);
+    const guestbook = await portfolio.fetch("/api/guestbook");
+    assert.equal(guestbook.status, 200);
+    assert.equal(guestbook.headers.get("Cache-Control"), "no-store");
+    assert.deepEqual(await guestbook.json(), {
+      enabled: false,
+      turnstileSiteKey: null,
+      realtime: null,
+      entries: [],
+    });
+    const rejectedComment = await portfolio.fetch("/api/guestbook", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: "https://outside.example" },
+      body: JSON.stringify({ message: "Fixture comment", turnstileToken: "fixture" }),
+    });
+    assert.equal(rejectedComment.status, 403);
     const vectorApi = server.getWorker("knowledge-fixture");
     await db.batch([
       db.prepare("CREATE TABLE fixture_vectors (id text PRIMARY KEY)"),
