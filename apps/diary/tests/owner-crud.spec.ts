@@ -20,8 +20,6 @@ import {
 // The owner's whole write path, driven through the real UI against the built Worker, plus the same
 // write request replayed by people who must be refused. The tests share one signed-in browser and
 // run in order, so they use one browser project (the flow changes data).
-// Each step drives the real editor while the 3D scene renders behind it. On a machine without a GPU
-// (a developer laptop's headless browser, a CI runner) that is slow, so steps get 2 minutes.
 test.describe.configure({ mode: "serial", timeout: 120_000 });
 test.skip(({ isMobile }) => isMobile, "State-changing flow; the desktop run covers it.");
 
@@ -60,7 +58,12 @@ async function status(path: string) {
 }
 
 test.beforeAll(async ({ browser }) => {
-  context = await browser.newContext({ baseURL: BASE_URL, viewport: { width: 1280, height: 860 } });
+  // Use the lightweight scene so software WebGL on CI doesn't starve the editor.
+  context = await browser.newContext({
+    baseURL: BASE_URL,
+    viewport: { width: 720, height: 650 },
+    reducedMotion: "reduce",
+  });
   await context.addCookies([sessionCookie(OWNER_TOKEN)]);
   page = await context.newPage();
   page.on("dialog", (dialog) => void dialog.accept());
@@ -157,7 +160,10 @@ test("the owner writes a page with a photo, and its location data is stripped", 
   // Anyone can now read the page, and it is in the feed.
   expect(await status(`/${SLUG}`)).toBe(200);
   expect((await visit("/rss.xml")).body.toString()).toContain(`/${SLUG}</link>`);
+});
 
+test("the owner can reopen a saved photo review while the review stays private", async () => {
+  const knowledgePath = `/knowledge/${photoPath.split("/")[3]}.md`;
   await page.getByRole("button", { name: "Edit page" }).click();
   const edit = page.getByRole("dialog", { name: "Edit this page" });
   await edit.getByRole("button", { name: "Review photo notes" }).click();
