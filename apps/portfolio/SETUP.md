@@ -80,8 +80,8 @@ Direct publishing still needs occasional owner attention. If a comment must be r
 
 ## Site URLs
 
-`SITE_URL` (this site), `DIARY_URL` (the footer link) and `CF_ANALYTICS_TOKEN` are public values
-under `vars` in `wrangler.jsonc`. `.env` overrides the two URLs locally, so canonical links,
-the sitemap, robots.txt and the footer point at `localhost` during `pnpm dev`. The analytics
-beacon is never loaded by `pnpm dev`, so the token needs no local value. Set `DIARY_URL` to an
-empty string to hide the footer link.
+`SITE_URL`, `DIARY_URL`, `AGENT_URL`, `DOCS_URL` and `CF_ANALYTICS_TOKEN` are public values under
+`vars` in `wrangler.jsonc`. Copy the URL values from `.env.example` into `.env` so canonical links,
+the sitemap, robots.txt and the footer use `localhost` during `pnpm dev`. Set `DIARY_URL`,
+`AGENT_URL` or `DOCS_URL` to an empty string to hide its corresponding footer link. The analytics
+beacon only loads outside development.

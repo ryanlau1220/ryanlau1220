@@ -202,7 +202,7 @@ function RootLayout({ children }: { children: React.ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isClientReady, setIsClientReady] = useState(false);
   const location = useLocation();
-  const diaryUrl = Route.useLoaderData()?.diaryUrl ?? null;
+  const siteConfig = Route.useLoaderData();
 
   const progressBarRef = useRef<HTMLDivElement | null>(null);
 
@@ -495,19 +495,25 @@ function RootLayout({ children }: { children: React.ReactNode }) {
       <footer className="border-t border-neutral-100 dark:border-neutral-900 bg-neutral-50/60 dark:bg-neutral-950/60">
         <div className="max-w-6xl mx-auto px-6 py-5 text-center text-[11px] text-neutral-500 dark:text-neutral-400">
           © Ryan Lau Jun Hong · 2026
-          {diaryUrl ? (
-            <>
-              {" · "}
-              <a
-                href={diaryUrl}
-                target="_blank"
-                rel="noopener"
-                className="underline-offset-2 transition-colors hover:text-neutral-900 hover:underline dark:hover:text-white"
-              >
-                My Diary
-              </a>
-            </>
-          ) : null}
+          {[
+            { label: "My Diary", url: siteConfig?.diaryUrl },
+            { label: "My Agent", url: siteConfig?.agentUrl },
+            { label: "My Documentation", url: siteConfig?.docsUrl },
+          ].map(({ label, url }) =>
+            url ? (
+              <span className="whitespace-nowrap" key={label}>
+                {" · "}
+                <a
+                  href={url}
+                  target="_blank"
+                  rel="noopener"
+                  className="underline-offset-2 transition-colors hover:text-neutral-900 hover:underline dark:hover:text-white"
+                >
+                  {label}
+                </a>
+              </span>
+            ) : null,
+          )}
         </div>
       </footer>
 
