@@ -27,6 +27,7 @@ jobs:
       portfolio: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.portfolio == 'true' }}
       diary: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.diary == 'true' }}
       docs_site: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.docs_site == 'true' }}
+      mcp: ${{ steps.filter.outputs.mcp }}
       agent: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || steps.filter.outputs.agent == 'true' || steps.filter.outputs.agent_sources == 'true' }}
     steps:
       - name: Check out source
@@ -64,6 +65,8 @@ jobs:
               - *shared
               - *docs
               - "apps/diary/**"
+            mcp:
+              - "apps/mcp/**"
             agent:
               - *shared
               - *docs
@@ -82,6 +85,7 @@ jobs:
     if: |
       needs.changes.outputs.portfolio == 'true' || needs.changes.outputs.diary == 'true'
       || needs.changes.outputs.agent == 'true' || needs.changes.outputs.docs_site == 'true'
+      || needs.changes.outputs.mcp == 'true'
       || (github.event_name == 'push' && github.actor == github.repository_owner)
     concurrency:
       group: apps-validation-${{ github.event.pull_request.number || github.ref }}

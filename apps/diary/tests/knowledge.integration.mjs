@@ -151,7 +151,7 @@ test("the built Workers enforce independent publication flags and immediate revo
     { binding: "AI", service: "knowledge-fixture", entrypoint: "EmbeddingFixture" },
     { binding: "DIARY_VECTOR", service: "knowledge-fixture", entrypoint: "VectorFixture" },
   ];
-  const mcp = JSON.parse(await readFile(resolve(root, "knowledge-mcp/wrangler.jsonc"), "utf8"));
+  const mcp = JSON.parse(await readFile(resolve(root, "mcp/wrangler.jsonc"), "utf8"));
   const server = createTestHarness({
     workers: [
       diaryWorker,
@@ -164,7 +164,7 @@ test("the built Workers enforce independent publication flags and immediate revo
           compatibility_date: mcp.compatibility_date,
           compatibility_flags: mcp.compatibility_flags,
           services: mcp.services,
-          main: resolve(root, "knowledge-mcp/dist/worker.js"),
+          main: resolve(root, "mcp/dist/worker.js"),
         },
       },
     ],
