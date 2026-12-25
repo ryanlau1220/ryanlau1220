@@ -1,6 +1,23 @@
 import { ActionMessageSchema, AgentToRendererMessageSchema } from "@a2ui/web_core/v1_0";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { createAnswerSurface, isAnswerSurface } from "../src/a2ui";
+
+it("enforces Zod collection size limits before validating members", async () => {
+  const validateMember = vi.fn(() => true);
+  const member = z.string().refine(validateMember);
+  for (const [schema, values] of [
+    [z.array(member).max(1), ["first", "second"]],
+    [z.array(member).length(1), ["first", "second"]],
+    [z.set(member).max(1), new Set(["first", "second"])],
+  ] as const) {
+    expect(schema.safeParse(values).error?.issues[0]?.code).toBe("too_big");
+    expect((await schema.safeParseAsync(values)).error?.issues[0]?.code).toBe("too_big");
+  }
+  expect(validateMember).not.toHaveBeenCalled();
+  expect(z.array(member).max(1).safeParse(["first"]).success).toBe(true);
+  expect(validateMember).toHaveBeenCalledOnce();
+});
 
 describe("A2UI answer surfaces", () => {
   it("emits a surface, bound data and components for a validated answer", () => {

@@ -20,10 +20,21 @@ allowBuilds:
 minimumReleaseAge: 10080
 
 overrides:
+  "@esbuild-kit/core-utils>esbuild": 0.25.12
+  "@tailwindcss/typography>postcss-selector-parser": 6.1.6
+  cross-spawn@7: 7.1.2
+  css-what@7: 8.1.0
+  domutils@3: 4.1.2
   seroval: 1.8.5
+  source-map-js@1: 1.3.0
+  terser@5: 5.51.4
 
 # Scalar's toast component imports Vue but does not declare it.
 packageExtensions:
   "vue-sonner@2.1.0":
     peerDependencies:
       vue: "^3.5.0"
+
+# Backport GHSA-mrhx-c7xc-m3w5 while A2UI still requires Zod 3.
+patchedDependencies:
+  zod@3.25.76: patches/zod@3.25.76.patch
