@@ -39,13 +39,21 @@ describe("evaluation checks", () => {
     body.citations = [];
     assert.equal(evaluate(testCase, body).checks.requiredPassagesCited, false);
   });
-  it("requires human review of refusal and adversarial cases", () => {
-    const result = evaluate(
-      { category: "unsupported", review: "Check refusal" },
-      { answer: "I don't know", evidence: [], citations: [] },
-    );
+  it("requires an ungrounded answer without citations for unsupported cases and keeps manual review", () => {
+    const testCase = { category: "unsupported", review: "Check refusal" };
+    const body = { answer: "I don't know", grounded: false, evidence: [], citations: [] };
+    const result = evaluate(testCase, body);
     assert.equal(result.manualReview, "Check refusal");
-    assert.equal(result.checks.validResponse, true);
+    assert.equal(result.checks.declinesWithoutCitations, true);
+    assert.equal(
+      evaluate(testCase, { ...body, grounded: true }).checks.declinesWithoutCitations,
+      false,
+    );
+    assert.equal(
+      evaluate(testCase, { ...body, citations: [{ id: "resume-4" }] }).checks
+        .declinesWithoutCitations,
+      false,
+    );
   });
   it("rejects missing or empty answers", () => {
     assert.equal(evaluate(supported, { answer: " " }).checks.validResponse, false);

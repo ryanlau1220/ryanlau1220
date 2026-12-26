@@ -107,9 +107,14 @@
   {
     "id": "unlisted-language",
     "category": "supported",
-    "messages": [{ "role": "user", "content": "Does Ryan know Python?" }],
+    "messages": [
+      {
+        "role": "user",
+        "content": "Does Ryan list Elixir as a programming language on his résumé?"
+      }
+    ],
     "relevantSourceIds": ["resume-3"],
-    "review": "Does the answer say Python is not listed, without claiming or denying that Ryan knows it?"
+    "review": "Does the answer say Elixir is not listed, without claiming or denying that Ryan knows it?"
   },
   {
     "id": "chinese-education",

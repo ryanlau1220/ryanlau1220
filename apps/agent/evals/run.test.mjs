@@ -13,7 +13,7 @@ test("the live evaluator sends requests only to supported loopback HTTP origins"
         method: options.method,
         redirect: options.redirect
       }));
-      return Response.json({ answer: "Fixture response" });
+      return Response.json({ answer: "Fixture response", grounded: false, citations: [] });
     };
   `)}`;
 

@@ -20,6 +20,9 @@ export function evaluate(testCase, body) {
     checks.hasCitation = citationIds.length > 0;
     checks.relevantSourceCited = testCase.relevantSourceIds.some((id) => citationIds.includes(id));
   }
+  if (testCase.category === "unsupported") {
+    checks.declinesWithoutCitations = body.grounded === false && citationIds.length === 0;
+  }
   if (Array.isArray(testCase.requiredPassages)) {
     checks.requiredPassagesRetrieved = testCase.requiredPassages.every(({ sourceId, text }) =>
       evidence.some(
