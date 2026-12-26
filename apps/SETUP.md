@@ -18,6 +18,16 @@ See the individual setup guides for [Portfolio](portfolio/SETUP.md), [Diary](dia
 
 The workspace's seven-day minimum release age matches the Dependabot cooldown for routine updates. If pnpm cannot find a mature version, wait for the release to age. For an urgent update such as a security fix, review the package before adding a targeted `minimumReleaseAgeExclude` entry in `pnpm-workspace.yaml`.
 
+## Local verification
+
+Run these from `apps/` after installing dependencies. The browser suites use separate fixture servers.
+
+| Check                                    | Command                                                                                                                |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Diary, Portfolio, or Agent browser tests | `pnpm --filter diary-app test:e2e`, `pnpm --filter portfolio-app test:e2e`, or `pnpm --filter personal-agent test:e2e` |
+| Cross-app publication and revocation     | `pnpm build` then `pnpm --filter diary-app test:knowledge`                                                             |
+| Pipeline scripts                         | `node --test ../.github/scripts/*.test.mjs`                                                                            |
+
 ## Workspace tooling
 
 Turbo caches `typecheck`, `test` and `build` results locally. [Agent's Turbo config](agent/turbo.json)
