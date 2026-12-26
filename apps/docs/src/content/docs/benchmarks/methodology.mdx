@@ -43,6 +43,8 @@ CI requires a matching dataset digest, at least 38 top-five hits, and at most tw
 
 The 24-question holdout set covers rephrased source questions, follow-ups, multilingual input, full-width Latin text, and questions outside the approved corpus. The development set retains its existing labels and digest. Normalizing full-width input moved the holdout keyword result from 17 to 18 top-five hits. Matching observability queries to metrics terminology recovered one top-five hit on the development set.
 
+The Agent test suite runs the holdout offline and requires all 18 answerable questions to retrieve an approved labelled source in the top five. At most two of its six unanswerable cases may retrieve evidence. The checked-in dataset digest pins the labels for this gate.
+
 The December 25, 2026 lab comparison used BGE-M3, the production Vectorize index, and only the approved static corpus. The final configuration uses a 0.45 semantic score threshold with keyword matching. The score acts as a retrieval filter. An unanswerable query that retrieves a result can still be refused by the model.
 
 | Dataset | Search | Recall@5 | Unanswerable questions with evidence |
