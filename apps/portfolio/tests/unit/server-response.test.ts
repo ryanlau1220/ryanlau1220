@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+import { within } from "@testing-library/dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { handleServerResponse } from "../../src/server-response";
 
@@ -40,9 +42,13 @@ describe("server response handling", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(response.headers.get("content-security-policy")).toBeTruthy();
     const body = await response.text();
-    expect(body).toContain("Something went wrong");
-    expect(body).toContain('href="/favicon.svg"');
-    expect(body).toContain('href="/"');
+    const page = document.createElement("html");
+    page.innerHTML = body;
+    expect(
+      within(page).getByRole("heading", { name: "Something went wrong.", level: 1 }),
+    ).toBeTruthy();
+    expect(within(page).getByRole("link", { name: "Return home" }).getAttribute("href")).toBe("/");
+    expect(page.querySelector('head link[rel="icon"]')?.getAttribute("href")).toBe("/favicon.svg");
     expect(body).not.toContain("private details");
     expect(log).toHaveBeenCalledWith("Unhandled portfolio request error", error);
   });
