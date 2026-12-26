@@ -248,6 +248,70 @@ async function verifyPublicationProperty(diary, db) {
   );
   console.log(`publication property held under ${runs} runs`);
 }
+async function verifyRevisionChangesDuringEmbedding(diary, agent, db, semanticMatches) {
+  const id = "99999999-9999-4999-8999-999999999999";
+  const title = "Concurrent Indexing Fixture";
+  const sync = () => diary.scheduled({ cron: "*/5 * * * *" });
+  const cite = (revision) => agent.fetch(`/api/sources/diary/${id}/${revision}`);
+  const vectors = async () =>
+    (await db.prepare("SELECT id FROM fixture_vectors ORDER BY id").all()).results.map(
+      ({ id }) => id,
+    );
+  await addEntry(db, id, title, true, false, true);
+
+  for (const revision of [1, 2]) {
+    await db
+      .prepare("INSERT OR REPLACE INTO fixture_embedding_gates VALUES (?, 0, 0)")
+      .bind(title)
+      .run();
+    const indexing = sync();
+    try {
+      const deadline = Date.now() + 5_000;
+      while (
+        !(await db
+          .prepare("SELECT entered FROM fixture_embedding_gates WHERE title = ?")
+          .bind(title)
+          .first("entered"))
+      ) {
+        assert.ok(Date.now() < deadline, `revision ${revision} entered embedding`);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+
+      const before = await cite(revision);
+      assert.equal(
+        before.status,
+        200,
+        "an approved revision is readable before indexing completes",
+      );
+      if (revision === 2) assert.match(await before.text(), /Replacement/);
+      else await before.body.cancel();
+
+      const replacement = revision === 1;
+      await db
+        .prepare(`UPDATE publications SET revision = revision + 1, agent = ?,
+          diary_slug = CASE WHEN ? THEN diary_slug END,
+          snapshot = CASE WHEN ? THEN json_set(snapshot, '$.body', 'Replacement') END
+          WHERE entry_id = ?`)
+        .bind(+replacement, +replacement, +replacement, id)
+        .run();
+      assert.equal((await cite(revision)).status, 404);
+      assert.deepEqual(await semanticMatches(), []);
+    } finally {
+      await db
+        .prepare("UPDATE fixture_embedding_gates SET released = 1 WHERE title = ?")
+        .bind(title)
+        .run();
+      await indexing;
+    }
+    assert.deepEqual(await vectors(), [], `revision ${revision} must never reach the index`);
+  }
+
+  await sync();
+  assert.deepEqual(await vectors(), []);
+  assert.equal((await cite(2)).status, 404);
+  assert.equal((await diary.fetch(`/knowledge/${id}.md`)).status, 404);
+}
+
 async function measurePublication({ diary, portfolio, agent, db }) {
   const samples = 20;
   const id = "66666666-6666-4666-8666-666666666666";
@@ -394,6 +458,9 @@ test("the built Workers enforce independent publication flags and immediate revo
     await db.batch([
       db.prepare("CREATE TABLE fixture_vectors (id text PRIMARY KEY)"),
       db.prepare("CREATE TABLE fixture_embedding_calls (id integer PRIMARY KEY)"),
+      db.prepare(
+        "CREATE TABLE fixture_embedding_gates (title text PRIMARY KEY, entered int, released int)",
+      ),
     ]);
     const embeddingCalls = () =>
       db.prepare("SELECT count(*) AS total FROM fixture_embedding_calls").first("total");
@@ -551,6 +618,7 @@ test("the built Workers enforce independent publication flags and immediate revo
     );
     await verifyPublicationRetries(diary, db);
     await verifyPublicationProperty(diary, db);
+    await verifyRevisionChangesDuringEmbedding(diary, agent, db, semanticMatches);
     if (process.env.DIARY_MEASURE_PUBLICATION === "1")
       await measurePublication({ diary, portfolio, agent, db });
   } catch (error) {
