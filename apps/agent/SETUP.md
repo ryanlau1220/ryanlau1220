@@ -1,9 +1,10 @@
 # Agent setup
 
-The agent is a React app served by a Cloudflare Worker. It answers questions about Ryan using
-only approved sources: the resume and three setup documents. Gemma 4 on Workers AI writes each
-answer, and the Worker rejects any answer that cites a source it did not retrieve. Conversations
-stay in the visitor's browser tab.
+The agent is a React app served by a Cloudflare Worker. It answers questions about Ryan using the
+[approved sources](#approved-sources) and the [shared Portfolio catalogue](../packages/portfolio-catalog/index.ts).
+Exact catalogue questions use structured answers. Gemma 4 on Workers AI answers other supported
+questions, and the Worker rejects citations to sources it did not retrieve. Conversations stay in
+the visitor's browser tab.
 
 ## Cloudflare resources (already created)
 
@@ -81,11 +82,11 @@ pnpm exec wrangler secret put TURNSTILE_SECRET_KEY
 Without it, the chat refuses every question. After you rotate the key in Turnstile, the old and
 new keys both work for two hours, so set the new one on the Worker within that time.
 
-The pipeline's `deploy-agent` job builds, deploys and then syncs the index whenever the agent or
-one of its sources changes. `./deploy.sh` does the same by hand. Syncing comes last so an index
-problem never blocks a release. The pipeline's Cloudflare API token needs **Vectorize Edit** and
-**Workers AI Read** and **Edit** for that step, on top of what the other apps' deploys use. The
-Worker serves only `agent.ryanlau1220.dev`; `workers_dev` is off.
+The Agent entry in the pipeline's consumer matrix builds and deploys the Worker when its deployment
+plan reports changes. The shared action syncs the index before recording a successful deployment.
+`./deploy.sh` also deploys the Worker before syncing the index. The pipeline uses **Vectorize Edit**
+and **Workers AI Read** and **Edit** for that step, in addition to its deployment permissions.
+The Worker serves `agent.ryanlau1220.dev` with `workers_dev` disabled.
 
 ## Safeguards included
 
@@ -112,6 +113,7 @@ pnpm eval:retrieval                     # retrieval recall for evals/retrieval-c
 pnpm eval:retrieval --offline --holdout # additional labelled questions with keyword retrieval
 ```
 
-Both make real Workers AI requests. `pnpm eval` sends Cloudflare's test Turnstile token, so it
-only works against a local Worker that uses the test keys. Its checks confirm that citations
-refer to retrieved sources, not that answers are true, so review the answers it prints.
+Live answer and retrieval evaluations make Workers AI requests. `pnpm eval:retrieval --offline`
+uses keyword retrieval without connecting to Cloudflare. `pnpm eval` sends Cloudflare's test
+Turnstile token to a local Worker using test keys. Its citation checks verify that answers cite
+retrieved sources. Review the printed answers for factual accuracy.
