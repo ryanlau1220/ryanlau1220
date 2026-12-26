@@ -267,19 +267,32 @@ test("desktop picker opens around the selected option", async ({ page }, testInf
   await page.locator("#skills").scrollIntoViewIfNeeded();
   const selector = page.getByLabel("Explore a domain");
   await selector.selectOption("Programming Languages");
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  await selector.scrollIntoViewIfNeeded();
+  // The picker captures the trigger's viewport coordinates when it opens.
+  await waitForScrollToSettle(page);
   await selector.click();
-  await page.waitForTimeout(300);
-  const [trigger, selected, first] = await Promise.all([
-    selector.boundingBox(),
-    page.getByRole("option", { name: "Programming Languages" }).boundingBox(),
-    page.getByRole("option", { name: "All domains" }).boundingBox(),
-  ]);
-  expect(trigger && selected && first).toBeTruthy();
-  if (!trigger || !selected || !first) return;
-  expect(
-    Math.abs(trigger.y + trigger.height / 2 - (selected.y + selected.height / 2)),
-  ).toBeLessThan(5);
-  expect(first.y).toBeLessThan(trigger.y);
+  await expect(
+    page.getByRole("option", { name: "Programming Languages", selected: true }),
+  ).toBeVisible();
+  await expect
+    .poll(() => selector.evaluate((select) => getComputedStyle(select, "::picker(select)").opacity))
+    .toBe("1");
+
+  const { alignment, firstAboveTrigger } = await selector.evaluate((select) => {
+    const trigger = select.getBoundingClientRect();
+    const selected = select.querySelector("option:checked")?.getBoundingClientRect();
+    const first = select.querySelector("option")?.getBoundingClientRect();
+    if (!selected || !first) throw new Error("The domain picker options are missing.");
+    return {
+      alignment: Math.abs(trigger.y + trigger.height / 2 - (selected.y + selected.height / 2)),
+      firstAboveTrigger: first.y < trigger.y,
+    };
+  });
+  expect(alignment).toBeLessThan(5);
+  expect(firstAboveTrigger).toBe(true);
 });
 
 test("desktop picker distinguishes the hovered option from the current selection", async ({
