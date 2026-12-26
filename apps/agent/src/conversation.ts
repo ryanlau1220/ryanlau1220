@@ -8,7 +8,6 @@ export {
   CONTEXT_MESSAGES,
   MAX_BODY_BYTES,
   MAX_MESSAGE_CHARS,
-  MAX_MESSAGES,
 } from "@workspace/api/agent-protocol";
 
 const encoder = new TextEncoder();
@@ -35,7 +34,13 @@ export function requestHistory(
         messages[index + 1]?.role === "assistant",
     )
     .slice(-CONTEXT_MESSAGES)
-    .map(({ role, content }) => ({ role, content: content.slice(0, MAX_MESSAGE_CHARS) }));
+    .map(({ role, content }) => {
+      const clipped = content.slice(0, MAX_MESSAGE_CHARS);
+      return {
+        role,
+        content: clipped.trim() ? clipped : content.trimStart().slice(0, MAX_MESSAGE_CHARS),
+      };
+    });
   while (
     history.length > 1 &&
     (history[0].role !== "user" ||

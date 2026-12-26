@@ -33,6 +33,16 @@ describe("request history", () => {
     expect(history.every((message) => message.content.length <= MAX_MESSAGE_CHARS)).toBe(true);
     expect(history).toHaveLength(3);
   });
+  it("never clips a message down to whitespace the Worker rejects", () => {
+    // Found by tests/properties.test.ts: leading blanks filled the whole clipped message.
+    const history = requestHistory([
+      { role: "user", content: `${" ".repeat(MAX_MESSAGE_CHARS)}question` },
+    ]);
+    expect(history).toEqual([{ role: "user", content: "question" }]);
+    expect(requestHistory([{ role: "user", content: "    indented text" }])).toEqual([
+      { role: "user", content: "    indented text" },
+    ]);
+  });
   it("skips questions that were stopped before an answer", () => {
     expect(
       requestHistory([
