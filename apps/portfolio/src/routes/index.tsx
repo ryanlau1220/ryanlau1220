@@ -93,33 +93,6 @@ function PortfolioHome() {
   const imageDialogRef = useRef<HTMLDialogElement | null>(null);
   const imageCloseButtonRef = useRef<HTMLButtonElement | null>(null);
 
-  // Dynamic numeric pagination pages list
-  const paginationPages = useMemo(() => {
-    const total = PROJECTS.filter((p) => {
-      const matchCat =
-        projectFilter === "all" ||
-        (projectFilter === "pinned" ? p.pinned : p.category === projectFilter);
-      const matchSkill = !selectedSkill || projectMatchesSkill(p, selectedSkill);
-      return matchCat && matchSkill;
-    }).length; // Match the dynamic filteredProjects length computation below
-
-    const current = currentProjectIdx;
-
-    if (total <= 6) {
-      return Array.from({ length: total }, (_, i) => i);
-    }
-
-    if (current < 3) {
-      return [0, 1, 2, "ellipsis", total - 2, total - 1];
-    }
-
-    if (current >= total - 3) {
-      return [0, 1, "ellipsis", total - 3, total - 2, total - 1];
-    }
-
-    return [0, "ellipsis-left", current, "ellipsis-right", total - 1];
-  }, [projectFilter, selectedSkill, currentProjectIdx]);
-
   const handleRouteToProject = (projectId: string) => {
     // Mark that we are intentionally setting the index; skip the auto-reset effect.
     skipResetRef.current = projectFilter !== "all";
@@ -231,6 +204,23 @@ function PortfolioHome() {
     }
     return list;
   }, [projectFilter, selectedSkill]);
+
+  const totalProjects = filteredProjects.length;
+  const paginationPages = useMemo(() => {
+    if (totalProjects <= 6) {
+      return Array.from({ length: totalProjects }, (_, i) => i);
+    }
+
+    if (currentProjectIdx < 3) {
+      return [0, 1, 2, "ellipsis", totalProjects - 2, totalProjects - 1];
+    }
+
+    if (currentProjectIdx >= totalProjects - 3) {
+      return [0, 1, "ellipsis", totalProjects - 3, totalProjects - 2, totalProjects - 1];
+    }
+
+    return [0, "ellipsis-left", currentProjectIdx, "ellipsis-right", totalProjects - 1];
+  }, [totalProjects, currentProjectIdx]);
 
   const activeProjectIndex = Math.min(currentProjectIdx, Math.max(filteredProjects.length - 1, 0));
 
