@@ -20,6 +20,9 @@ The workspace's seven-day minimum release age matches the Dependabot cooldown fo
 
 ## Workspace tooling
 
+Turbo caches `typecheck`, `test` and `build` results locally. [Agent's Turbo config](agent/turbo.json)
+includes the approved corpus inputs outside the Agent package, so editing those files reruns these tasks.
+
 From `apps/`, build the workspace with `pnpm run check`, then run Lighthouse on Linux with Playwright Chromium installed:
 
 ```sh
