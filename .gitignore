@@ -24,6 +24,7 @@ playwright-report/
 blob-report/
 tmp/
 /apps/tools/results/
+.agents/
 
 # Generated from the workspace public API contracts
 /apps/docs/public/openapi.json
