@@ -1,7 +1,7 @@
+import type { GuestbookEntry, GuestbookRealtimeConfig } from "@workspace/api/portfolio";
 import { CheckCircle2, LoaderCircle, MessageSquarePlus, Send, ShieldCheck, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { loadGuestbook, submitGuestbookComment } from "../guestbook.functions";
-import type { GuestbookEntry, GuestbookRealtimeConfig } from "../guestbook.types";
 
 const TURNSTILE_SCRIPT_URL =
   "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";

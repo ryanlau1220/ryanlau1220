@@ -4,11 +4,12 @@ import { OpenAPIHandler } from "@orpc/openapi/fetch";
 import { implement, ORPCError } from "@orpc/server";
 import { BodyLimitPlugin } from "@orpc/server/fetch";
 import {
+  type GuestbookEntry,
+  type GuestbookSnapshot,
   guestbookPath,
   portfolioPublicContract,
   type SubmitGuestbookCommentInput,
 } from "@workspace/api/portfolio";
-import type { GuestbookEntry, GuestbookSnapshot } from "./guestbook.types";
 import { isVerifiedGuestbookHostname } from "./guestbook-hostnames";
 
 const MAX_AUTHOR_LENGTH = 40;
