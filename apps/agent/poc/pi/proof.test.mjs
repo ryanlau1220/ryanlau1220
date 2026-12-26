@@ -13,7 +13,6 @@ test("Pi and native runs expose validated results, deadlines and cancellation in
           main: fileURLToPath(new URL("./dist/worker.js", import.meta.url)),
           compatibility_date: "2025-09-02",
           compatibility_flags: ["nodejs_compat", "enable_request_signal", "enable_abortsignal_rpc"],
-          rules: [{ type: "Text", globs: ["**/*SKILL.md"], fallthrough: true }],
           vars: { POC_TIMEOUT_MS: "1500" },
           services: [{ binding: "AI", service: "proof-fixture", entrypoint: "FixtureProvider" }],
         },

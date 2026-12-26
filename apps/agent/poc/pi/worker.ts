@@ -3,9 +3,9 @@ import { obj, str } from "@earendil-works/pi-schema";
 import { type AISettings, createAI } from "agents/models/pi-ai";
 import { createAnswerSurface, isAnswerSurface } from "../../src/a2ui";
 import { cases, type Fixture } from "./fixtures";
-import evidenceSkill from "./skills/evidence/SKILL.md";
 
-const evidenceInstructions = evidenceSkill.replace(/^---[\s\S]*?^---\s*/m, "").trim();
+const evidenceInstructions =
+  'Answer about Ryan in the third person using only approved evidence. Return JSON with an "answer" string and a "citations" array of evidence IDs.';
 
 const modelId = "@cf/google/gemma-4-26b-a4b-it";
 const limit = 512;
