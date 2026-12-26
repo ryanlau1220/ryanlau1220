@@ -1430,7 +1430,7 @@ export const PROFILE = {
   contact: {
     email: "contact@ryanlau1220.dev",
     phone: "+601110768752",
-    location: "Bukit Jalil, Kuala Lumpur",
+    location: "Kuala Lumpur, Malaysa",
     githubUrl: "https://github.com/ryanlau1220",
     linkedinUrl: "https://www.linkedin.com/in/ryanlau1220/",
   },

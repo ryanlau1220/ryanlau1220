@@ -6,11 +6,7 @@ description: Trust boundaries, measurement windows, and resource budgets across 
 
 ## Trust boundaries
 
-- Owner identity and writes cross the browser-to-Diary boundary. The Worker checks the linked GitHub owner and request origin before accepting a write.
-- Public access crosses a separate publication boundary. A public request receives only the content and destination authorized by the current D1 approval.
-- Vectorize contains derived numerical representations. Search matches identify candidate revisions and must resolve through current authorization before they can inform an answer.
-- Owner-requested image extraction sends the validated image to a model. The transcript and interpretation stay in the authenticated review flow. Saving a photo review does not approve an entry.
-- Benchmark publication selects a versioned set of scalar measurements. Raw prompts, image reviews, and unpublished entries have no benchmark publication path.
+The [publication boundary](/architecture/overview/#publication-boundary) describes approved reads. The separate trust boundaries are owner writes, public reads, derived search, private photo review, and benchmark publication. The checks below cover how those boundaries can fail.
 
 | STRIDE category        | Safeguards and verification                                                                                                                                                             |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

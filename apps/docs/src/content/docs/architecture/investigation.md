@@ -6,15 +6,7 @@ description: Current implementation, technology choices, operating constraints, 
 
 ## Code and ownership
 
-| Area          | Current implementation                                                                                                                                                                                      | Decision                                                                                                                                                                 |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Diary drafts  | Better Auth verifies the configured GitHub owner. D1 and Drizzle store typed notes, narrative fields, photos, and approved revision snapshots. R2 keeps photo objects private.                              | Retain the visual Diary and reuse its write and upload flow. Use one record model with a type and a narrative body.                                                      |
-| Publication   | An approval selects Diary, Portfolio, and Agent independently. Version checks prevent approving a draft changed in another session. The active approval and pending synchronization are written atomically. | Keep all authorization in Diary. Publish a new version only after owner review. Permit independent revocation without opening the draft.                                 |
-| Portfolio     | The static registry owns profile, projects, skill relationships, imagery, timelines, and credentials. Its server also renders up to six runtime notes approved for Portfolio.                               | Keep carousel order, pinned entries, project assets, and guestbook behavior in Portfolio. Move only fields needed for curated views when comparable Diary records exist. |
-| Agent         | Native Workers AI serves the approved static corpus and Agent-approved Diary revisions. It uses bounded retrieval, versioned citations, Turnstile, rate limits, cancellation, AG-UI, and A2UI.              | Keep the retrieval and authorization boundaries independent of orchestration.                                                                                            |
-| Documentation | Astro Starlight generates static pages. The Docs Worker serves sanitized benchmark history from private R2.                                                                                                 | Keep documentation and benchmark publication independent of app deployment.                                                                                              |
-
-The entry model spans memories, learning notes, projects, experiences, events, credentials, achievements, resources, and profile notes. Relationships currently use linked sources and the existing Portfolio registry. Introduce structured joins when repeated real questions justify them. Store artwork, featured ordering, visual filters, and page layout in the consumer applications.
+The [system architecture](/architecture/overview/) describes the current application boundaries. Extend the existing Diary editor and record model before adding new ones. Introduce structured joins when recurring questions justify them. Portfolio owns featured ordering, artwork and layout. Keep Docs releases independent of benchmark publication.
 
 ## Knowledge representation and recovery
 
@@ -41,9 +33,9 @@ Sources: [OKF 0.3 specification](https://github.com/open-knowledge-format/open-k
 | Pi Durable and Cloudflare PiHarness | Recovery and persistent execution                                                          | Durable state and migration work exceed the current public interaction needs | Postpone                                                  |
 | Mastra and Google ADK               | Broader platform workflows and integrations                                                | Larger runtime and architectural surface for a read-only Agent               | Defer until a requirement needs their features            |
 
-Keep entry lookup, authorization, and evidence retrieval in reusable typed services. The isolated Pi proof uses a focused evidence skill. The local MCP adapter already exposes two read-only Diary tools through the same authorization boundary. Hosted access and browser-local inference require separate adoption decisions. [Local MCP](/architecture/knowledge-mcp/) · [Browser inference](/architecture/browser-inference/)
+Keep entry lookup, authorization, and evidence retrieval in reusable typed services. Hosted access and browser-local inference require separate adoption decisions. [Local MCP](/architecture/knowledge-mcp/) · [Browser inference](/architecture/browser-inference/)
 
-Sources: [Pi Agent Core](https://github.com/earendil-works/pi/tree/main/packages/agent), [Cloudflare PiHarness](https://developers.cloudflare.com/agents/harnesses/pi/), [Agent Skills](https://agentskills.io/), [MCP](https://modelcontextprotocol.io/), [AG-UI events](https://docs.ag-ui.com/concepts/events), [A2UI](https://a2ui.org/).
+Sources: [Pi Agent Core](https://github.com/earendil-works/pi/tree/main/packages/agent), [Cloudflare PiHarness](https://developers.cloudflare.com/agents/harnesses/pi/), [MCP](https://modelcontextprotocol.io/), [AG-UI events](https://docs.ag-ui.com/concepts/events), [A2UI](https://a2ui.org/).
 
 ## Deployment and rollback
 

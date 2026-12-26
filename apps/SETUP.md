@@ -2,7 +2,7 @@
 
 ## Local development
 
-From the repository root, enter `apps/`. Use the Node version in `apps/.node-version` (currently Node 24) and the pnpm version in `apps/package.json` (currently 10.32.1). The Agent build requires Poppler's `pdftotext`.
+From the repository root, enter `apps/`. Use the versions in [`.node-version`](.node-version) and [`package.json`](package.json). The Agent build requires Poppler's `pdftotext`.
 
 ```sh
 cd apps
@@ -16,7 +16,7 @@ See the individual setup guides for [Portfolio](portfolio/SETUP.md), [Diary](dia
 
 ## Dependency updates
 
-The workspace's seven-day minimum release age matches the Dependabot cooldown for routine updates. If pnpm cannot find a mature version, wait for the release to age. For an urgent update such as a security fix, review the package before adding a targeted `minimumReleaseAgeExclude` entry in `pnpm-workspace.yaml`.
+If pnpm blocks a release, check [the workspace release-age setting](pnpm-workspace.yaml). For an urgent fix, review the package before adding a targeted `minimumReleaseAgeExclude` entry.
 
 ## Local verification
 

@@ -96,8 +96,7 @@ The Worker serves `agent.ryanlau1220.dev` with `workers_dev` disabled.
 - 10 requests per minute per network address, with IPv6 grouped by /64. The limit is approximate
   and applies separately in each Cloudflare location.
 - At most 100 gateway model requests per hour across all visitors, including embedding calls.
-- Requests are limited to 10 messages, 2,000 characters per message and 16,000 bytes in total.
-  Model output is limited to 1,000 tokens, including interface metadata.
+- Request bounds are enforced by the [shared protocol](../packages/api/agent-protocol.ts).
 - Answers may cite only sources that were retrieved for the question.
 - Model calls stop when the visitor disconnects.
 - Chat requests are refused if the rate limiter or the Turnstile secret is missing.
