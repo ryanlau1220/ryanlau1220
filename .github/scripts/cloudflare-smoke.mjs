@@ -37,22 +37,30 @@ const {
   DIARY_NOTE_ID: id,
   DIARY_NOTE_SLUG: slug,
   DIARY_REVISION: revision,
+  DIARY_PREVIOUS_REVISION: previousRevision,
   DIARY_EXPECTED: expected,
 } = process.env;
-if (id || slug || revision) {
+if (id || slug || revision || previousRevision) {
   assert.match(id ?? "", /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
   assert.match(slug ?? "", /^[a-z0-9]+(?:-[a-z0-9]+)*$/);
   assert.match(revision ?? "", /^[1-9][0-9]*$/);
+  if (previousRevision) {
+    assert.match(previousRevision, /^[1-9][0-9]*$/);
+    assert.ok(BigInt(previousRevision) < BigInt(revision), "previous revision must be older");
+  }
   assert.ok(expected === "published" || expected === "revoked");
   const status = expected === "published" ? 200 : 404;
-  const [diaryNote, agentCitation, portfolioPage] = await Promise.all([
+  const [diaryNote, agentCitation, portfolioPage, diaryPage, oldCitation] = await Promise.all([
     read(`${diary}/knowledge/${id}.md`, status),
     read(`${agent}/api/sources/diary/${id}/${revision}`, status),
     read(`${portfolio}/`),
+    read(`${diary}/${slug}`, status),
+    previousRevision ? read(`${agent}/api/sources/diary/${id}/${previousRevision}`, 404) : undefined,
   ]);
-  for (const response of [diaryNote, agentCitation]) {
+  for (const response of [diaryNote, agentCitation, diaryPage, oldCitation]) {
+    if (!response) continue;
     assert.match(response.headers.get("cache-control"), /\bno-store\b/);
-    await response.body.cancel();
+    await response.body?.cancel();
   }
   const html = await portfolioPage.text();
   assert.equal(html.includes(`href="${diary}/${slug}"`), expected === "published", "Portfolio note link");

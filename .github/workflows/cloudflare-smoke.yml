@@ -9,6 +9,9 @@ on:
       revision:
         description: Revision of the optional publication
         type: string
+      previous_revision:
+        description: Optional superseded revision that must return 404
+        type: string
       slug:
         description: Slug of the optional publication
         type: string
@@ -36,4 +39,5 @@ jobs:
           DIARY_NOTE_ID: ${{ inputs.note_id }}
           DIARY_NOTE_SLUG: ${{ inputs.slug }}
           DIARY_REVISION: ${{ inputs.revision }}
+          DIARY_PREVIOUS_REVISION: ${{ inputs.previous_revision }}
           DIARY_EXPECTED: ${{ inputs.expected }}

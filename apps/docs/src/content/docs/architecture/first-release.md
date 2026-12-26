@@ -12,7 +12,9 @@ On December 25, 2026 at 08:05 UTC, five sequential GET requests per route return
 
 Portfolio's field p75 for the 28 days ending December 25 at 08:00 UTC was 2.44 s for LCP, 56 ms for INP, and 0.002 for CLS. Cloudflare Web Analytics reported 30 valid LCP and CLS observations and 10 valid INP observations. This small window spans earlier releases. Documentation had no field samples. Use a release-specific window before evaluating Web Vitals or availability for this deployment. [Cloudflare Web Analytics measurement](https://developers.cloudflare.com/web-analytics/data-metrics/core-web-vitals/)
 
-The deployment planner test covers an earlier dependency-only merge followed by an owner change. Production still needs a release where the affected and unaffected application markers can be compared. Real Diary content and production publication latency still need an owner-approved note.
+The Playwright and Scalar dependency merges at `23ec0075` and `837cfde5` produced no production deployment runs. The next owner release recorded all four apps at `318b97a1`. In a later Diary-only release, the planner deployed Diary at `e234c637` and produced only its deployment marker. Portfolio, Agent, and Documentation retained their markers at `9b388558`. The planner's integration test separately checks that an earlier merge-only dependency change remains eligible at the next owner deployment. [Release after dependency merges](https://github.com/ryanlau1220/ryanlau1220/actions/runs/51805706642) · [Diary-only release](https://github.com/ryanlau1220/ryanlau1220/actions/runs/51903430741)
+
+The on-demand Cloudflare workflow passed against the deployed Workers. It checked the Diary index, Portfolio guestbook, Agent configuration, Docs OpenAPI, and the benchmark endpoint. The owner-authenticated publish, replace, and revoke check is a separate exercise with a temporary synthetic note. [Public smoke run](https://github.com/ryanlau1220/ryanlau1220/actions/runs/51920326791)
 
 ## Preflight
 
@@ -22,13 +24,13 @@ Confirm the production Cloudflare account has the Diary D1 database, the private
 
 ## Order and checks
 
-Run the **Cloudflare smoke** workflow from `main` to check the live Workers. For a note approved across Diary, Portfolio, and Agent, supply its ID, slug, revision, and expected visibility to verify the three public read paths. Run it again with `revoked` after revoking the note. From a local checkout, `node .github/scripts/cloudflare-smoke.mjs` runs the same service checks.
+Run the **Cloudflare smoke** workflow from `main` to check the live Workers. For a note approved across Diary, Portfolio, and Agent, supply its ID, slug, revision, and expected visibility to verify the public read paths. When testing a replacement, also pass the previous revision to verify the old citation returns 404. Run again with `revoked` after revoking the note. From a local checkout, `node .github/scripts/cloudflare-smoke.mjs` runs the same service checks.
 
 1. Release Diary and retain the additive D1 migrations. Confirm the current Worker starts and anonymous requests cannot read drafts, private media, or unapproved OKF documents.
 2. Release Portfolio and Agent against Diary’s read-only bindings. Confirm Portfolio still renders its catalogue and guestbook. Verify an Agent request and its citation resolve only the latest Agent-approved revision.
 3. Release Documentation. Verify the architecture pages and OpenAPI document. Check that the benchmark endpoint lists only sanitized runs, including failures when present. Record the workflow run and deployed SHA for each successful app.
 4. Approve the first real notes through Diary. For each note, choose its destinations individually. Observe the updated consumers with a fresh unauthenticated request. Revoke a designated test publication and verify its old URLs fail immediately.
-5. Run the deployment comparison on an owner release that follows a dependency-only merge. Compare actual deploy markers for the affected and unaffected apps. Measure publication latency through each authorized path before judging the 30-second target.
+5. Compare deploy markers for the affected and unaffected apps after owner releases. Measure publication latency through each authorized path before judging the 30-second target.
 
 Keep the MCP Worker local during this release. It shares Agent's access scope and requires a separate access model and approval before any public route is added.
 
