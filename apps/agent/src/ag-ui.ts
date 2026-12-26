@@ -1,5 +1,6 @@
+import type { ChatMessage } from "@workspace/api/agent";
 import { runIdPattern } from "@workspace/api/agent-protocol";
-import { type ChatMessage, requestHistory } from "./conversation";
+import { requestHistory } from "./conversation";
 
 export { agentAgUiPath as AG_UI_ENDPOINT } from "@workspace/api/agent-protocol";
 export const PROGRESS_EVENT = "agent.progress";

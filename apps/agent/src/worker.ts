@@ -6,12 +6,17 @@ import {
   agentChatEnvelope,
   agentPublicContract,
   askAction,
+  type ChatMessage,
 } from "@workspace/api/agent";
-import { agentChatPath, agentConfigPath } from "@workspace/api/agent-protocol";
+import {
+  agentChatPath,
+  agentConfigPath,
+  CONTEXT_MESSAGES,
+  MAX_BODY_BYTES,
+} from "@workspace/api/agent-protocol";
 import type { AgentKnowledgeService } from "@workspace/knowledge";
 import { createAnswerSurface } from "./a2ui";
 import { AG_UI_ENDPOINT, PROGRESS_EVENT } from "./ag-ui";
-import { type ChatMessage, CONTEXT_MESSAGES, MAX_BODY_BYTES } from "./conversation";
 import type { Evidence } from "./evidence";
 import { handleDiaryCitation, retrieveDiaryEvidence, verifyDiaryEvidence } from "./knowledge/diary";
 import { lookupPortfolio } from "./knowledge/portfolio";

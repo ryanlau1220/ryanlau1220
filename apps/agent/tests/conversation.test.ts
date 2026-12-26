@@ -1,11 +1,7 @@
+import type { ChatMessage } from "@workspace/api/agent";
+import { CONTEXT_MESSAGES, MAX_BODY_BYTES, MAX_MESSAGE_CHARS } from "@workspace/api/agent-protocol";
 import { describe, expect, it } from "vitest";
-import {
-  type ChatMessage,
-  CONTEXT_MESSAGES,
-  MAX_BODY_BYTES,
-  MAX_MESSAGE_CHARS,
-  requestHistory,
-} from "../src/conversation";
+import { requestHistory } from "../src/conversation";
 
 const turn = (index: number): ChatMessage[] => [
   { role: "user", content: `Question ${index}` },

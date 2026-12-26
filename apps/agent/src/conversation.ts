@@ -1,14 +1,5 @@
 import type { ChatMessage } from "@workspace/api/agent";
-
-export type { ChatMessage } from "@workspace/api/agent";
-
 import { CONTEXT_MESSAGES, MAX_BODY_BYTES, MAX_MESSAGE_CHARS } from "@workspace/api/agent-protocol";
-
-export {
-  CONTEXT_MESSAGES,
-  MAX_BODY_BYTES,
-  MAX_MESSAGE_CHARS,
-} from "@workspace/api/agent-protocol";
 
 const encoder = new TextEncoder();
 /**

@@ -1,14 +1,9 @@
-import { agentMessages } from "@workspace/api/agent";
+import { agentMessages, type ChatMessage } from "@workspace/api/agent";
+import { CONTEXT_MESSAGES, MAX_BODY_BYTES, MAX_MESSAGE_CHARS } from "@workspace/api/agent-protocol";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { createAnswerSurface, isAnswerSurface } from "../src/a2ui";
-import {
-  type ChatMessage,
-  CONTEXT_MESSAGES,
-  MAX_BODY_BYTES,
-  MAX_MESSAGE_CHARS,
-  requestHistory,
-} from "../src/conversation";
+import { requestHistory } from "../src/conversation";
 import { documents, retrieve } from "../src/evidence";
 import { chunkSources, corpusVersion, EMBEDDING_DIMENSIONS } from "../src/knowledge/chunks";
 import { retrieveEvidence } from "../src/knowledge/retrieval";
