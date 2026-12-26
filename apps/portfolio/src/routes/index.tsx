@@ -1,4 +1,5 @@
 import { createFileRoute, getRouteApi } from "@tanstack/react-router";
+import { contactPath } from "@workspace/api/portfolio";
 import {
   CERTIFICATIONS,
   EVENTS,
@@ -34,6 +35,7 @@ import { ProjectOrbit } from "../components/ProjectOrbit";
 import { RevealText } from "../components/RevealText";
 import { Github, Linkedin } from "../components/SocialIcons";
 import { Timeline } from "../components/Timeline";
+import { loadTurnstile } from "../components/turnstile-client";
 import { loadPortfolioKnowledge } from "../portfolio-knowledge.functions";
 import {
   getMobileProjectPreviewUrl,
@@ -75,9 +77,15 @@ function DevelopmentErrorBoundaryTrigger() {
 
 function PortfolioHome() {
   const notes = Route.useLoaderData();
-  const diaryUrl = rootRoute.useLoaderData()?.diaryUrl ?? null;
+  const siteConfig = rootRoute.useLoaderData();
+  const diaryUrl = siteConfig?.diaryUrl ?? null;
+  const contactSiteKey = siteConfig?.contactSiteKey;
   const [selectedSkill, setSelectedSkill] = useState<string | null>(null);
   const [contactForm, setContactForm] = useState({ name: "", email: "", message: "" });
+  const contactChallengeRef = useRef<HTMLDivElement>(null);
+  const contactWidgetRef = useRef<string | number | null>(null);
+  const [contactToken, setContactToken] = useState("");
+  const [contactError, setContactError] = useState("");
   const [formSubmitted, setFormSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeImage, setActiveImage] = useState<{ src: string; alt: string } | null>(null);
@@ -240,39 +248,62 @@ function PortfolioHome() {
     setCurrentProjectIdx(0);
   }, [projectFilter, selectedSkill]);
 
-  const handleContactSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (contactForm.name && contactForm.email && contactForm.message) {
-      setIsSubmitting(true);
-      try {
-        const response = await fetch("https://api.web3forms.com/submit", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
+  useEffect(() => {
+    const mount = contactChallengeRef.current;
+    if (!contactSiteKey || !mount) return;
+    let active = true;
+    void loadTurnstile()
+      .then(() => {
+        if (!active) return;
+        if (!window.turnstile) throw new Error("Verification unavailable");
+        contactWidgetRef.current = window.turnstile.render(mount, {
+          sitekey: contactSiteKey,
+          action: "portfolio-contact",
+          theme: document.documentElement.dataset.theme === "light" ? "light" : "dark",
+          callback: setContactToken,
+          "expired-callback": () => setContactToken(""),
+          "error-callback": () => {
+            setContactToken("");
+            setContactError("Verification could not load. Please refresh and try again.");
           },
-          body: JSON.stringify({
-            access_key: PROFILE.contact.web3FormsAccessKey,
-            name: contactForm.name,
-            email: contactForm.email,
-            message: contactForm.message,
-            subject: "New Portfolio Contact Form Submission",
-          }),
         });
-        const result = await response.json();
-        if (result.success) {
-          setFormSubmitted(true);
-          setContactForm({ name: "", email: "", message: "" });
-          setTimeout(() => setFormSubmitted(false), 5000);
-        } else {
-          alert(`Failed to send message. Please email directly to ${PROFILE.contact.email}`);
-        }
-      } catch (error) {
-        console.error(error);
-        alert(`Failed to send message. Please email directly to ${PROFILE.contact.email}`);
-      } finally {
-        setIsSubmitting(false);
+      })
+      .catch(() => {
+        if (active) setContactError("Verification could not load. Please refresh and try again.");
+      });
+    return () => {
+      active = false;
+      if (contactWidgetRef.current !== null) window.turnstile?.remove(contactWidgetRef.current);
+      contactWidgetRef.current = null;
+      setContactToken("");
+    };
+  }, [contactSiteKey]);
+
+  const handleContactSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!contactToken || isSubmitting) return;
+    const website = new FormData(event.currentTarget).get("website");
+    setIsSubmitting(true);
+    setContactError("");
+    try {
+      const response = await fetch(contactPath, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...contactForm, turnstileToken: contactToken, website }),
+      });
+      if (!response.ok) {
+        const failure = await response.json().catch(() => null);
+        throw new Error(failure?.message || "The message could not be sent.");
       }
+      setFormSubmitted(true);
+      setContactForm({ name: "", email: "", message: "" });
+      setTimeout(() => setFormSubmitted(false), 5000);
+    } catch (error) {
+      setContactError(error instanceof Error ? error.message : "The message could not be sent.");
+    } finally {
+      setContactToken("");
+      if (contactWidgetRef.current !== null) window.turnstile?.reset(contactWidgetRef.current);
+      setIsSubmitting(false);
     }
   };
 
@@ -951,6 +982,7 @@ function PortfolioHome() {
                       name="name"
                       type="text"
                       autoComplete="name"
+                      maxLength={100}
                       required
                       value={contactForm.name}
                       onChange={(e) => setContactForm({ ...contactForm, name: e.target.value })}
@@ -969,6 +1001,7 @@ function PortfolioHome() {
                       name="email"
                       type="email"
                       autoComplete="email"
+                      maxLength={254}
                       required
                       value={contactForm.email}
                       onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })}
@@ -989,12 +1022,33 @@ function PortfolioHome() {
                     name="message"
                     required
                     rows={7}
+                    maxLength={5000}
                     value={contactForm.message}
                     onChange={(e) => setContactForm({ ...contactForm, message: e.target.value })}
                     className="w-full text-xs font-mono px-3.5 py-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 focus:outline-none focus:border-neutral-400 dark:focus:border-neutral-600 text-neutral-900 dark:text-white resize-none"
                   />
                 </div>
 
+                <input
+                  type="text"
+                  name="website"
+                  aria-hidden="true"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  className="hidden"
+                />
+                <div ref={contactChallengeRef} />
+                {!contactSiteKey && (
+                  <p className="text-xs text-neutral-600 dark:text-neutral-400">
+                    The form is unavailable.{" "}
+                    <a href={`mailto:${PROFILE.contact.email}`}>Email Ryan directly.</a>
+                  </p>
+                )}
+                {contactError && (
+                  <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+                    {contactError}
+                  </p>
+                )}
                 {formSubmitted ? (
                   <div className="flex items-center gap-2 p-3 bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800/40 rounded-lg text-xs text-green-600 dark:text-green-400 font-mono">
                     <CheckCircle size={14} />
@@ -1003,7 +1057,7 @@ function PortfolioHome() {
                 ) : (
                   <button
                     type="submit"
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || !contactToken}
                     className="text-xs font-mono px-5 py-2.5 bg-neutral-900 hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-100 text-white dark:text-neutral-950 rounded-lg transition-all font-semibold shadow-sm cursor-pointer disabled:opacity-50"
                   >
                     {isSubmitting ? "Sending..." : "Send Message"}

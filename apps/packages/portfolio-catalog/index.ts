@@ -1428,12 +1428,11 @@ export const PROFILE = {
   ],
   resumePath: "/resume",
   contact: {
-    email: "liujunhong20@gmail.com",
+    email: "contact@ryanlau1220.dev",
     phone: "+601110768752",
     location: "Bukit Jalil, Kuala Lumpur",
     githubUrl: "https://github.com/ryanlau1220",
     linkedinUrl: "https://www.linkedin.com/in/ryanlau1220/",
-    web3FormsAccessKey: "4cf3d562-875e-40d3-aac8-04ad869ec935",
   },
   seo: {
     title: "Ryan Lau Jun Hong | Portfolio",

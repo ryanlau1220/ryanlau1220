@@ -2,70 +2,11 @@ import type { GuestbookEntry, GuestbookRealtimeConfig } from "@workspace/api/por
 import { CheckCircle2, LoaderCircle, MessageSquarePlus, Send, ShieldCheck, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { loadGuestbook, submitGuestbookComment } from "../guestbook.functions";
+import { loadTurnstile } from "./turnstile-client";
 
-const TURNSTILE_SCRIPT_URL =
-  "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-const PUSHER_SCRIPT_URL = "https://js.pusher.com/8.4.0/pusher.min.js";
 const MAX_MESSAGE_WORDS = 100;
 const MAX_MESSAGE_CHARACTERS = 1_000;
 const INITIAL_FORM = { author: "", message: "", website: "" };
-const externalScripts = new Map<string, Promise<void>>();
-
-interface TurnstileApi {
-  render(
-    container: HTMLElement,
-    options: {
-      sitekey: string;
-      action: string;
-      callback: (token: string) => void;
-      "expired-callback": () => void;
-      "error-callback": () => void;
-      theme: "light" | "dark";
-    },
-  ): string | number;
-  remove(widgetId: string | number): void;
-  reset(widgetId?: string | number): void;
-}
-
-interface PusherChannel {
-  bind(eventName: string, callback: (data: unknown) => void): void;
-  unbind(eventName: string, callback: (data: unknown) => void): void;
-}
-
-interface PusherClient {
-  subscribe(channelName: string): PusherChannel;
-  unsubscribe(channelName: string): void;
-  disconnect(): void;
-}
-
-interface PusherConstructor {
-  new (key: string, options: { cluster: string }): PusherClient;
-}
-
-declare global {
-  interface Window {
-    turnstile?: TurnstileApi;
-    Pusher?: PusherConstructor;
-  }
-}
-
-function loadExternalScript(src: string) {
-  const existing = externalScripts.get(src);
-  if (existing) return existing;
-
-  const promise = new Promise<void>((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = src;
-    script.async = true;
-    script.onload = () => resolve();
-    script.onerror = () => reject(new Error(`Could not load ${src}.`));
-    document.head.appendChild(script);
-  });
-
-  externalScripts.set(src, promise);
-  return promise;
-}
-
 function isGuestbookEntry(value: unknown): value is GuestbookEntry {
   if (!value || typeof value !== "object") return false;
   const entry = value as Record<string, unknown>;
@@ -78,7 +19,9 @@ function isGuestbookEntry(value: unknown): value is GuestbookEntry {
 }
 
 function upsertEntry(entries: GuestbookEntry[], entry: GuestbookEntry) {
-  return [entry, ...entries.filter((current) => current.id !== entry.id)].slice(0, 18);
+  return [entry, ...entries.filter((current) => current.id !== entry.id)]
+    .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+    .slice(0, 18);
 }
 
 function formatTimestamp(timestamp: string) {
@@ -144,34 +87,44 @@ function useRealtimeGuestbook(
   useEffect(() => {
     if (!(isOpen && realtime)) return;
 
-    let cancelled = false;
-    let pusher: PusherClient | null = null;
-    let channel: PusherChannel | null = null;
-    const onMessage = (data: unknown) => {
-      try {
-        const entry = typeof data === "string" ? JSON.parse(data) : data;
-        if (isGuestbookEntry(entry)) onEntry(entry);
-      } catch {
-        // Ignore malformed third-party events rather than interrupting the local guestbook.
-      }
-    };
+    let closed = false;
+    let socket: WebSocket | undefined;
+    let reconnect = 0;
+    let delay = 1_000;
+    const url = new URL(realtime.path, window.location.href);
+    url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
 
-    void loadExternalScript(PUSHER_SCRIPT_URL)
-      .then(() => {
-        if (cancelled || !window.Pusher) return;
-        pusher = new window.Pusher(realtime.key, { cluster: realtime.cluster });
-        channel = pusher.subscribe("public-visitor-log");
-        channel.bind("visitor-log:created", onMessage);
-      })
-      .catch(() => {
-        // Realtime is an enhancement; the guestbook remains fully usable without it.
+    function connect() {
+      socket = new WebSocket(url);
+      socket.addEventListener("open", () => {
+        delay = 1_000;
+        // Recover comments committed while the socket was disconnected.
+        void loadGuestbook()
+          .then(({ entries }) => {
+            if (!closed) for (const entry of entries) onEntry(entry);
+          })
+          .catch(() => {});
       });
+      socket.addEventListener("message", ({ data }) => {
+        try {
+          const entry: unknown = JSON.parse(data);
+          if (isGuestbookEntry(entry)) onEntry(entry);
+        } catch {
+          // Ignore malformed messages.
+        }
+      });
+      socket.addEventListener("close", () => {
+        if (closed) return;
+        reconnect = window.setTimeout(connect, delay);
+        delay = Math.min(delay * 2, 30_000);
+      });
+    }
+    connect();
 
     return () => {
-      cancelled = true;
-      channel?.unbind("visitor-log:created", onMessage);
-      pusher?.unsubscribe("public-visitor-log");
-      pusher?.disconnect();
+      closed = true;
+      window.clearTimeout(reconnect);
+      socket?.close();
     };
   }, [isOpen, onEntry, realtime]);
 }
@@ -269,7 +222,7 @@ export function Guestbook({
     const mount = turnstileMountRef.current;
     mount.replaceChildren();
 
-    void loadExternalScript(TURNSTILE_SCRIPT_URL)
+    void loadTurnstile()
       .then(() => {
         if (cancelled) return;
         if (!window.turnstile) {

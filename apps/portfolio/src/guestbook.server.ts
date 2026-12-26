@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { createHash, createHmac } from "node:crypto";
+import { createHash } from "node:crypto";
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
 import { implement, ORPCError } from "@orpc/server";
 import { BodyLimitPlugin } from "@orpc/server/fetch";
@@ -7,10 +7,12 @@ import {
   type GuestbookEntry,
   type GuestbookSnapshot,
   guestbookPath,
+  guestbookRealtimePath,
   portfolioPublicContract,
   type SubmitGuestbookCommentInput,
 } from "@workspace/api/portfolio";
-import { isVerifiedGuestbookHostname } from "./guestbook-hostnames";
+import { guestbookRoom } from "./server/guestbook-room";
+import { verifyTurnstile } from "./server/turnstile";
 
 const MAX_AUTHOR_LENGTH = 40;
 const MAX_MESSAGE_WORDS = 100;
@@ -67,13 +69,7 @@ function getRuntimeConfig() {
     enabled: Boolean(
       database && siteKey && secretKey && rateLimitSalt && env.VISITOR_LOG_HOSTNAME?.trim(),
     ),
-    realtime:
-      env.PUSHER_APP_ID?.trim() &&
-      env.PUSHER_KEY?.trim() &&
-      env.PUSHER_SECRET?.trim() &&
-      env.PUSHER_CLUSTER?.trim()
-        ? { key: env.PUSHER_KEY.trim(), cluster: env.PUSHER_CLUSTER.trim() }
-        : null,
+    realtime: env.GUESTBOOK_ROOM ? ({ path: guestbookRealtimePath } as const) : null,
   };
 }
 
@@ -122,40 +118,6 @@ function readCommentSubmission(data: SubmitGuestbookCommentInput) {
   }
 
   return { isBot: false as const, author, message, turnstileToken };
-}
-
-async function verifyTurnstile(request: Request, token: string, secret: string, hostname?: string) {
-  const formData = new FormData();
-  formData.set("secret", secret);
-  formData.set("response", token);
-  formData.set("idempotency_key", crypto.randomUUID());
-
-  const visitorIp = request.headers.get("CF-Connecting-IP");
-  if (visitorIp) formData.set("remoteip", visitorIp);
-
-  const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-    method: "POST",
-    body: formData,
-  });
-
-  if (!response.ok)
-    throw new ORPCError("SERVICE_UNAVAILABLE", {
-      message: "Verification service is temporarily unavailable.",
-    });
-
-  const result = (await response.json()) as {
-    success?: boolean;
-    action?: string;
-    hostname?: string;
-  };
-
-  if (
-    !result.success ||
-    result.action !== "visitor-log" ||
-    !isVerifiedGuestbookHostname(hostname, request.url, result.hostname)
-  ) {
-    throw new ORPCError("FORBIDDEN", { message: "Verification failed. Please try again." });
-  }
 }
 
 function getVisitorHash(request: Request, salt: string) {
@@ -207,42 +169,10 @@ async function assertRateLimit(
   }
 }
 
-async function publishRealtimeComment(entry: GuestbookEntry) {
-  const appId = env.PUSHER_APP_ID?.trim();
-  const key = env.PUSHER_KEY?.trim();
-  const secret = env.PUSHER_SECRET?.trim();
-  const cluster = env.PUSHER_CLUSTER?.trim();
-
-  if (!(appId && key && secret && cluster)) return;
-
-  const body = JSON.stringify({
-    name: "visitor-log:created",
-    channels: ["public-visitor-log"],
-    data: JSON.stringify(entry),
-  });
-  const authTimestamp = Math.floor(Date.now() / 1000).toString();
-  const authParams = new URLSearchParams({
-    auth_key: key,
-    auth_timestamp: authTimestamp,
-    auth_version: "1.0",
-    body_md5: createHash("md5").update(body).digest("hex"),
-  });
-  const signaturePayload = `POST\n/apps/${appId}/events\n${authParams.toString()}`;
-  const signature = createHmac("sha256", secret).update(signaturePayload).digest("hex");
-  authParams.set("auth_signature", signature);
-
-  try {
-    await fetch(`https://api-${cluster}.pusher.com/apps/${appId}/events?${authParams.toString()}`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body,
-    });
-  } catch {
-    // Realtime delivery is deliberately best-effort; a saved comment must not be discarded for it.
-  }
-}
-
-const procedures = implement(portfolioPublicContract).$context<{ request: Request }>();
+const procedures = implement({
+  loadGuestbook: portfolioPublicContract.loadGuestbook,
+  submitGuestbookComment: portfolioPublicContract.submitGuestbookComment,
+}).$context<{ request: Request }>();
 
 export const loadGuestbookProcedure = procedures.loadGuestbook.handler(
   async (): Promise<GuestbookSnapshot> => {
@@ -282,6 +212,7 @@ export const submitGuestbookProcedure = procedures.submitGuestbookComment.handle
       request,
       submission.turnstileToken,
       config.secretKey,
+      "visitor-log",
       env.VISITOR_LOG_HOSTNAME,
     );
 
@@ -307,7 +238,11 @@ export const submitGuestbookProcedure = procedures.submitGuestbookComment.handle
         message: "Your comment could not be saved. Please try again.",
       });
 
-    await publishRealtimeComment(entry);
+    try {
+      await guestbookRoom()?.publish(entry);
+    } catch {
+      // The comment is durable in D1 even if live delivery is unavailable.
+    }
     return { entry };
   },
 );

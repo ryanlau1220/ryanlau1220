@@ -9,6 +9,7 @@ export interface SiteConfig {
   docsUrl: string | null;
   /** Cloudflare Web Analytics token, or null to skip the beacon. */
   analyticsToken: string | null;
+  contactSiteKey: string | null;
 }
 
 function origin(value: string | undefined) {
@@ -29,6 +30,10 @@ export function readSiteConfig(requestUrl?: string): SiteConfig {
     diaryUrl: origin(env.DIARY_URL),
     agentUrl: origin(env.AGENT_URL),
     docsUrl: origin(env.DOCS_URL),
+    contactSiteKey:
+      env.CONTACT_EMAIL && env.CONTACT_FROM && env.CONTACT_TO && env.TURNSTILE_SECRET_KEY
+        ? env.TURNSTILE_SITE_KEY?.trim() || null
+        : null,
     analyticsToken: env.CF_ANALYTICS_TOKEN?.trim() || null,
   };
 }

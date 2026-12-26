@@ -12,6 +12,24 @@
   "assets": {
     "binding": "ASSETS"
   },
+  "durable_objects": {
+    "bindings": [{ "name": "GUESTBOOK_ROOM", "class_name": "GuestbookRoom" }]
+  },
+  "migrations": [{ "tag": "guestbook-v1", "new_sqlite_classes": ["GuestbookRoom"] }],
+  "send_email": [
+    {
+      "name": "CONTACT_EMAIL",
+      "destination_address": "liujunhong20@gmail.com",
+      "allowed_sender_addresses": ["contact@notifications.ryanlau1220.dev"]
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "CONTACT_RATE_LIMITER",
+      "namespace_id": "7302",
+      "simple": { "limit": 3, "period": 60 }
+    }
+  ],
   "d1_databases": [
     {
       "binding": "VISITOR_LOG_DB",
@@ -26,6 +44,8 @@
   "observability": { "enabled": true, "head_sampling_rate": 1 },
   // Public, non-secret values. Local .env overrides them during `pnpm dev`.
   "vars": {
+    "CONTACT_TO": "liujunhong20@gmail.com",
+    "CONTACT_FROM": "contact@notifications.ryanlau1220.dev",
     "SITE_URL": "https://ryanlau1220.dev",
     "DIARY_URL": "https://diary.ryanlau1220.dev",
     "AGENT_URL": "https://agent.ryanlau1220.dev",

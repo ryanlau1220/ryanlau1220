@@ -53,18 +53,9 @@ pnpm exec wrangler secret put VISITOR_LOG_RATE_LIMIT_SALT
 
 The Worker validates the token server-side, checks the Turnstile action and requires its hostname to match both the current request and the configured allowlist, stores only a salted visitor fingerprint, and never stores the raw IP address.
 
-## 3. Enable optional Pusher realtime updates
+## 3. Guestbook live updates
 
-The guestbook works without Pusher. To show new verified comments instantly to other open visitors, create a Pusher Channels application and set:
-
-```sh
-pnpm exec wrangler secret put PUSHER_APP_ID
-pnpm exec wrangler secret put PUSHER_KEY
-pnpm exec wrangler secret put PUSHER_SECRET
-pnpm exec wrangler secret put PUSHER_CLUSTER
-```
-
-Only the public key and cluster are sent to the browser. The application ID and secret remain inside the Worker, which publishes a `visitor-log:created` event only after a comment passes verification, validation, and D1 rate checks.
+The first Portfolio deploy creates the SQLite-backed `GuestbookRoom` Durable Object. The browser opens a same-origin WebSocket while the guestbook is open. The Worker broadcasts only after D1 accepts the comment, and reconnecting browsers refresh the recent entries from D1. WebSocket Hibernation keeps idle connections open. No separate realtime credentials are required.
 
 ## Safeguards included
 
@@ -85,3 +76,15 @@ Direct publishing still needs occasional owner attention. If a comment must be r
 the sitemap, robots.txt and the footer use `localhost` during `pnpm dev`. Set `DIARY_URL`,
 `AGENT_URL` or `DOCS_URL` to an empty string to hide its corresponding footer link. The analytics
 beacon only loads outside development.
+
+## Contact form and email routing
+
+The contact form posts to the Portfolio Worker. It uses the same Turnstile widget as the guestbook with its own `portfolio-contact` action, and sends plain-text email through the `CONTACT_EMAIL` binding. The recipient is the verified inbox in Wrangler configuration. The visitor's validated email address is used only for replies.
+
+- Enable Email Sending on `notifications.ryanlau1220.dev` and verify the destination inbox in Cloudflare Email Service.
+- Enable Email Routing for `ryanlau1220.dev` and create a literal rule forwarding `contact@ryanlau1220.dev` to the same verified inbox. Confirm the required MX records are present in Cloudflare DNS.
+- Local Workers simulate email delivery. Use a dedicated Turnstile widget limited to your local hostnames, or use [Cloudflare's test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) with a loopback URL.
+- After building Portfolio, run `pnpm --filter portfolio-app test:services` from `apps/` to exercise local email submission and the guestbook WebSocket with simulated Turnstile.
+- After deployment, submit a contact message and confirm it arrives with the expected reply address. Send a separate message to the public alias to verify inbound forwarding. Retire the old service credentials after both checks pass.
+
+[Cloudflare Email Sending](https://developers.cloudflare.com/email-service/get-started/send-emails/) · [Cloudflare Email Routing rules](https://developers.cloudflare.com/email-service/configuration/email-routing-addresses/)

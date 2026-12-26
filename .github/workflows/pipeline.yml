@@ -296,6 +296,10 @@ jobs:
       - name: Build app for browser tests
         run: pnpm run build
 
+      - name: Verify Portfolio Cloudflare services
+        if: matrix.app == 'portfolio'
+        run: pnpm run test:services
+
       - name: Resolve Playwright version
         id: playwright
         run: echo "version=$(pnpm exec node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"

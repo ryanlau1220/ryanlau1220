@@ -1,5 +1,7 @@
-const SECURITY_HEADERS = {
-  "Content-Security-Policy": [
+function contentSecurityPolicy(request: Request) {
+  const url = new URL(request.url);
+  const websocketOrigin = `${url.protocol === "https:" ? "wss:" : "ws:"}//${url.host}`;
+  return [
     "default-src 'self'",
     "base-uri 'self'",
     "object-src 'none'",
@@ -8,11 +10,14 @@ const SECURITY_HEADERS = {
     "img-src 'self' data: blob:",
     "font-src 'self'",
     "style-src 'self' 'unsafe-inline'",
-    "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com https://challenges.cloudflare.com https://js.pusher.com",
-    "connect-src 'self' https://api.web3forms.com https://cloudflareinsights.com https://challenges.cloudflare.com https://*.pusher.com wss://*.pusher.com",
+    "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com https://challenges.cloudflare.com",
+    `connect-src 'self' ${websocketOrigin} https://cloudflareinsights.com https://challenges.cloudflare.com`,
     "frame-src https://challenges.cloudflare.com",
     "upgrade-insecure-requests",
-  ].join("; "),
+  ].join("; ");
+}
+
+const SECURITY_HEADERS = {
   "Cross-Origin-Opener-Policy": "same-origin",
   "Permissions-Policy":
     "accelerometer=(), camera=(), geolocation=(), gyroscope=(), microphone=(), payment=(), usb=()",
@@ -21,8 +26,10 @@ const SECURITY_HEADERS = {
   "X-Frame-Options": "DENY",
 } as const;
 
-function addSecurityHeaders(response: Response) {
+function addSecurityHeaders(request: Request, response: Response) {
+  if (response.status === 101) return response;
   const headers = new Headers(response.headers);
+  headers.set("Content-Security-Policy", contentSecurityPolicy(request));
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
     headers.set(name, value);
   }
@@ -56,15 +63,16 @@ export async function handleServerResponse(
   handle: () => Response | Promise<Response>,
 ): Promise<Response> {
   try {
-    return addSecurityHeaders(await handle());
+    return addSecurityHeaders(request, await handle());
   } catch (error) {
-    if (error instanceof Response) return addSecurityHeaders(error);
+    if (error instanceof Response) return addSecurityHeaders(request, error);
     console.error("Unhandled portfolio request error", error);
     const isPageRequest = request.headers.get("accept")?.includes("text/html") ?? false;
     const body = isPageRequest
       ? ERROR_PAGE
       : "The request could not be completed. Please try again shortly.";
     return addSecurityHeaders(
+      request,
       new Response(request.method === "HEAD" ? null : body, {
         status: 500,
         headers: {

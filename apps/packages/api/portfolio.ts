@@ -3,13 +3,15 @@ import type { PortfolioNote } from "@workspace/knowledge";
 import { z } from "zod";
 
 export const guestbookPath = "/api/guestbook";
+export const guestbookRealtimePath = "/api/guestbook/live";
+export const contactPath = "/api/contact";
 const entry = z.object({
   id: z.string(),
   author: z.string(),
   message: z.string(),
   createdAt: z.string(),
 });
-const realtime = z.object({ key: z.string(), cluster: z.string() });
+const realtime = z.object({ path: z.literal(guestbookRealtimePath) });
 const snapshot = z.object({
   enabled: z.boolean(),
   turnstileSiteKey: z.string().nullable(),
@@ -26,7 +28,31 @@ const guestbookSubmission = z.object({
   website: z.string().optional(),
 });
 export type SubmitGuestbookCommentInput = z.input<typeof guestbookSubmission>;
+export const contactSubmission = z.object({
+  name: z.string().trim().min(1).max(100),
+  email: z.email().max(254),
+  message: z.string().trim().min(1).max(5000),
+  turnstileToken: z.string().min(1).max(2048),
+  website: z.string().max(200).optional(),
+});
 export const portfolioPublicContract = {
+  submitContact: oc
+    .route({
+      method: "POST",
+      path: contactPath,
+      tags: ["Portfolio"],
+      summary: "Send a message from the contact form",
+      description: "Requires a fresh Turnstile token and a same-origin request.",
+    })
+    .errors({
+      BAD_REQUEST: {},
+      FORBIDDEN: {},
+      PAYLOAD_TOO_LARGE: {},
+      TOO_MANY_REQUESTS: {},
+      SERVICE_UNAVAILABLE: {},
+    })
+    .input(contactSubmission)
+    .output(z.object({ success: z.literal(true) })),
   loadGuestbook: oc
     .route({
       method: "GET",

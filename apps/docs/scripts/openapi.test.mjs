@@ -13,6 +13,7 @@ test("the generated reference covers the four apps and excludes owner operations
     "string",
   );
   assert.equal(spec.paths["/api/guestbook"].post.servers[0].url, "https://ryanlau1220.dev");
+  assert.equal(spec.paths["/api/contact"].post.servers[0].url, "https://ryanlau1220.dev");
   assert.equal(
     spec.paths["/api/benchmarks/agent-keyword-retrieval"].get.servers[0].url,
     "https://docs.ryanlau1220.dev",

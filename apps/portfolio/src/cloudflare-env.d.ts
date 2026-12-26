@@ -23,9 +23,13 @@ declare module "cloudflare:workers" {
     TURNSTILE_SECRET_KEY?: string;
     VISITOR_LOG_RATE_LIMIT_SALT?: string;
     VISITOR_LOG_HOSTNAME?: string;
-    PUSHER_APP_ID?: string;
-    PUSHER_KEY?: string;
-    PUSHER_SECRET?: string;
-    PUSHER_CLUSTER?: string;
+    GUESTBOOK_ROOM?: import("@cloudflare/workers-types").DurableObjectNamespace<
+      import("./server/guestbook-room").GuestbookRoom
+    >;
+    CONTACT_EMAIL?: import("@cloudflare/workers-types").SendEmail;
+    CONTACT_RATE_LIMITER?: import("@cloudflare/workers-types").RateLimit;
+    CONTACT_FROM?: string;
+    CONTACT_TO?: string;
   };
+  export const DurableObject: typeof import("@cloudflare/workers-types").CloudflareWorkersModule.DurableObject;
 }
