@@ -26,3 +26,23 @@ paths = [
   '''.*\.dev\.vars\.example$''',
   '''pnpm-lock\.yaml$''',
 ]
+
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "Retired public form identifier in historical commits"
+condition = "AND"
+commits = [
+  "06cf3e050ee6208d7b85019df4ee08f40745304d",
+  "0878ad631d58bceac244a0e5657792073cf97ed6",
+  "0b223f9b3216f533ad4e1e3bb7eba8c2e112a6ee",
+  "5cf66fe981e10f68664c71041f3cd4a7ad816844",
+  "a5bc924cc76468c1279c7b96f95a549ed36dfdbe",
+]
+paths = [
+  '''^apps/packages/portfolio-catalog/index\.ts$''',
+  '''^my-portfolio/(?:apps/portfolio/)?src/routes/index\.tsx$''',
+  '''^my-portfolio/apps/portfolio/src/data/registry\.ts$''',
+]
+regexes = ['''^4cf3d562-[0-9a-f-]{27}$''']

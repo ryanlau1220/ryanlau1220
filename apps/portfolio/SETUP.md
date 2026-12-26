@@ -83,6 +83,7 @@ The contact form posts to the Portfolio Worker. It uses the same Turnstile widge
 
 - Enable Email Sending on `notifications.ryanlau1220.dev` and verify the destination inbox in Cloudflare Email Service.
 - Enable Email Routing for `ryanlau1220.dev` and create a literal rule forwarding `contact@ryanlau1220.dev` to the same verified inbox. Confirm the required MX records are present in Cloudflare DNS.
+- Add a second literal forwarding rule for `contact@notifications.ryanlau1220.dev` to the same inbox so replies sent directly to the sender address reach you.
 - Local Workers simulate email delivery. Use a dedicated Turnstile widget limited to your local hostnames, or use [Cloudflare's test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) with a loopback URL.
 - After building Portfolio, run `pnpm --filter portfolio-app test:services` from `apps/` to exercise local email submission and the guestbook WebSocket with simulated Turnstile.
 - After deployment, submit a contact message and confirm it arrives with the expected reply address. Send a separate message to the public alias to verify inbound forwarding. Retire the old service credentials after both checks pass.
