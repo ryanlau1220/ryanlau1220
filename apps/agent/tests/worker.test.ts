@@ -84,16 +84,66 @@ describe("chat endpoint", () => {
     },
   );
 
-  it("uses retrieval for qualified project counts outside the structured scope", async () => {
+  it("answers the broad projects question with the approved résumé contributions and both citations", async () => {
+    const env = environment({});
+    const response = await worker.fetch(
+      request([{ role: "user", content: "What projects has Ryan built?" }]),
+      env,
+    );
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body).toMatchObject({ grounded: true, model: "none" });
+    expect(body.citations.map(({ id }: { id: string }) => id)).toEqual(["resume-5", "resume-6"]);
+    expect(body.evidence.map(({ id }: { id: string }) => id)).toEqual(["resume-5", "resume-6"]);
+    for (const text of [
+      "APU-ASC",
+      "Refactored a Java application into Spring Boot Modulith",
+      "PromptPlay",
+      "Architected a NEAR Testnet arcade",
+      "Nexus Net",
+      "integrating Gemma 4 for quest proof and company verification",
+      "GammaShield",
+      "Contributed smart contracts and backend services",
+    ]) {
+      expect(body.answer).toContain(text);
+    }
+    expect(isAnswerSurface(body.a2ui, body.answer)).toBe(true);
+    expect(env.AI.run).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "How many projects from the resume use PostgreSQL?",
+    "What projects has Ryan built with PostgreSQL?",
+  ])("uses retrieval for qualified project questions (%s)", async (question) => {
     const env = environment({
       response: JSON.stringify({
         answer: "The resume lists projects.",
         citations: ["resume-5:1"],
       }),
     });
-    const question = "How many projects from the resume use PostgreSQL?";
     await worker.fetch(request([{ role: "user", content: question }]), env);
     expect(modelCalls(env.AI.run)).toHaveLength(1);
+  });
+
+  it("keeps earlier project constraints available to a follow-up answer", async () => {
+    const env = environment({
+      response: JSON.stringify({ answer: "APU-ASC.", citations: ["resume-5:1"] }),
+    });
+    const earlierQuestion = "Can you focus on Ryan's Java work?";
+    const response = await worker.fetch(
+      request([
+        { role: "user", content: earlierQuestion },
+        { role: "assistant", content: "Sure." },
+        { role: "user", content: "What projects has Ryan built?" },
+      ]),
+      env,
+    );
+    expect(response.status).toBe(200);
+    const calls = modelCalls(env.AI.run);
+    expect(calls).toHaveLength(1);
+    expect(calls[0][1]).toMatchObject({
+      messages: expect.arrayContaining([{ role: "user", content: earlierQuestion }]),
+    });
   });
 
   it.each([

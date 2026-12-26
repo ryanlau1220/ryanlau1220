@@ -29,3 +29,9 @@ A local before-and-after sample used the same live Workers AI model, static corp
 The optimized Worker asks for references to numbered evidence passages and builds the interface itself. The sample used synthetic request admission and did not include calls to the Diary service. A separate Worker test verifies that Diary retrieval can start before the static index check finishes.
 
 All 19 live fixtures met their mechanical checks after a targeted fix and rerun of the projects fixture. That fixture cited more than eight valid passages, so the Worker now validates every reference and accepts multiple references to a source. Two successful reruns of that fixture took 9.67 s and 10.68 s.
+
+## Broad projects lookup
+
+Agent answers standalone questions such as “What projects has Ryan built?” directly from the approved résumé. The answer uses the résumé’s wording for the contributions and cites its project experience and awards sections. The fixture checks passages for APU-ASC, PromptPlay, Nexus Net, and GammaShield across both citations. Qualified questions still use retrieval and model citation validation.
+
+In a local Worker harness with simulated request admission, 20 requests to each of the JSON and AG-UI endpoints passed the citation and contribution checks. Complete responses took at most 13 ms on the JSON endpoint and 6 ms on AG-UI. These timings cover the Worker and response serialization. Production network and Turnstile timings were outside the measurement.

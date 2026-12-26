@@ -13,7 +13,7 @@ const DETAILS = /^(?:tell me about|what is|what was|describe) (.+)$/i;
 
 export function lookupPortfolio(
   question: string,
-): { answer: string; source: Evidence; followUps?: string[] } | undefined {
+): { answer: string; sources: Evidence[]; followUps?: string[] } | undefined {
   const query = question.trim().replace(/\s+/g, " ").replace(/\?$/, "");
   const count = COUNT.exec(query);
   if (count && !COUNT_SCOPE.test(count[2])) return;
@@ -54,13 +54,15 @@ export function lookupPortfolio(
   return {
     answer,
     followUps: relationship?.followUps,
-    source: {
-      id,
-      title: "Ryan Lau — Portfolio",
-      section,
-      url: `https://ryanlau1220.dev/#${relationship ? "skills" : "projects"}`,
-      content,
-      hash: createHash("sha256").update(content).digest("hex").slice(0, 12),
-    },
+    sources: [
+      {
+        id,
+        title: "Ryan Lau — Portfolio",
+        section,
+        url: `https://ryanlau1220.dev/#${relationship ? "skills" : "projects"}`,
+        content,
+        hash: createHash("sha256").update(content).digest("hex").slice(0, 12),
+      },
+    ],
   };
 }

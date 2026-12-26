@@ -17,7 +17,7 @@ import {
 import type { AgentKnowledgeService } from "@workspace/knowledge";
 import { createAnswerSurface } from "./a2ui";
 import { AG_UI_ENDPOINT, PROGRESS_EVENT } from "./ag-ui";
-import type { Evidence } from "./evidence";
+import { type Evidence, lookupResumeProjects } from "./evidence";
 import { handleDiaryCitation, retrieveDiaryEvidence, verifyDiaryEvidence } from "./knowledge/diary";
 import { lookupPortfolio } from "./knowledge/portfolio";
 import { type Retrieval, retrieveEvidence } from "./knowledge/retrieval";
@@ -360,8 +360,9 @@ async function answer(
   const retrieval = await step(
     RETRIEVAL,
     async () => {
-      const catalog = lookupPortfolio(question);
-      if (catalog) return { catalog };
+      const resume = previous ? undefined : lookupResumeProjects(question);
+      const exact = resume ?? lookupPortfolio(question);
+      if (exact) return { exact };
       const service = env.DIARY_KNOWLEDGE;
       let diarySearch: Promise<Evidence[]> | undefined;
       const baseline = await retrieveEvidence(
@@ -386,17 +387,17 @@ async function answer(
       };
     },
     (result) =>
-      "catalog" in result ? "Structured Portfolio catalogue" : describeRetrieval(result),
+      "exact" in result ? "Exact lookup in approved sources" : describeRetrieval(result),
   );
-  if ("catalog" in retrieval && retrieval.catalog) {
-    const { answer, source, followUps } = retrieval.catalog;
-    const { id, title, section, url } = source;
+  if ("exact" in retrieval && retrieval.exact) {
+    const { answer, sources } = retrieval.exact;
+    const followUps = "followUps" in retrieval.exact ? retrieval.exact.followUps : undefined;
     const a2ui = await step(INTERFACE, () => createAnswerSurface(answer, followUps, "card"));
     return {
       answer,
       a2ui,
-      citations: [{ id, title, section, url }],
-      evidence: [source],
+      citations: sources.map(({ id, title, section, url }) => ({ id, title, section, url })),
+      evidence: sources,
       model: "none",
       elapsedMs: Date.now() - started,
       grounded: true,

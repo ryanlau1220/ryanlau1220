@@ -91,7 +91,16 @@
     "id": "projects",
     "category": "supported",
     "messages": [{ "role": "user", "content": "What projects has Ryan built?" }],
-    "relevantSourceIds": ["resume-5"],
+    "relevantSourceIds": ["resume-5", "resume-6"],
+    "requiredPassages": [
+      { "sourceId": "resume-5", "text": "Refactored a Java application into Spring Boot Modulith" },
+      { "sourceId": "resume-5", "text": "Architected a NEAR Testnet arcade" },
+      {
+        "sourceId": "resume-6",
+        "text": "integrating Gemma 4 for quest proof and company verification"
+      },
+      { "sourceId": "resume-6", "text": "Contributed smart contracts and backend services" }
+    ],
     "review": "Are APU-ASC and PromptPlay described accurately, separating project features from Ryan's own work?"
   },
   {
