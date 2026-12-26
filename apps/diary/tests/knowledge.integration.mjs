@@ -104,35 +104,64 @@ async function verifyPublicationRetries(diary, db) {
       .bind(id)
       .first("snapshot"),
   );
-  let seed = 137;
-  let revision = 1;
-  for (let sample = 0; sample < 12; sample++) {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    const stale = 1 + (seed % revision);
-    revision += 2 + (seed % 3);
-    const marker = `revision-fixture-${revision}-approved`;
-    const snapshot = JSON.stringify({ ...original, takeaways: [marker] });
-    if (sample % 4 === 0) {
-      await publish(revision, "{", original.slug);
-      await sync();
-      assert.equal(await queued(), revision, "a failed projection must stay queued");
+  let revision = 2;
+  await publish(revision, "{", original.slug);
+  await sync();
+  assert.equal(await queued(), revision, "a failed projection must stay queued");
+  await publish(revision, JSON.stringify(original), original.slug);
+  await sync();
+  assert.equal((await read()).status, 200, "a repaired snapshot can be retried");
+  assert.equal(await queued(), null);
+
+  // A revoked publication can have a previous document or none, but no current document.
+  for (const [published, projections] of [
+    [true, ["missing", "previous", "current"]],
+    [false, ["missing", "previous"]],
+  ]) {
+    for (const projection of projections) {
+      for (const delivery of ["missing", "previous", "current"]) {
+        const scenario = `${published ? "published" : "revoked"}, ${projection} projection, ${delivery} job`;
+        const previous = ++revision;
+        await publish(previous, JSON.stringify(original), original.slug);
+        await sync();
+
+        const latest = ++revision;
+        const marker = `revision-fixture-${latest}-approved`;
+        const snapshot = JSON.stringify({ ...original, takeaways: [marker] });
+        await publish(latest, published ? snapshot : null, published ? original.slug : null);
+        if (projection === "current") await sync();
+        if (projection === "missing") {
+          await db.prepare("DELETE FROM knowledge_documents WHERE entry_id = ?").bind(id).run();
+        }
+        if (delivery === "missing") {
+          await db.prepare("DELETE FROM publication_outbox WHERE entry_id = ?").bind(id).run();
+        } else {
+          await replay(delivery === "previous" ? previous : latest);
+        }
+
+        assert.equal(
+          (await read()).status,
+          projection === "current" ? 200 : 404,
+          `${scenario}: only the active projected revision is readable before reconciliation`,
+        );
+        for (const attempt of ["first reconciliation", "replayed job"]) {
+          if (attempt === "replayed job") await replay(delivery === "previous" ? previous : latest);
+          await sync();
+          const response = await read();
+          assert.equal(response.status, published ? 200 : 404, `${scenario}: ${attempt}`);
+          if (published) assert.ok((await response.text()).includes(marker), scenario);
+          assert.equal(
+            await db
+              .prepare("SELECT revision FROM knowledge_documents WHERE entry_id = ?")
+              .bind(id)
+              .first("revision"),
+            published ? latest : null,
+            `${scenario}: derived document matches the active publication after ${attempt}`,
+          );
+          assert.equal(await queued(), null, `${scenario}: ${attempt} is acknowledged`);
+        }
+      }
     }
-    await publish(revision, snapshot, original.slug);
-    await replay(stale);
-    assert.equal((await read()).status, 404, "a stale projection must stay private");
-    await sync();
-    await replay(revision);
-    await sync();
-    const current = await read();
-    assert.equal(current.status, 200);
-    assert.ok((await current.text()).includes(marker));
-    assert.equal(await queued(), null);
-    await publish(++revision, null, null);
-    await replay(stale);
-    assert.equal((await read()).status, 404, "revoke takes effect before synchronization");
-    await sync();
-    assert.equal(await queued(), null);
-    assert.equal((await read()).status, 404);
   }
 }
 
