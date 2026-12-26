@@ -29,6 +29,8 @@ const protections = (allowed = true) => ({
 });
 
 const valid = [{ role: "user", content: "What did Ryan do at First Pavilion?" }];
+const workCitation = "resume-4:1";
+const inventedCitation = "invented:1";
 const MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const unit = (axis: number) => Array.from({ length: 1024 }, (_, i) => (i === axis ? 1 : 0));
 /** Answers embedding calls with vectors and model calls with `model`. */
@@ -84,7 +86,10 @@ describe("chat endpoint", () => {
 
   it("uses retrieval for qualified project counts outside the structured scope", async () => {
     const env = environment({
-      response: JSON.stringify({ answer: "The resume lists projects.", citations: ["resume-5"] }),
+      response: JSON.stringify({
+        answer: "The resume lists projects.",
+        citations: ["resume-5:1"],
+      }),
     });
     const question = "How many projects from the resume use PostgreSQL?";
     await worker.fetch(request([{ role: "user", content: question }]), env);
@@ -108,7 +113,7 @@ describe("chat endpoint", () => {
     const env = environment({
       response: JSON.stringify({
         answer: "Ryan worked at First Pavilion.",
-        citations: ["resume-4"],
+        citations: [workCitation],
       }),
     });
     const req = request(valid);
@@ -125,7 +130,7 @@ describe("chat endpoint", () => {
     const env = environment({
       response: JSON.stringify({
         answer: "Ryan worked at First Pavilion.",
-        citations: ["resume-4"],
+        citations: [workCitation],
       }),
     });
     const req = request(valid);
@@ -218,7 +223,7 @@ describe("chat endpoint", () => {
           message: {
             content: JSON.stringify({
               answer: "Ryan developed Go services.",
-              citations: ["resume-4", "invented"],
+              citations: [workCitation, inventedCitation],
             }),
           },
         },
@@ -227,20 +232,35 @@ describe("chat endpoint", () => {
     const response = await worker.fetch(request(valid), env);
     expect(response.status).toBe(503);
   });
-  it("returns citations when every ID was retrieved", async () => {
+  it("returns one source citation for multiple valid references to the same source", async () => {
     const env = environment({
-      response: JSON.stringify({ answer: "Ryan developed Go services.", citations: ["resume-4"] }),
+      response: JSON.stringify({
+        answer: "Ryan developed Go services.",
+        citations: [workCitation, "resume-4:3"],
+      }),
     });
     const response = await worker.fetch(request(valid), env);
     const body = (await response.json()) as { citations: { id: string }[] };
     expect(response.status).toBe(200);
     expect(body.citations.map((citation) => citation.id)).toEqual(["resume-4"]);
   });
+  it("withholds a claim with an invented passage reference even when its source ID is real", async () => {
+    const claim = "Ryan led an Arctic expedition.";
+    const env = environment({
+      response: JSON.stringify({
+        answer: claim,
+        citations: ["resume-4:99999"],
+      }),
+    });
+    const response = await worker.fetch(request(valid), env);
+    expect(response.status).toBe(503);
+    expect(await response.text()).not.toContain(claim);
+  });
   it("records only the steps performed for a supported answer", async () => {
     const env = environment({
       response: JSON.stringify({
         answer: "Ryan worked at First Pavilion.",
-        citations: ["resume-4"],
+        citations: [workCitation],
       }),
     });
     const response = await worker.fetch(request(valid), env);
@@ -275,7 +295,7 @@ describe("chat endpoint", () => {
   });
   it("fails closed when a model invents every citation", async () => {
     const env = environment({
-      response: JSON.stringify({ answer: "Unsupported claim", citations: ["invented"] }),
+      response: JSON.stringify({ answer: "Unsupported claim", citations: [inventedCitation] }),
     });
     expect((await worker.fetch(request(valid), env)).status).toBe(503);
   });
@@ -332,7 +352,10 @@ describe("chat endpoint", () => {
   });
   it("returns non-cacheable responses without exposing the system prompt", async () => {
     const env = environment({
-      response: JSON.stringify({ answer: "Ryan developed Go services.", citations: ["resume-4"] }),
+      response: JSON.stringify({
+        answer: "Ryan developed Go services.",
+        citations: [workCitation],
+      }),
     });
     const response = await worker.fetch(request(valid), env);
     const body = await response.text();
@@ -350,7 +373,7 @@ describe("chat endpoint", () => {
 });
 
 describe("public endpoint protections", () => {
-  const supported = { response: JSON.stringify({ answer: "Ryan.", citations: ["resume-4"] }) };
+  const supported = { response: JSON.stringify({ answer: "Ryan.", citations: [workCitation] }) };
   it("rate limits each network address before reading the request", async () => {
     const env = { ...environment(supported), ...protections(false) };
     const response = await worker.fetch(request(valid), env);
@@ -503,7 +526,10 @@ describe("Diary publication evidence", () => {
   });
   const diaryEvidenceId = `diary-${source.id}-${source.revision}`;
   const response = {
-    response: JSON.stringify({ answer: source.body, citations: [diaryEvidenceId] }),
+    response: JSON.stringify({
+      answer: source.body,
+      citations: [`${diaryEvidenceId}:1`],
+    }),
   };
   const chat = [{ role: "user", content: "What did Ryan learn about local projections?" }];
 
@@ -537,11 +563,37 @@ describe("Diary publication evidence", () => {
     expect(await citation.text()).not.toContain(source.body);
   });
 
+  it("starts the Diary search while the static index freshness check is still waiting", async () => {
+    const binding = service(true);
+    let releaseIndex!: (ids: []) => void;
+    const indexReady = new Promise<[]>((resolve) => {
+      releaseIndex = resolve;
+    });
+    const env = {
+      ...environment(response),
+      DIARY_KNOWLEDGE: binding,
+      VECTOR_INDEX: {
+        getByIds: vi.fn(() => indexReady),
+        query: vi.fn(),
+      },
+    };
+    const pending = worker.fetch(request(chat), env);
+    try {
+      await vi.waitFor(() => expect(binding.searchAgentKnowledge).toHaveBeenCalledOnce());
+      expect(binding.searchAgentKnowledge).toHaveBeenCalledWith(expect.any(Array), unit(0));
+      expect(modelCalls(env.AI.run)).toHaveLength(0);
+    } finally {
+      releaseIndex([]);
+    }
+    expect((await pending).status).toBe(200);
+    expect(binding.verifyAgentSources).toHaveBeenCalledWith([ref]);
+  });
+
   it("does not send old assistant passages back to inference", async () => {
     const env = environment({
       response: JSON.stringify({
         answer: "Ryan worked at First Pavilion.",
-        citations: ["resume-4"],
+        citations: [workCitation],
       }),
     });
     const conversation = [
@@ -560,7 +612,7 @@ describe("Diary publication evidence", () => {
       ...environment({
         response: JSON.stringify({
           answer: "Ryan worked at First Pavilion.",
-          citations: ["resume-4"],
+          citations: [workCitation],
         }),
       }),
       DIARY_KNOWLEDGE: {
@@ -596,7 +648,7 @@ describe("AG-UI admission and transport", () => {
     const env = environment({
       response: JSON.stringify({
         answer: "Ryan worked at First Pavilion.",
-        citations: ["resume-4"],
+        citations: [workCitation],
       }),
     });
     const response = await worker.fetch(requestRun(input), env);
