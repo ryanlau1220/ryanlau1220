@@ -1,11 +1,15 @@
 import { createRootRoute, HeadContent, Outlet, Scripts, useLocation } from "@tanstack/react-router";
+import { createServerFn } from "@tanstack/react-start";
 import { PROFILE } from "@workspace/portfolio-catalog";
 import { House, Menu, Moon, RefreshCw, Sun, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { GuestbookLauncher } from "../components/GuestbookLauncher";
-import { loadSiteConfig } from "../site-config";
+import { readSiteConfig } from "../server/site-config";
 import appCss from "../styles.css?url";
+
+/** Public, deployment-specific URLs for the browser (canonical links, footer, analytics). */
+const loadSiteConfig = createServerFn({ method: "GET" }).handler(() => readSiteConfig());
 
 export const Route = createRootRoute({
   loader: () => loadSiteConfig(),
