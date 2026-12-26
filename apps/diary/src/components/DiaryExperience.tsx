@@ -258,6 +258,7 @@ export function DiaryExperience({ entries, isOwner, activeSlug }: DiaryExperienc
               entries={worldEntries}
               dimmedIds={dimmedIds}
               selectedId={selectedEntry?.id ?? null}
+              editorOpen={editor !== null}
               quality={quality}
               fontsReady={fontsReady}
               flutter={flutter}

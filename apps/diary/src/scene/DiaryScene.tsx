@@ -18,6 +18,7 @@ export interface DiarySceneProps {
   entries: DiaryEntry[];
   dimmedIds: Set<string>;
   selectedId: string | null;
+  editorOpen: boolean;
   quality: SceneQuality;
   fontsReady: boolean;
   flutter: number;
@@ -140,6 +141,8 @@ export default function DiaryScene(props: DiarySceneProps) {
   const { quality } = props;
   return (
     <Canvas
+      // Keep the scene behind the editor without rendering its animations every frame.
+      frameloop={props.editorOpen ? "demand" : "always"}
       shadows={!quality.low}
       dpr={quality.low ? [1, 1.5] : [1, 2]}
       camera={{ fov: 38, near: 0.05, far: 60, position: [0.9, 3.6, 4.4] }}

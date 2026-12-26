@@ -20,8 +20,7 @@ import {
 // The owner's whole write path, driven through the real UI against the built Worker, plus the same
 // write request replayed by people who must be refused. The tests share one signed-in browser and
 // run in order, so they use one browser project (the flow changes data).
-// Each step drives the real editor while the 3D scene renders behind it. On a machine without a GPU
-// (a developer laptop's headless browser, a CI runner) that is slow, so steps get 2 minutes.
+// The test uses the normal 3D scene, and loading it can be slow with software WebGL on CI.
 test.describe.configure({ mode: "serial", timeout: 120_000 });
 test.skip(({ isMobile }) => isMobile, "State-changing flow; the desktop run covers it.");
 
