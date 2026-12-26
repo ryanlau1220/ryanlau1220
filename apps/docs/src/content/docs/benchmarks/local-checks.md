@@ -36,6 +36,18 @@ Lighthouse 13.9.0 ran three cold mobile-profile navigations per home page agains
 
 From `apps/`, run `pnpm run check`, then `bash tools/lighthouse.sh` on Linux with the Playwright Chromium browser installed. The script serves the built Workers in temporary local state and saves JSON and HTML reports to `tools/results/lighthouse/`. The weekly CI run retains those reports as an artifact. Field LCP, INP, and CLS require real-user measurements. [Lighthouse CI configuration](https://googlechrome.github.io/lighthouse-ci/docs/configuration.html)
 
+## Diary browser validation in CI
+
+The desktop owner flow was the longest part of the Diary browser suite while the normal WebGL scene kept redrawing behind the editor. Diary now renders that scene on demand while editing and resumes its animation when the editor closes.
+
+| GitHub Actions measurement |               Before |                After |
+| -------------------------- | -------------------: | -------------------: |
+| Diary browser job          |               8m 05s |               3m 31s |
+| Browser test step          |               7m 07s |               2m 36s |
+| Test outcome               | 34 passed, 7 skipped | 34 passed, 7 skipped |
+
+This is one comparison of two successful GitHub-hosted runs on December 26, 2026. The browser step includes local fixture setup. It fell by about 63% in this comparison. The test outcome and existing mobile skips were the same. [Baseline job](https://github.com/ryanlau1220/ryanlau1220/actions/runs/51887661459/job/160421555126) · [Optimized job](https://github.com/ryanlau1220/ryanlau1220/actions/runs/51903430741/job/160472049277)
+
 ## Diary publication across consumers
 
 Twenty successive replacements of one synthetic note exercised the built Workers with local D1 and simulated Vectorize. Timers start before the approval-record write. The harness triggers reconciliation immediately, then reads the approved revision through each consumer and checks a unique token for that revision.
@@ -47,3 +59,5 @@ Twenty successive replacements of one synthetic note exercised the built Workers
 | Agent citation | 104 ms | 115 ms |
 
 This lab excludes the browser approval flow, scheduled trigger wait, remote inference, and network latency. It measures availability through the citation endpoint rather than completion of an Agent answer. Run `DIARY_MEASURE_PUBLICATION=1 pnpm --filter diary-app test:knowledge` from `apps/` after building. The weekly CI run retains the local report.
+
+A December 26, 2026 rerun used the same 20-replacement fixture. P95 was 161 ms for Diary OKF, 187 ms for the Portfolio home, and 183 ms for the Agent citation. These are local synthetic timings and do not establish production publication latency.

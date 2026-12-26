@@ -4,9 +4,9 @@ title: Pi proof of concept
 description: Local Worker compatibility and measured comparison with native orchestration.
 ---
 
-The isolated proof pins Pi Agent Core 1.10.0 and the Cloudflare Agents SDK 0.36.0. It uses the Workers AI binding with the same Gemma 4 model as the native path. Its only tool reads an approved public fixture. The tool validates the query and output, and the harness limits each request to one lookup and two model calls. Focused evidence instructions are bundled as a fixed skill. No filesystem, visitor persistence, or arbitrary execution capability is included.
+The isolated proof currently pins Pi Agent Core 1.10.0 and the Cloudflare Agents SDK 0.37.1. It uses the Workers AI binding with the same Gemma 4 model as the native path. Its only tool reads an approved public fixture. The tool validates the query and output, and the harness limits each request to one lookup and two model calls. Focused evidence instructions are bundled as a fixed skill. No filesystem, visitor persistence, or arbitrary execution capability is included.
 
-The Worker streams AG-UI lifecycle and tool events. It releases an answer state only after checking its citation and validating its A2UI representation. Each run uses fresh Agent state. The live comparison exercised two answerable fixtures on a local Worker with remote Workers AI.
+The Worker streams AG-UI lifecycle and tool events. It releases an answer state only after checking its citation and validating its A2UI representation. Each run uses fresh Agent state. The historical live comparison used SDK 0.36.0 and exercised two answerable fixtures on a local Worker with remote Workers AI.
 
 | Fixture     | Native validated answer | Pi validated answer | Native model calls | Pi model calls |
 | ----------- | ----------------------: | ------------------: | -----------------: | -------------: |
