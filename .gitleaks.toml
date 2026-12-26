@@ -6,14 +6,13 @@ useDefault = true
 [allowlist]
 description = "Public, non-secret identifiers committed on purpose"
 # These live in tracked config (wrangler.jsonc, registry.ts) and are safe to expose:
-# Cloudflare D1 database IDs, the public Turnstile site key, Web Analytics beacon tokens,
-# and the Web3Forms public access key. Real secrets stay in untracked .env / Worker secrets.
+# Cloudflare D1 database IDs, the public Turnstile site key, and Web Analytics beacon tokens.
+# Real secrets stay in untracked .env files or Worker secrets.
 regexTarget = "match"
 regexes = [
-  # Cloudflare D1 database IDs (UUID v4) and the Web3Forms public access key.
+  # Cloudflare D1 database IDs (UUID v4).
   '''9f5d850e-4b4c-4ce7-ba99-29450d22f933''',
   '''90d53c65-166c-4c08-84d9-252aa53f3bac''',
-  '''4cf3d562-875e-40d3-aac8-04ad869ec935''',
   # Cloudflare Turnstile public site key.
   '''0x4AAAAAAD5OBIUxwrQ_UYo-''',
   # Cloudflare Web Analytics beacon tokens (portfolio and diary).
