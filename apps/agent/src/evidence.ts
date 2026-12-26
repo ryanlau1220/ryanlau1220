@@ -4,35 +4,6 @@ import documents from "./documents.generated.json";
 export type Evidence = (typeof documents)[number] & { publication?: PublicationRef };
 export { documents };
 
-export function lookupResumeProjects(question: string) {
-  const query = question.trim().replace(/\s+/g, " ").replace(/\?$/, "");
-  if (
-    !/^(?:what|which) projects (?:has ryan(?: lau)? (?:built|worked on)|did ryan(?: lau)? (?:build|work on))$/i.test(
-      query,
-    )
-  )
-    return;
-
-  const projects = documents.find(({ section }) => section === "PROJECT EXPERIENCE");
-  const awards = documents.find(({ section }) => section === "AWARDS & ACHIEVEMENTS");
-  if (!projects || !awards) return;
-
-  // Reflow the approved PDF excerpts without paraphrasing the contributions.
-  const sections = [projects, awards].map(({ content }) =>
-    content
-      .replace(/^(.+?) {2,}Live Demo \| GitHub Repo$/gm, "\n\n**$1**")
-      .replace(/^•[ \t]*(.+ \| .+)$/gm, "\n\n- **$1**.")
-      .replace(/^•[ \t]*/gm, "\n\n- ")
-      .replace(/(?<!\n)\n(?!\n)/g, " ")
-      .replace(/\n{3,}/g, "\n\n")
-      .trim(),
-  );
-  return {
-    answer: `Ryan’s résumé documents these contributions.\n\n**Project experience**\n\n${sections[0]}\n\n**Awards and achievements**\n\n${sections[1]}`,
-    sources: [projects, awards],
-  };
-}
-
 const stop = new Set(
   "the a an is are was were what who where when how which does did do i me my about ryan he his her of to in on and or with for from has have can you tell show explain uses use work worked project projects please this that it its".split(
     " ",

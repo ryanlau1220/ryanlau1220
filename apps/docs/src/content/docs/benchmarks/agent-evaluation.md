@@ -35,3 +35,11 @@ All 19 live fixtures met their mechanical checks after a targeted fix and rerun 
 Agent answers standalone questions such as “What projects has Ryan built?” directly from the approved résumé. The answer uses the résumé’s wording for the contributions and cites its project experience and awards sections. The fixture checks passages for APU-ASC, PromptPlay, Nexus Net, and GammaShield across both citations. Qualified questions still use retrieval and model citation validation.
 
 In a local Worker harness with simulated request admission, 20 requests to each of the JSON and AG-UI endpoints passed the citation and contribution checks. Complete responses took at most 13 ms on the JSON endpoint and 6 ms on AG-UI. These timings cover the Worker and response serialization. Production network and Turnstile timings were outside the measurement.
+
+## Full evaluation after expanding approved-source lookups
+
+A baseline run passed all 19 fixtures, with nine responses above five seconds and a median of 4.89 s. The slow fixtures covered the profile summary, work history and internship follow-up, education in Chinese and Malay, résumé language membership, guestbook safeguards, and PromptPlay contributions. Those answers now use the approved résumé or setup documentation directly. All nine took at most 18 ms across two repeat runs.
+
+Both repeat runs passed all 19 fixtures. Their median response times were 3 ms and 1 ms, and their slowest responses took 4.16 s and 3.34 s. An additional run exposed a long model delay on the observability answer, which now quotes the APU-ASC résumé passage directly. In the final full run, all 19 fixtures passed and the observability answer took 1 ms. Eighteen responses finished within five seconds. The refusal of an unsupported premise took 5.22 s, including 4.10 s in live model generation.
+
+The baseline and repeats used an isolated local harness with live Workers AI and Vectorize, simulated admission, and no Diary service calls. Response timings use a monotonic clock. Model citation validation and Diary source revalidation still apply to generated answers.

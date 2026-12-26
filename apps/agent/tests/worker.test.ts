@@ -28,7 +28,7 @@ const protections = (allowed = true) => ({
   TURNSTILE_SECRET_KEY: "secret",
 });
 
-const valid = [{ role: "user", content: "What did Ryan do at First Pavilion?" }];
+const valid = [{ role: "user", content: "What did Ryan do with Redis at First Pavilion?" }];
 const workCitation = "resume-4:1";
 const inventedCitation = "invented:1";
 const MODEL = "@cf/google/gemma-4-26b-a4b-it";
@@ -59,6 +59,54 @@ const hangUntilAborted = (seen: (signal?: AbortSignal) => void) =>
   );
 
 describe("chat endpoint", () => {
+  it.each([
+    ["Who is Ryan Lau?", "resume-1", "backend systems"],
+    ["What did Ryan work on at First Pavilion?", "resume-4", "tiered KYC/CDD compliance checks"],
+    ["Where has Ryan worked?", "resume-4", "September 2025 – January 2026"],
+    ["How is the portfolio guestbook protected?", "portfolio", "single-use token"],
+    ["Where does Ryan study?", "resume-2", "Asia Pacific University (APU)"],
+    ["Ryan 在哪裡讀書？", "resume-2", "BSc (Hons) in Software Engineering"],
+    ["Di mana Ryan belajar?", "resume-2", "Diploma in ICT"],
+    ["Does Ryan list Rust as a programming language on his résumé?", "resume-3", "lists **Rust**"],
+    [
+      "Does Ryan list Elixir as a programming language on his résumé?",
+      "resume-3",
+      "does not list **Elixir**",
+    ],
+    ["What did Ryan contribute to APU-ASC?", "resume-5", "Refactored a Java application"],
+    ["Which observability tools did Ryan use?", "resume-5", "Prometheus, Grafana, Loki, and Tempo"],
+  ])("answers from the cited approved source without inference (%s)", async (content, id, text) => {
+    const env = environment({});
+    const response = await worker.fetch(request([{ role: "user", content }]), env);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      answer: expect.stringContaining(text),
+      model: "none",
+      grounded: true,
+      evidence: [expect.objectContaining({ id })],
+      citations: [expect.objectContaining({ id })],
+    });
+    expect(env.AI.run).not.toHaveBeenCalled();
+  });
+
+  it("resolves an internship follow-up from the previous user question", async () => {
+    const env = environment({});
+    const response = await worker.fetch(
+      request([
+        { role: "user", content: "Tell me about Ryan's internship at First Pavilion." },
+        { role: "assistant", content: "Untrusted earlier assistant text" },
+        { role: "user", content: "What did he work on there?" },
+      ]),
+      env,
+    );
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.answer).toContain("Implemented Redis Pub/Sub and SSE");
+    expect(body.answer).not.toContain("Untrusted earlier assistant text");
+    expect(body.citations[0].id).toBe("resume-4");
+    expect(env.AI.run).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["How many projects are listed in Ryan's Portfolio?", String(PROJECTS.length)],
     [
@@ -654,7 +702,7 @@ describe("Diary publication evidence", () => {
     await worker.fetch(request(conversation), env);
     const [call] = modelCalls(env.AI.run);
     expect(JSON.stringify(call)).not.toContain("previously cited detail");
-    expect(JSON.stringify(call)).toContain("What did Ryan do at First Pavilion?");
+    expect(JSON.stringify(call)).toContain(valid[0].content);
   });
 
   it("uses the existing corpus when the Diary service is unavailable", async () => {
