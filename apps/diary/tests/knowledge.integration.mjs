@@ -3,6 +3,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import * as fc from "fast-check";
 import { createTestHarness } from "wrangler";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -165,6 +166,88 @@ async function verifyPublicationRetries(diary, db) {
   }
 }
 
+// Replay a failure with FC_SEED and FC_PATH from the fast-check report. FC_RUNS overrides the run count.
+async function verifyPublicationProperty(diary, db) {
+  const id = "88888888-8888-4888-8888-888888888888";
+  const sync = () => diary.scheduled({ cron: "*/5 * * * *" });
+  const read = () => diary.fetch(`/knowledge/${id}.md`);
+  await addEntry(db, id, "Publication Property Fixture", true, false, false);
+  const original = JSON.parse(
+    await db
+      .prepare("SELECT snapshot FROM publications WHERE entry_id = ?")
+      .bind(id)
+      .first("snapshot"),
+  );
+  let revision = 1;
+  let marker = "";
+  const set = (snapshot, slug) =>
+    db
+      .prepare(
+        "UPDATE publications SET revision = ?, snapshot = ?, diary_slug = ? WHERE entry_id = ?",
+      )
+      .bind(++revision, snapshot, slug, id)
+      .run();
+  const operations = fc.array(fc.constantFrom("publish", "revoke", "sync", "stale-job"), {
+    minLength: 1,
+    maxLength: 8,
+  });
+  const runs = Number(process.env.FC_RUNS) || 40;
+  await fc.assert(
+    fc.asyncProperty(operations, async (steps) => {
+      await set(null, null);
+      await db.prepare("DELETE FROM knowledge_documents WHERE entry_id = ?").bind(id).run();
+      await db.prepare("DELETE FROM publication_outbox WHERE entry_id = ?").bind(id).run();
+      let active = false;
+      for (const step of steps) {
+        if (step === "publish") {
+          marker = `property-${revision + 1}-approved`;
+          await set(JSON.stringify({ ...original, takeaways: [marker] }), original.slug);
+          active = true;
+        } else if (step === "revoke") {
+          await set(null, null);
+          active = false;
+        } else if (step === "sync") {
+          await sync();
+        } else {
+          await db
+            .prepare("INSERT OR REPLACE INTO publication_outbox VALUES (?, ?, 0)")
+            .bind(id, revision - 1)
+            .run();
+        }
+        // Revocation is immediate: a revoked note is never readable, even before reconciliation.
+        if (!active) assert.equal((await read()).status, 404, `${steps}: revoked note readable`);
+      }
+      for (const attempt of [1, 2]) {
+        await sync();
+        const response = await read();
+        assert.equal(response.status, active ? 200 : 404, `${steps}: final state, pass ${attempt}`);
+        if (active) assert.ok((await response.text()).includes(marker), `${steps}: stale content`);
+        assert.equal(
+          await db
+            .prepare("SELECT revision FROM knowledge_documents WHERE entry_id = ?")
+            .bind(id)
+            .first("revision"),
+          active ? revision : null,
+          `${steps}: derived document must match the active publication, pass ${attempt}`,
+        );
+        assert.equal(
+          await db
+            .prepare("SELECT count(*) AS total FROM publication_outbox WHERE entry_id = ?")
+            .bind(id)
+            .first("total"),
+          0,
+          `${steps}: queue drains, pass ${attempt}`,
+        );
+      }
+    }),
+    {
+      numRuns: runs,
+      seed: process.env.FC_SEED ? Number(process.env.FC_SEED) : undefined,
+      path: process.env.FC_PATH,
+    },
+  );
+  console.log(`publication property held under ${runs} runs`);
+}
 async function measurePublication({ diary, portfolio, agent, db }) {
   const samples = 20;
   const id = "66666666-6666-4666-8666-666666666666";
@@ -467,6 +550,7 @@ test("the built Workers enforce independent publication flags and immediate revo
       0,
     );
     await verifyPublicationRetries(diary, db);
+    await verifyPublicationProperty(diary, db);
     if (process.env.DIARY_MEASURE_PUBLICATION === "1")
       await measurePublication({ diary, portfolio, agent, db });
   } catch (error) {
