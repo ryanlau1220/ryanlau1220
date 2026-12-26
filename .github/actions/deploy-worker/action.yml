@@ -1,5 +1,5 @@
 name: Deploy an affected Worker
-description: Compare against the last successful deployment and deploy when the app changed.
+description: Release a Worker selected by the deployment plan.
 inputs:
   app:
     description: Workspace directory for the app
@@ -24,35 +24,12 @@ runs:
       working-directory: apps
       run: pnpm install --frozen-lockfile
 
-    - name: Plan deployment
-      id: plan
-      shell: bash
-      working-directory: apps
-      env:
-        APP: ${{ inputs.app }}
-        FORCE: ${{ github.event_name == 'workflow_dispatch' }}
-        GH_TOKEN: ${{ github.token }}
-        REPOSITORY_ID: ${{ github.repository_id }}
-      run: |
-        set -euo pipefail
-        previous=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/artifacts" \
-          -f "name=deployed-$APP" -f per_page=100 |
-          jq -r --arg repository "$REPOSITORY_ID" '
-            [.artifacts[]
-             | select(.expired == false and .workflow_run.head_branch == "main")
-             | select((.workflow_run.head_repository_id | tostring) == $repository)]
-            | sort_by(.created_at, .id) | last | .workflow_run.head_sha // empty
-          ')
-        node ../.github/scripts/deployment-plan.mjs "$APP" "$previous" "$GITHUB_SHA" "$FORCE" |
-          tee -a "$GITHUB_OUTPUT"
-
     - name: Install Poppler
-      if: inputs.app == 'agent' && steps.plan.outputs.deploy == 'true'
+      if: inputs.app == 'agent'
       shell: bash
       run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
 
     - name: Build and deploy Worker
-      if: steps.plan.outputs.deploy == 'true'
       shell: bash
       working-directory: apps
       env:
@@ -77,13 +54,12 @@ runs:
         printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/deployed-$APP.txt"
 
     - name: Sync Agent's static corpus index
-      if: inputs.app == 'agent' && steps.plan.outputs.deploy == 'true'
+      if: inputs.app == 'agent'
       shell: bash
       working-directory: apps/agent
       run: pnpm run index
 
     - name: Record successful deployment
-      if: steps.plan.outputs.deploy == 'true'
       uses: actions/upload-artifact@v7
       with:
         name: deployed-${{ inputs.app }}

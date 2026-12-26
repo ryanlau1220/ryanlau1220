@@ -45,6 +45,11 @@ The weekly workflow evaluates keyword retrieval offline. To also run its live re
 
 ## Verify selective production deployment
 
+The release planner checks each Worker's last successful marker before starting its deploy job.
+GitHub records releases in the matching `portfolio`, `diary`, `agent`, or `docs` environment.
+The Portfolio environment is the pinned production shortcut. The earlier `production`
+environment retains its historical records.
+
 After a dependency-only merge, check that its run produced no `deployed-*` artifacts. Use the next owner push to `main` for this check. A manual workflow dispatch forces every app to deploy.
 
 For that owner run, compare each app's deployment plan in the job log with its most recent `deployed-*` marker. An affected app should record the owner commit. An unaffected app should retain its previous marker. To download the successful deployment markers for the owner run, run this from the repository root with its GitHub Actions run ID:

@@ -72,9 +72,9 @@ snapshots:
     git("add", "apps/docs/release-notes.md");
     git("commit", "-qm", "owner documentation change");
     const owner = git("rev-parse", "HEAD");
-    const plan = (app, previous = deployed) =>
+    const plan = (app, previous = deployed, force = false) =>
       execFileSync(process.execPath, [
-        "../.github/scripts/deployment-plan.mjs", app, previous, owner, "false",
+        "../.github/scripts/deployment-plan.mjs", app, previous, owner, String(force),
       ], { cwd: join(fixture, "apps"), encoding: "utf8" });
 
     assert.match(plan("diary"), /^deploy=true\b/);
@@ -82,6 +82,8 @@ snapshots:
     assert.match(plan("agent"), /^deploy=false\b/);
     assert.match(plan("portfolio"), /^deploy=false\b/);
     assert.match(plan("diary", dependencyMerge), /^deploy=false\b/);
+    assert.match(plan("docs", owner), /^deploy=false\b/);
+    assert.match(plan("docs", owner, true), /^deploy=true\b/);
   } finally {
     await rm(fixture, { recursive: true, force: true });
   }

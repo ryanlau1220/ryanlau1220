@@ -1,0 +1,127 @@
+name: Release production Workers
+
+on:
+  workflow_call:
+    inputs:
+      force:
+        type: boolean
+        default: false
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        required: true
+      CLOUDFLARE_ACCOUNT_ID:
+        required: true
+
+jobs:
+  plan:
+    name: Plan Worker releases
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      diary: ${{ steps.plan.outputs.diary }}
+      docs: ${{ steps.plan.outputs.docs }}
+      consumers: ${{ steps.plan.outputs.consumers }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.32.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: apps/.node-version
+          cache: pnpm
+          cache-dependency-path: apps/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: apps
+      - name: Select apps against their last successful releases
+        id: plan
+        working-directory: apps
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY_ID: ${{ github.repository_id }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          set -euo pipefail
+          consumers=()
+          for app in diary docs portfolio agent; do
+            previous=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/artifacts" \
+              -f "name=deployed-$app" -f per_page=100 |
+              jq -r --arg repository "$REPOSITORY_ID" '
+                [.artifacts[]
+                 | select(.expired == false and .workflow_run.head_branch == "main")
+                 | select((.workflow_run.head_repository_id | tostring) == $repository)]
+                | sort_by(.created_at, .id) | last | .workflow_run.head_sha // empty
+              ')
+            plan=$(node ../.github/scripts/deployment-plan.mjs "$app" "$previous" "$GITHUB_SHA" "$FORCE")
+            printf '%s\n%s\n' "$app" "$plan"
+            deploy=$(sed -n 's/^deploy=//p' <<< "$plan")
+            case "$deploy" in true|false) ;; *) exit 1 ;; esac
+            case "$app" in
+              diary|docs) echo "$app=$deploy" >> "$GITHUB_OUTPUT" ;;
+              *) if [[ "$deploy" == true ]]; then consumers+=("$app"); fi ;;
+            esac
+          done
+          matrix=$(jq -cn --args '$ARGS.positional' "${consumers[@]}")
+          echo "consumers=$matrix" >> "$GITHUB_OUTPUT"
+
+  deploy-diary:
+    name: Deploy diary
+    needs: plan
+    if: needs.plan.outputs.diary == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment:
+      name: diary
+      url: https://diary.ryanlau1220.dev
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/deploy-worker
+        with:
+          app: diary
+
+  deploy-consumers:
+    name: Deploy ${{ matrix.app }}
+    needs: [plan, deploy-diary]
+    if: |
+      !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.consumers != '[]'
+      && (needs.plan.outputs.diary == 'false' || needs.deploy-diary.result == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.plan.outputs.consumers) }}
+    environment:
+      name: ${{ matrix.app }}
+      url: ${{ matrix.app == 'portfolio' && 'https://ryanlau1220.dev' || 'https://agent.ryanlau1220.dev' }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/deploy-worker
+        with:
+          app: ${{ matrix.app }}
+
+  deploy-docs:
+    name: Deploy documentation
+    needs: plan
+    if: needs.plan.outputs.docs == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment:
+      name: docs
+      url: https://docs.ryanlau1220.dev
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/deploy-worker
+        with:
+          app: docs

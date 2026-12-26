@@ -26,6 +26,7 @@ function decide() {
   const files = git(["diff", "--name-only", previous, head]).split("\n").filter(Boolean);
   const external = [
     ".github/workflows/pipeline.yml",
+    ".github/workflows/deploy-apps.yml",
     ".github/actions/deploy-worker/action.yml",
     ".github/scripts/deployment-plan.mjs",
     "apps/.node-version",
