@@ -159,6 +159,9 @@ export default function SkillsGlobe({ selectedSkill, onSelectSkill, onShowList }
     let frame = 0;
     let visible = true;
     let last = 0;
+    let renderedCategory: string | undefined;
+    let renderedWidth = 0;
+    let renderedHeight = 0;
     const observer = new IntersectionObserver(
       ([entry]) => {
         visible = entry.isIntersecting;
@@ -196,15 +199,26 @@ export default function SkillsGlobe({ selectedSkill, onSelectSkill, onShowList }
           rotationRef.current.y += delta * 0.12;
         }
       }
-      globe.rotation.set(rotationRef.current.x, rotationRef.current.y, 0);
       const width = mount.clientWidth,
         height = mount.clientHeight;
-      camera.position.z = zoomRef.current * Math.max(1, (height / width) * 0.95);
       if (!width || !height) return;
+      const { x: rotationX, y: rotationY } = rotationRef.current;
+      const distance = zoomRef.current * Math.max(1, (height / width) * 0.95);
+      const category = categoryRef.current;
+      const resized = width !== renderedWidth || height !== renderedHeight;
+      // Selection pauses rotation. Keep the last frame while the view and labels are unchanged.
       if (
-        renderer.domElement.width !== Math.floor(width * renderer.getPixelRatio()) ||
-        renderer.domElement.height !== Math.floor(height * renderer.getPixelRatio())
-      ) {
+        !resized &&
+        renderedCategory === category &&
+        globe.rotation.x === rotationX &&
+        globe.rotation.y === rotationY &&
+        camera.position.z === distance
+      )
+        return;
+
+      globe.rotation.set(rotationX, rotationY, 0);
+      camera.position.z = distance;
+      if (resized) {
         renderer.setSize(width, height, false);
         camera.aspect = width / height;
         camera.updateProjectionMatrix();
@@ -228,7 +242,7 @@ export default function SkillsGlobe({ selectedSkill, onSelectSkill, onShowList }
           x >= width - textWidth / 2 ||
           y <= 25 ||
           y >= height - 25 ||
-          (categoryRef.current !== "All domains" && point.category !== categoryRef.current)
+          (category !== "All domains" && point.category !== category)
         )
           return;
         const column = Math.min(3, Math.floor((x / width) * 4));
@@ -272,6 +286,9 @@ export default function SkillsGlobe({ selectedSkill, onSelectSkill, onShowList }
         if (button && !shown.has(index)) button.style.visibility = "hidden";
       });
       renderer.render(scene, camera);
+      renderedCategory = category;
+      renderedWidth = width;
+      renderedHeight = height;
     };
     frame = requestAnimationFrame(render);
     const onContextLost = (event: Event) => {
