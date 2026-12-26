@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
-import { sanitizeRetrievalRun } from "../../apps/packages/benchmarks/index.ts";
+import { RETRIEVAL_BENCHMARK, sanitizeRetrievalRun } from "../../apps/packages/benchmarks/index.ts";
 
 const run = {
   id: `${process.env.GITHUB_RUN_ID}.${process.env.GITHUB_RUN_ATTEMPT}`,
@@ -24,7 +24,12 @@ try {
     process.exitCode = 1;
   }
 } catch {
-  report = sanitizeRetrievalRun({ schemaVersion: 1, benchmark: "agent-keyword-retrieval", run, status: "failed" });
+  report = sanitizeRetrievalRun({
+    schemaVersion: 1,
+    benchmark: RETRIEVAL_BENCHMARK,
+    run,
+    status: "failed",
+  });
   console.error("Agent keyword evaluation failed. The run metadata has been preserved.");
   process.exitCode = 1;
 }
