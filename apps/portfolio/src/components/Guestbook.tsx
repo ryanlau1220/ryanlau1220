@@ -1,6 +1,14 @@
 import type { GuestbookEntry, GuestbookRealtimeConfig } from "@workspace/api/portfolio";
 import { CheckCircle2, LoaderCircle, MessageSquarePlus, Send, ShieldCheck, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import {
+  type Dispatch,
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import { loadGuestbook, submitGuestbookComment } from "../guestbook.functions";
 import { loadTurnstile } from "./turnstile-client";
 
@@ -18,8 +26,14 @@ function isGuestbookEntry(value: unknown): value is GuestbookEntry {
   );
 }
 
-function upsertEntry(entries: GuestbookEntry[], entry: GuestbookEntry) {
-  return [entry, ...entries.filter((current) => current.id !== entry.id)]
+function recentEntries(entries: GuestbookEntry[]) {
+  const seen = new Set<string>();
+  return entries
+    .filter(({ id }) => {
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    })
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
     .slice(0, 18);
 }
@@ -82,12 +96,22 @@ function GuestbookMessages({ entries }: { entries: GuestbookEntry[] }) {
 function useRealtimeGuestbook(
   isOpen: boolean,
   realtime: GuestbookRealtimeConfig | null,
-  onEntry: (entry: GuestbookEntry) => void,
+  setEntries: Dispatch<SetStateAction<GuestbookEntry[]>>,
 ) {
+  const refreshEntries = useRef<GuestbookEntry[] | null>(null);
+  const addEntry = useCallback(
+    (entry: GuestbookEntry) => {
+      if (refreshEntries.current) {
+        refreshEntries.current = recentEntries([entry, ...refreshEntries.current]);
+      }
+      setEntries((current) => recentEntries([entry, ...current]));
+    },
+    [setEntries],
+  );
+
   useEffect(() => {
     if (!(isOpen && realtime)) return;
 
-    let closed = false;
     let socket: WebSocket | undefined;
     let reconnect = 0;
     let delay = 1_000;
@@ -95,26 +119,36 @@ function useRealtimeGuestbook(
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
 
     function connect() {
-      socket = new WebSocket(url);
-      socket.addEventListener("open", () => {
+      const connection = new WebSocket(url);
+      socket = connection;
+      connection.addEventListener("open", async () => {
+        if (socket !== connection) return;
         delay = 1_000;
-        // Recover comments committed while the socket was disconnected.
-        void loadGuestbook()
-          .then(({ entries }) => {
-            if (!closed) for (const entry of entries) onEntry(entry);
-          })
-          .catch(() => {});
+        refreshEntries.current = [];
+        try {
+          const { entries } = await loadGuestbook();
+          if (socket !== connection) return;
+          // The snapshot accounts for removals. Keep comments delivered while it was loading.
+          setEntries(recentEntries([...(refreshEntries.current ?? []), ...entries]));
+        } catch {
+          // Keep the visible comments if the refresh fails.
+        } finally {
+          if (socket === connection) refreshEntries.current = null;
+        }
       });
-      socket.addEventListener("message", ({ data }) => {
+      connection.addEventListener("message", ({ data }) => {
+        if (socket !== connection) return;
         try {
           const entry: unknown = JSON.parse(data);
-          if (isGuestbookEntry(entry)) onEntry(entry);
+          if (isGuestbookEntry(entry)) addEntry(entry);
         } catch {
           // Ignore malformed messages.
         }
       });
-      socket.addEventListener("close", () => {
-        if (closed) return;
+      connection.addEventListener("close", () => {
+        if (socket !== connection) return;
+        socket = undefined;
+        refreshEntries.current = null;
         reconnect = window.setTimeout(connect, delay);
         delay = Math.min(delay * 2, 30_000);
       });
@@ -122,11 +156,15 @@ function useRealtimeGuestbook(
     connect();
 
     return () => {
-      closed = true;
       window.clearTimeout(reconnect);
-      socket?.close();
+      const connection = socket;
+      socket = undefined;
+      refreshEntries.current = null;
+      connection?.close();
     };
-  }, [isOpen, onEntry, realtime]);
+  }, [addEntry, isOpen, realtime, setEntries]);
+
+  return addEntry;
 }
 
 export function Guestbook({
@@ -255,11 +293,7 @@ export function Guestbook({
     };
   }, [isLoading, isOpen, turnstileSiteKey, turnstileTheme]);
 
-  const handleRealtimeEntry = useCallback((entry: GuestbookEntry) => {
-    setEntries((current) => upsertEntry(current, entry));
-  }, []);
-
-  useRealtimeGuestbook(isOpen, realtime, handleRealtimeEntry);
+  const addEntry = useRealtimeGuestbook(isOpen, realtime, setEntries);
 
   const close = () => {
     setIsClosing(true);
@@ -291,7 +325,7 @@ export function Guestbook({
         });
 
         if (result.entry) {
-          setEntries((current) => upsertEntry(current, result.entry!));
+          addEntry(result.entry);
           setForm(INITIAL_FORM);
           setTurnstileToken("");
           setNotice("Your comment is live. Thank you for signing the guestbook.");
