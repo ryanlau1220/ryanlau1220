@@ -1,4 +1,4 @@
-import type { Project } from "./data/registry";
+import type { Project } from "@workspace/portfolio-catalog";
 
 export function getProjectPreviewUrl(project: Project) {
   return project.previewImageUrl ?? project.imageUrl?.replace("image.png", "preview.webp");

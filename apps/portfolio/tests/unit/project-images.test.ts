@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { PROJECTS } from "@workspace/portfolio-catalog";
 import { describe, expect, it } from "vitest";
-import { PROJECTS } from "../../src/data/registry";
 import { PROJECT_IMAGE_DIMENSIONS } from "../../src/project-images";
 
 const PUBLIC_DIR = fileURLToPath(new URL("../../public", import.meta.url));

@@ -1,14 +1,14 @@
-import { List, Network } from "lucide-react";
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
 import {
   type EventItem,
   type Experience,
   type Project,
   SKILL_CATEGORIES,
   TECHNOLOGY_CATEGORIES,
-} from "../data/registry";
-import { projectSkills, timelineSkills } from "../data/skill-connections";
+} from "@workspace/portfolio-catalog";
+import { projectSkills, timelineSkills } from "@workspace/portfolio-catalog/relationships";
+import { List, Network } from "lucide-react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 
 const SkillsGlobe = lazy(() => import("./SkillsGlobe"));
 

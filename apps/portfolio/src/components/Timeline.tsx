@@ -1,6 +1,6 @@
+import type { EventItem, Experience } from "@workspace/portfolio-catalog";
 import { Award, Briefcase, Calendar, ChevronDown, GraduationCap, Laptop } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { EventItem, Experience } from "../data/registry";
 
 interface UnifiedTimelineItem {
   id: string;

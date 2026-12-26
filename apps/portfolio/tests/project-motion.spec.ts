@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { PROJECTS } from "../src/data/registry";
+import { PROJECTS } from "@workspace/portfolio-catalog";
 
 test("project navigation updates the single project card and filters still work", async ({
   page,

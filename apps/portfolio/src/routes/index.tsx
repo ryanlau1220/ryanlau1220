@@ -1,5 +1,13 @@
 import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 import {
+  CERTIFICATIONS,
+  EVENTS,
+  EXPERIENCES,
+  PROFILE,
+  PROJECTS,
+} from "@workspace/portfolio-catalog";
+import { projectMatchesSkill } from "@workspace/portfolio-catalog/relationships";
+import {
   ArrowRight,
   Award,
   BadgeCheck,
@@ -26,8 +34,6 @@ import { ProjectOrbit } from "../components/ProjectOrbit";
 import { RevealText } from "../components/RevealText";
 import { Github, Linkedin } from "../components/SocialIcons";
 import { Timeline } from "../components/Timeline";
-import { CERTIFICATIONS, EVENTS, EXPERIENCES, PROFILE, PROJECTS } from "../data/registry";
-import { projectMatchesSkill } from "../data/skill-connections";
 import { loadPortfolioKnowledge } from "../portfolio-knowledge.functions";
 import {
   getMobileProjectPreviewUrl,

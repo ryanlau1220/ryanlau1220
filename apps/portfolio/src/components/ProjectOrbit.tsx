@@ -1,6 +1,6 @@
+import type { Project } from "@workspace/portfolio-catalog";
 import type { ReactNode } from "react";
 import { useEffect, useLayoutEffect, useRef } from "react";
-import type { Project } from "../data/registry";
 import { getProjectPreviewUrl } from "../project-images";
 
 interface ProjectOrbitProps {

@@ -1,7 +1,7 @@
+import { SKILL_CATEGORIES, TECHNOLOGY_CATEGORIES } from "@workspace/portfolio-catalog";
 import { ChevronDown, Globe2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
-import { SKILL_CATEGORIES, TECHNOLOGY_CATEGORIES } from "../data/registry";
 
 const COLORS = [
   "#3b82f6",

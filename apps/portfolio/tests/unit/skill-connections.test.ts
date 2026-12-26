@@ -1,10 +1,10 @@
-import { describe, expect, it } from "vitest";
-import { EVENTS, EXPERIENCES, PROJECTS, TECHNOLOGY_CATEGORIES } from "../../src/data/registry";
+import { EVENTS, EXPERIENCES, PROJECTS, TECHNOLOGY_CATEGORIES } from "@workspace/portfolio-catalog";
 import {
   projectMatchesSkill,
   projectSkills,
   timelineSkills,
-} from "../../src/data/skill-connections";
+} from "@workspace/portfolio-catalog/relationships";
+import { describe, expect, it } from "vitest";
 
 describe("skill connections", () => {
   it("connects every displayed skill to a project or timeline entry", () => {

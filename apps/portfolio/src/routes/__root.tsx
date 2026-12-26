@@ -1,9 +1,9 @@
 import { createRootRoute, HeadContent, Outlet, Scripts, useLocation } from "@tanstack/react-router";
+import { PROFILE } from "@workspace/portfolio-catalog";
 import { House, Menu, Moon, RefreshCw, Sun, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { GuestbookLauncher } from "../components/GuestbookLauncher";
-import { PROFILE } from "../data/registry";
 import { loadSiteConfig } from "../site-config";
 import appCss from "../styles.css?url";
 
