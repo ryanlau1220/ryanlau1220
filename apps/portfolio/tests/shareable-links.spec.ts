@@ -9,6 +9,26 @@ test("a project link selects the project and copies without navigation", async (
   expect(response?.status()).toBe(200);
   await expect(page.locator('[data-app-ready="true"]')).toBeVisible();
   await expect(page.locator("#projects").getByRole("heading", { name: "APU-ASC" })).toBeVisible();
+  await expect(async () => {
+    const placement = await page.locator("#projects .project-detail-card").evaluate((card) => {
+      const bounds = card.getBoundingClientRect();
+      const stageTop = document
+        .querySelector("#projects .project-detail-stage")
+        ?.getBoundingClientRect().top;
+      return {
+        top: bounds.top,
+        center: (bounds.top + bounds.bottom) / 2,
+        stageTop,
+        viewportHeight: innerHeight,
+      };
+    });
+    if (testInfo.project.name.startsWith("mobile")) {
+      expect(placement.stageTop).toBeGreaterThan(64);
+      expect(placement.top).toBeLessThan(placement.viewportHeight / 2);
+    } else {
+      expect(Math.abs(placement.center - placement.viewportHeight / 2)).toBeLessThan(80);
+    }
+  }).toPass();
   await expect(page).toHaveTitle("APU-ASC · Ryan Lau");
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
     "href",
@@ -57,6 +77,64 @@ test("a milestone link selects its timeline item and copies without navigation",
     new URL("/timeline/event-antibocor", page.url()).href,
   );
   await expect(page).toHaveURL(/\/timeline\/event-antibocor$/);
+});
+
+test("a shared education milestone opens in view", async ({ page }, testInfo) => {
+  await page.goto("/timeline/edu-bsc");
+  await expect(page.locator('[data-app-ready="true"]')).toBeVisible();
+  const card = page.locator("#edu-bsc .group").first();
+  await expect(
+    card.getByRole("heading", { name: "BSc (Hons) Software Engineering" }),
+  ).toBeVisible();
+  await expect(async () => {
+    const placement = await card.evaluate((element) => {
+      const bounds = element.getBoundingClientRect();
+      const headerHeight = document.querySelector("header")?.getBoundingClientRect().height ?? 64;
+      return {
+        top: bounds.top,
+        centerX: (bounds.left + bounds.right) / 2,
+        centerY: (bounds.top + bounds.bottom) / 2,
+        viewportWidth: innerWidth,
+        viewportHeight: innerHeight,
+        headerHeight,
+      };
+    });
+    expect(placement.top).toBeGreaterThanOrEqual(placement.headerHeight - 4);
+    if (!testInfo.project.name.startsWith("mobile")) {
+      expect(Math.abs(placement.centerX - placement.viewportWidth / 2)).toBeLessThan(60);
+      expect(Math.abs(placement.centerY - placement.viewportHeight / 2)).toBeLessThan(100);
+    }
+  }).toPass();
+});
+
+test("shared items stay in place with fallback section animations", async ({ page }) => {
+  await page.addInitScript(() => {
+    const supports = CSS.supports.bind(CSS);
+    Object.defineProperty(CSS, "supports", {
+      value: (condition: string, value?: string) =>
+        condition.includes("animation-timeline")
+          ? false
+          : value === undefined
+            ? supports(condition)
+            : supports(condition, value),
+    });
+  });
+  for (const [path, selector] of [
+    ["/projects/apu-asc", "#projects .project-detail-card"],
+    ["/timeline/edu-bsc", "#edu-bsc"],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.locator('[data-app-ready="true"]')).toBeVisible();
+    await page.waitForTimeout(500);
+    const before = await page
+      .locator(selector)
+      .evaluate((element) => element.getBoundingClientRect().top);
+    await page.waitForTimeout(500);
+    const after = await page
+      .locator(selector)
+      .evaluate((element) => element.getBoundingClientRect().top);
+    expect(Math.abs(after - before)).toBeLessThan(2);
+  }
 });
 
 test("the project card copies its deep link from the homepage without reloading", async ({

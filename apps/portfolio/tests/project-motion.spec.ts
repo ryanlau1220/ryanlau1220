@@ -5,6 +5,7 @@ test("project navigation updates the single project card and filters still work"
   page,
 }, testInfo) => {
   await page.goto("/");
+  await expect(page.locator('[data-app-ready="true"]')).toBeVisible();
   const gallery = page.getByRole("region", { name: "Project gallery" });
   if (testInfo.project.name.startsWith("mobile")) {
     await expect(gallery.locator(".orbit-neighbor-before")).toBeHidden();
@@ -40,9 +41,53 @@ test("mouse wheel advances the project card", async ({ page }, testInfo) => {
   await expect(page.getByRole("heading", { name: "SirenZero", level: 3 })).toBeVisible();
 });
 
+test("project controls and viewport stay put while browsing a shared gallery", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name.startsWith("mobile"), "Checks desktop arrow placement");
+  await page.goto("/projects/apu-asc");
+  await expect(page.locator('[data-app-ready="true"]')).toBeVisible();
+  const next = page.getByRole("button", { name: "Next project", exact: true });
+  await expect(next).toBeInViewport();
+  await page.waitForTimeout(300);
+  const before = await page.evaluate(() => ({
+    scrollY: window.scrollY,
+    top: document.querySelector('[aria-label="Next project"]')?.getBoundingClientRect().top,
+  }));
+  for (let index = 0; index < 4; index += 1) {
+    await next.click();
+    await page.waitForTimeout(350);
+    const after = await page.evaluate(() => ({
+      scrollY: window.scrollY,
+      top: document.querySelector('[aria-label="Next project"]')?.getBoundingClientRect().top,
+    }));
+    expect(Math.abs(after.scrollY - before.scrollY)).toBeLessThan(2);
+    expect(Math.abs((after.top ?? 0) - (before.top ?? 0))).toBeLessThan(2);
+  }
+});
+
+test("mobile project controls stay above cards of different heights", async ({
+  page,
+}, testInfo) => {
+  test.skip(!testInfo.project.name.startsWith("mobile"), "Checks mobile controls");
+  await page.goto("/#projects");
+  await expect(page.locator('[data-app-ready="true"]')).toBeVisible();
+  const next = page.getByRole("button", { name: "Next", exact: true });
+  await next.scrollIntoViewIfNeeded();
+  const before = await next.boundingBox();
+  expect(before).not.toBeNull();
+  for (let index = 0; index < 4; index += 1) {
+    await next.click();
+    const after = await next.boundingBox();
+    expect(after).not.toBeNull();
+    expect(Math.abs((after?.y ?? 0) - (before?.y ?? 0))).toBeLessThan(2);
+  }
+});
+
 test("a horizontal swipe advances the project card on mobile", async ({ page }, testInfo) => {
   test.skip(!testInfo.project.name.startsWith("mobile"), "Mobile touch interaction");
   await page.goto("/");
+  await expect(page.locator('[data-app-ready="true"]')).toBeVisible();
   const gallery = page.getByRole("region", { name: "Project gallery" });
   await gallery.scrollIntoViewIfNeeded();
   await gallery.evaluate((element) => {
@@ -59,10 +104,16 @@ test("neighbor previews load for projects with generated images and show a fallb
 }, testInfo) => {
   test.skip(testInfo.project.name.startsWith("mobile"), "Uses desktop carousel controls");
   await page.goto("/");
+  await expect(page.locator('[data-app-ready="true"]')).toBeVisible();
   const next = page.getByRole("button", { name: "Next project", exact: true });
   const openChainIndex = PROJECTS.findIndex((project) => project.id === "openchain");
   expect(openChainIndex).toBeGreaterThanOrEqual(0);
-  for (let index = 0; index < openChainIndex; index += 1) await next.click();
+  for (let index = 0; index < openChainIndex; index += 1) {
+    await next.click();
+    await expect(
+      page.locator(".project-detail-card").getByRole("heading", { level: 3 }),
+    ).toHaveAccessibleName(PROJECTS[index + 1]!.title);
+  }
   await expect(page.getByRole("heading", { name: "OpenChain", level: 3 })).toBeVisible();
   const ledgerPreview = page.getByRole("button", { name: "Show LedgerTrace" }).locator("img");
   await expect(ledgerPreview).toHaveAttribute("src", "/projects/aimarathon/preview.webp");

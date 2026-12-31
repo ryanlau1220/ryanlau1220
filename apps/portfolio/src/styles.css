@@ -456,6 +456,9 @@ html.theme-reveal-contract::view-transition-old(root) {
   perspective: 1200px;
   touch-action: pan-y;
 }
+.project-detail-stage {
+  overflow-anchor: none;
+}
 .orbit-active {
   position: relative;
   z-index: 2;
@@ -546,6 +549,13 @@ html.theme-reveal-contract::view-transition-old(root) {
     animation: stage-expand auto linear both;
     animation-timeline: view();
     animation-range: entry 0% entry 85%;
+  }
+  #projects.project-shared-entry > .scene-inner,
+  #projects.project-shared-entry .project-detail-stage {
+    animation: none;
+  }
+  #timeline.timeline-shared-entry > .scene-inner {
+    animation: none;
   }
 }
 .project-scene {

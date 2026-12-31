@@ -251,7 +251,7 @@ export function SkillsGraph({
 
   return (
     <div
-      className={`w-full relative flex flex-col min-h-[500px] ${viewMode === "list" ? "border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 rounded-xl shadow-sm" : ""}`}
+      className={`w-full relative flex flex-col min-h-[626px] sm:min-h-[684px] ${viewMode === "list" ? "border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 rounded-xl shadow-sm" : ""}`}
     >
       {/* Control bar */}
       <header

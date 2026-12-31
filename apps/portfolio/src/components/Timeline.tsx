@@ -111,10 +111,18 @@ export function Timeline({
     if (!target) return;
 
     setExpandedTimelineId(target.id);
-    handledFocusRequestIdRef.current = focusRequest.requestId;
     const timer = window.setTimeout(() => {
-      document.getElementById(target.id)?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }, 180);
+      const element = document.getElementById(target.id);
+      if (!element) return;
+      handledFocusRequestIdRef.current = focusRequest.requestId;
+      const bounds = element.getBoundingClientRect();
+      const headerHeight = document.querySelector("header")?.getBoundingClientRect().height ?? 64;
+      const topOffset =
+        bounds.height > window.innerHeight - headerHeight - 24
+          ? headerHeight + 24
+          : Math.max(headerHeight + 24, (window.innerHeight - bounds.height) / 2);
+      window.scrollTo({ top: window.scrollY + bounds.top - topOffset, behavior: "instant" });
+    }, 380);
 
     return () => window.clearTimeout(timer);
   }, [filteredItems, focusRequest]);
@@ -156,10 +164,10 @@ export function Timeline({
         ))}
       </div>
 
-      {/* Alternating Timeline */}
-      <div className="relative max-w-6xl mx-auto px-4 select-text">
-        {/* Central Vertical Line */}
-        <div className="absolute left-8 md:left-1/2 top-0 bottom-0 w-px bg-neutral-200 dark:bg-neutral-800 -translate-x-1/2" />
+      {/* Timeline */}
+      <div className="relative max-w-4xl mx-auto px-4 select-text">
+        {/* Vertical Line */}
+        <div className="absolute left-8 top-0 bottom-0 w-px bg-neutral-200 dark:bg-neutral-800 -translate-x-1/2" />
 
         <div className="space-y-12 md:space-y-16">
           {filteredItems.length === 0 ? (
@@ -167,64 +175,66 @@ export function Timeline({
               No timeline items match this filter.
             </p>
           ) : (
-            filteredItems.map((item, index) => {
-              const isEven = index % 2 === 0;
-
+            filteredItems.map((item) => {
               return (
-                <div
-                  key={item.id}
-                  id={item.id}
-                  className={`relative flex flex-col md:flex-row items-start scroll-mt-28 ${
-                    isEven ? "md:flex-row-reverse" : ""
-                  }`}
-                >
+                <div key={item.id} id={item.id} className="relative scroll-mt-28">
                   {/* Timeline Dot with Icon */}
-                  <div className="absolute left-8 md:left-1/2 top-1.5 -translate-x-1/2 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shadow-sm transition-transform duration-200 hover:scale-110">
+                  <div className="absolute left-8 top-1.5 -translate-x-1/2 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shadow-sm transition-transform duration-200 hover:scale-110">
                     {getCategoryIcon(item.category)}
                   </div>
 
-                  {/* Left / Right Card Spacing wrapper */}
-                  <div className="w-full md:w-1/2 pl-16 md:pl-0 md:px-8">
+                  {/* Card spacing from timeline rail */}
+                  <div className="w-full pl-16">
                     {/* Card Container */}
-                    <button
-                      type="button"
-                      onClick={() => toggleItem(item.id)}
-                      className="group relative w-full text-left border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 p-6 rounded-xl hover:border-neutral-400 dark:hover:border-neutral-600 transition-all duration-300 shadow-sm cursor-pointer select-none"
-                    >
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1 min-w-0">
-                          {/* Floating Date Badge */}
-                          <span className="inline-flex items-center gap-1.5 text-[10px] font-bold font-mono text-neutral-600 dark:text-neutral-400 uppercase tracking-wider mb-2">
-                            <Calendar size={11} />
-                            {item.date}
-                          </span>
-
-                          {/* Header details */}
-                          <h3 className="text-base font-bold text-neutral-900 dark:text-neutral-100 mt-1 leading-snug">
-                            {item.title}
-                          </h3>
-                          <p className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 font-mono mt-0.5">
-                            {item.subtitle}
-                          </p>
-
-                          {/* Outcome Badge */}
-                          {item.outcome && (
-                            <span className="inline-flex items-center mt-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold font-mono bg-green-50 dark:bg-green-950/20 text-green-600 dark:text-green-400 border border-green-200 dark:border-green-800/40">
-                              🏆 {item.outcome}
+                    <div className="group relative w-full border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 p-6 rounded-xl hover:border-neutral-400 dark:hover:border-neutral-600 transition-all duration-300 shadow-sm">
+                      <div className="flex items-start gap-3">
+                        <button
+                          type="button"
+                          onClick={() => toggleItem(item.id)}
+                          aria-expanded={expandedTimelineId === item.id}
+                          aria-controls={`timeline-content-${item.id}`}
+                          className="flex min-w-0 flex-1 cursor-pointer items-start justify-between rounded text-left focus-visible:outline-2 focus-visible:outline-blue-500"
+                        >
+                          <div className="min-w-0 flex-1">
+                            {/* Floating Date Badge */}
+                            <span className="inline-flex items-center gap-1.5 text-[10px] font-bold font-mono text-neutral-600 dark:text-neutral-400 uppercase tracking-wider mb-2">
+                              <Calendar size={11} />
+                              {item.date}
                             </span>
-                          )}
-                        </div>
 
-                        <ChevronDown
-                          size={16}
-                          className={`text-neutral-600 dark:text-neutral-400 group-hover:text-neutral-700 dark:group-hover:text-neutral-300 transition-transform duration-300 transform shrink-0 ml-4 mt-1 ${
-                            expandedTimelineId === item.id ? "rotate-180" : ""
-                          }`}
+                            {/* Header details */}
+                            <h3 className="text-base font-bold text-neutral-900 dark:text-neutral-100 mt-1 leading-snug">
+                              {item.title}
+                            </h3>
+                            <p className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 font-mono mt-0.5">
+                              {item.subtitle}
+                            </p>
+
+                            {/* Outcome Badge */}
+                            {item.outcome && (
+                              <span className="inline-flex items-center mt-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold font-mono bg-green-50 dark:bg-green-950/20 text-green-600 dark:text-green-400 border border-green-200 dark:border-green-800/40">
+                                🏆 {item.outcome}
+                              </span>
+                            )}
+                          </div>
+
+                          <ChevronDown
+                            size={16}
+                            className={`text-neutral-600 dark:text-neutral-400 group-hover:text-neutral-700 dark:group-hover:text-neutral-300 transition-transform duration-300 transform shrink-0 ml-4 mt-1 ${
+                              expandedTimelineId === item.id ? "rotate-180" : ""
+                            }`}
+                          />
+                        </button>
+                        <CopyLinkButton
+                          path={`/timeline/${item.id}`}
+                          label={item.title}
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 text-neutral-600 transition-colors hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 dark:border-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-900"
                         />
                       </div>
 
                       {/* Collapsible content with smooth height transition */}
                       <div
+                        id={`timeline-content-${item.id}`}
                         className={`grid transition-all duration-300 ease-in-out ${
                           expandedTimelineId === item.id
                             ? "grid-rows-[1fr] opacity-100 mt-4 pt-4 border-t border-neutral-100 dark:border-neutral-900"
@@ -270,18 +280,8 @@ export function Timeline({
                           )}
                         </div>
                       </div>
-                    </button>
-                    <CopyLinkButton
-                      path={`/timeline/${item.id}`}
-                      label={item.title}
-                      iconSize={13}
-                      showText
-                      className="mt-2 inline-flex items-center gap-1.5 rounded px-1 text-xs font-mono text-neutral-600 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-blue-500 dark:text-neutral-400 dark:hover:text-white"
-                    />
+                    </div>
                   </div>
-
-                  {/* Empty placeholder for grid balancing on desktop */}
-                  <div className="hidden md:block w-1/2" />
                 </div>
               );
             })

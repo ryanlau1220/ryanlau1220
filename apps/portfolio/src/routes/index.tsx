@@ -114,6 +114,7 @@ export function PortfolioHome({
   const skipResetRef = useRef(false);
   const previousSelectionRef = useRef({ projectFilter, selectedSkill });
   const timelineRequestIdRef = useRef(0);
+  const didHandleInitialLocationRef = useRef(false);
   const skillsSectionRef = useRef<HTMLElement | null>(null);
 
   const imageDialogRef = useRef<HTMLDialogElement | null>(null);
@@ -172,20 +173,34 @@ export function PortfolioHome({
     }
   };
 
-  // Direct links select the item before scrolling to its section.
+  // Position a shared item on first arrival. Carousel URL updates must not scroll the page.
   useEffect(() => {
+    if (didHandleInitialLocationRef.current) return;
     if (initialTimelineId) {
+      didHandleInitialLocationRef.current = true;
       timelineRequestIdRef.current += 1;
       setTimelineFocusRequest({ id: initialTimelineId, requestId: timelineRequestIdRef.current });
+      return; // Timeline scrolls the expanded item into view after rendering it.
     }
-    const id = initialProjectId
-      ? "projects"
-      : initialTimelineId
-        ? "timeline"
-        : window.location.hash.slice(1);
-    if (!id) return;
+    const hashId = window.location.hash.slice(1);
+    if (!initialProjectId && !hashId) return;
     const timer = setTimeout(() => {
-      document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+      didHandleInitialLocationRef.current = true;
+      if (initialProjectId) {
+        const card = document.querySelector("#projects .project-detail-card");
+        if (!card) return;
+        const isNarrow = window.matchMedia("(max-width: 767px)").matches;
+        const target = isNarrow ? document.querySelector("#projects .project-detail-stage") : card;
+        if (!target) return;
+        const bounds = target.getBoundingClientRect();
+        const headerHeight = document.querySelector("header")?.getBoundingClientRect().height ?? 64;
+        const topOffset = isNarrow
+          ? headerHeight + 24
+          : Math.max(headerHeight + 24, (window.innerHeight - bounds.height) / 2);
+        window.scrollTo({ top: window.scrollY + bounds.top - topOffset, behavior: "instant" });
+      } else {
+        document.getElementById(hashId)?.scrollIntoView({ behavior: "smooth" });
+      }
     }, 180);
     return () => clearTimeout(timer);
   }, [initialProjectId, initialTimelineId]);
@@ -216,9 +231,11 @@ export function PortfolioHome({
       },
       { threshold: 0.1 },
     );
-    document.querySelectorAll(".scene-section").forEach((section) => {
-      observer.observe(section);
-    });
+    document
+      .querySelectorAll(".scene-section:not(.project-shared-entry):not(.timeline-shared-entry)")
+      .forEach((section) => {
+        observer.observe(section);
+      });
     return () => observer.disconnect();
   }, []);
 
@@ -463,7 +480,7 @@ export function PortfolioHome({
             <Suspense
               fallback={
                 <div
-                  className="flex min-h-[500px] items-center justify-center rounded-xl border border-neutral-200 bg-neutral-50 text-sm text-neutral-600 dark:border-neutral-800 dark:bg-neutral-900/50 dark:text-neutral-300"
+                  className="flex min-h-[626px] items-center justify-center rounded-xl border border-neutral-200 bg-neutral-50 text-sm text-neutral-600 dark:border-neutral-800 dark:bg-neutral-900/50 dark:text-neutral-300 sm:min-h-[684px]"
                   aria-live="polite"
                 >
                   Loading skill connections…
@@ -482,7 +499,7 @@ export function PortfolioHome({
             </Suspense>
           ) : (
             <div
-              className="min-h-[500px] rounded-xl border border-neutral-200 bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900/50"
+              className="min-h-[626px] rounded-xl border border-neutral-200 bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900/50 sm:min-h-[684px]"
               aria-hidden="true"
             />
           )}
@@ -492,7 +509,7 @@ export function PortfolioHome({
       {/* 4. PROJECTS SECTION */}
       <section
         id="projects"
-        className="scene-section project-scene max-w-6xl mx-auto py-24 px-6 border-b border-neutral-100 dark:border-neutral-900 select-text"
+        className={`scene-section project-scene max-w-6xl mx-auto py-24 px-6 border-b border-neutral-100 dark:border-neutral-900 select-text ${initialProjectId ? "project-shared-entry" : ""}`}
       >
         <div className="scene-inner">
           <div className="mb-8">
@@ -537,6 +554,33 @@ export function PortfolioHome({
           </div>
 
           <div className="relative project-detail-stage">
+            {filteredProjects.length > 1 && (
+              <div className="mb-4 flex items-center justify-between gap-2 rounded-xl border border-neutral-200 bg-neutral-50 p-2 dark:border-neutral-800 dark:bg-neutral-900/50 md:hidden">
+                <button
+                  type="button"
+                  onClick={() =>
+                    selectProject(
+                      (activeProjectIndex - 1 + filteredProjects.length) % filteredProjects.length,
+                    )
+                  }
+                  className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-mono font-semibold text-neutral-700 transition-colors hover:bg-white dark:text-neutral-300 dark:hover:bg-neutral-950"
+                >
+                  <ChevronLeft size={15} aria-hidden="true" />
+                  Previous
+                </button>
+                <span className="shrink-0 px-2 text-[10px] font-mono font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
+                  {activeProjectIndex + 1} / {filteredProjects.length}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => selectProject((activeProjectIndex + 1) % filteredProjects.length)}
+                  className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-mono font-semibold text-neutral-700 transition-colors hover:bg-white dark:text-neutral-300 dark:hover:bg-neutral-950"
+                >
+                  Next
+                  <ChevronRight size={15} aria-hidden="true" />
+                </button>
+              </div>
+            )}
             {filteredProjects.length === 0 ? (
               <p className="text-center font-mono text-xs text-neutral-500 py-12 border border-dashed border-neutral-200 dark:border-neutral-800 rounded-xl">
                 No projects found matching the filters.
@@ -551,7 +595,7 @@ export function PortfolioHome({
                       (activeProjectIndex - 1 + filteredProjects.length) % filteredProjects.length,
                     )
                   }
-                  className={`hidden md:flex self-center p-3.5 rounded-full border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-colors shadow-sm cursor-pointer shrink-0 ${
+                  className={`hidden md:flex self-start mt-48 p-3.5 rounded-full border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-colors shadow-sm cursor-pointer shrink-0 ${
                     filteredProjects.length <= 1 ? "opacity-0 pointer-events-none" : ""
                   }`}
                   aria-label="Previous project"
@@ -741,40 +785,12 @@ export function PortfolioHome({
                 <button
                   type="button"
                   onClick={() => selectProject((activeProjectIndex + 1) % filteredProjects.length)}
-                  className={`hidden md:flex self-center p-3.5 rounded-full border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-colors shadow-sm cursor-pointer shrink-0 ${
+                  className={`hidden md:flex self-start mt-48 p-3.5 rounded-full border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-colors shadow-sm cursor-pointer shrink-0 ${
                     filteredProjects.length <= 1 ? "opacity-0 pointer-events-none" : ""
                   }`}
                   aria-label="Next project"
                 >
                   <ChevronRight size={16} />
-                </button>
-              </div>
-            )}
-
-            {filteredProjects.length > 1 && (
-              <div className="mt-4 flex items-center justify-between gap-2 rounded-xl border border-neutral-200 bg-neutral-50 p-2 dark:border-neutral-800 dark:bg-neutral-900/50 md:hidden">
-                <button
-                  type="button"
-                  onClick={() =>
-                    selectProject(
-                      (activeProjectIndex - 1 + filteredProjects.length) % filteredProjects.length,
-                    )
-                  }
-                  className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-mono font-semibold text-neutral-700 transition-colors hover:bg-white dark:text-neutral-300 dark:hover:bg-neutral-950"
-                >
-                  <ChevronLeft size={15} aria-hidden="true" />
-                  Previous
-                </button>
-                <span className="shrink-0 px-2 text-[10px] font-mono font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
-                  {activeProjectIndex + 1} / {filteredProjects.length}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => selectProject((activeProjectIndex + 1) % filteredProjects.length)}
-                  className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-mono font-semibold text-neutral-700 transition-colors hover:bg-white dark:text-neutral-300 dark:hover:bg-neutral-950"
-                >
-                  Next
-                  <ChevronRight size={15} aria-hidden="true" />
                 </button>
               </div>
             )}
@@ -820,7 +836,7 @@ export function PortfolioHome({
       {/* 5. TIMELINE SECTION */}
       <section
         id="timeline"
-        className="scene-section max-w-6xl mx-auto py-24 px-6 border-b border-neutral-100 dark:border-neutral-900"
+        className={`scene-section max-w-6xl mx-auto py-24 px-6 border-b border-neutral-100 dark:border-neutral-900 ${initialTimelineId ? "timeline-shared-entry" : ""}`}
       >
         <div className="scene-inner">
           <div className="text-center space-y-3 mb-12">

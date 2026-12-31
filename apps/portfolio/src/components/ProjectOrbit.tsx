@@ -15,7 +15,7 @@ export function ProjectOrbit({ projects, activeIndex, onSelect, children }: Proj
   const activeRef = useRef(activeIndex);
   const touchRef = useRef<{ x: number; y: number } | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  const previousRef = useRef<{ index: number; snapshot: HTMLElement; height: number } | null>(null);
+  const previousRef = useRef<{ index: number; snapshot: HTMLElement } | null>(null);
   activeRef.current = activeIndex;
 
   useLayoutEffect(() => {
@@ -23,7 +23,6 @@ export function ProjectOrbit({ projects, activeIndex, onSelect, children }: Proj
     const card = stage?.firstElementChild as HTMLElement | null;
     if (!stage || !card) return;
     const previous = previousRef.current;
-    const height = card.offsetHeight;
     if (previous && previous.index !== activeIndex) {
       const direction = (previous.index + 1) % projects.length === activeIndex ? 1 : -1;
       const old = previous.snapshot;
@@ -51,14 +50,11 @@ export function ProjectOrbit({ projects, activeIndex, onSelect, children }: Proj
         ],
         options,
       );
-      if (height !== previous.height)
-        stage.animate([{ height: `${previous.height}px` }, { height: `${height}px` }], options);
       void outgoing.finished.catch(() => {}).finally(() => old.remove());
     }
     previousRef.current = {
       index: activeIndex,
       snapshot: card.cloneNode(true) as HTMLElement,
-      height,
     };
   }, [activeIndex, projects.length]);
 
