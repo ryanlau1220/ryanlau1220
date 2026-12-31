@@ -35,12 +35,11 @@ function checkAnswer(raw: string, fixture: Fixture): Report {
     throw new Error("The response did not cite its approved fixture");
   }
   const surface = createAnswerSurface(decoded.answer, []);
+  const lowerAnswer = decoded.answer.toLowerCase();
   return {
     answer: decoded.answer,
     citations: [fixture.id],
-    factual: fixture.expected.every((fact) =>
-      String(decoded.answer).toLowerCase().includes(fact.toLowerCase()),
-    ),
+    factual: fixture.expected.every((fact) => lowerAnswer.includes(fact.toLowerCase())),
     a2ui: isAnswerSurface(surface, decoded.answer),
     model: modelId,
   };
@@ -174,7 +173,7 @@ async function runPi(
 }
 
 export default {
-  async fetch(request: Request, env: Env) {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext) {
     const url = new URL(request.url);
     // This harness is for localhost experiments with fixed public fixtures.
     if (
@@ -243,7 +242,7 @@ export default {
             if (!disconnected.signal.aborted) controller.close();
           }
         };
-        void run();
+        ctx.waitUntil(run());
       },
       cancel() {
         disconnected.abort();

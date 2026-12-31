@@ -6,8 +6,6 @@ import { type AgentKnowledgeService, isPublicationRef } from "@workspace/knowled
 import { readApprovedKnowledge, searchApprovedKnowledge } from "@workspace/knowledge/tools";
 import { type Evidence, searchTerms } from "../evidence";
 
-export const DIARY_SOURCE_PATH = diarySourcePath;
-
 export async function retrieveDiaryEvidence(
   service: AgentKnowledgeService | undefined,
   question: string,
@@ -29,7 +27,7 @@ export async function retrieveDiaryEvidence(
         title: source.title,
         section: `Diary · ${source.date}`,
         content,
-        url: `${DIARY_SOURCE_PATH}${source.id}/${source.revision}`,
+        url: `${diarySourcePath}${source.id}/${source.revision}`,
         hash: createHash("sha256").update(content).digest("hex").slice(0, 12),
         publication: { id: source.id, revision: source.revision },
       };
@@ -65,13 +63,13 @@ export async function handleDiaryCitation(
   path: string,
   service: AgentKnowledgeService | undefined,
 ) {
-  if (!path.startsWith(DIARY_SOURCE_PATH)) return;
+  if (!path.startsWith(diarySourcePath)) return;
   const headers = {
     "Cache-Control": "no-store",
     "Content-Type": "text/plain; charset=utf-8",
     "X-Content-Type-Options": "nosniff",
   };
-  const [id, version, ...rest] = path.slice(DIARY_SOURCE_PATH.length).split("/");
+  const [id, version, ...rest] = path.slice(diarySourcePath.length).split("/");
   const ref = { id, revision: Number(version) };
   if (!rest.length && version === String(ref.revision) && isPublicationRef(ref)) {
     try {

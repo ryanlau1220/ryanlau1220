@@ -68,10 +68,7 @@ for (const item of selected) {
     const body = await response.json();
     if (!response.ok) throw new Error(`HTTP ${response.status}: ${body.error ?? "request failed"}`);
     const result = evaluate(item, body);
-    const failed = Object.entries(result.checks)
-      .filter(([, passed]) => !passed)
-      .map(([name]) => name);
-    if (failed.length) failures++;
+    if (Object.values(result.checks).some((passed) => !passed)) failures++;
     console.log(
       JSON.stringify({
         id: item.id,

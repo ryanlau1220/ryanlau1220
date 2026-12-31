@@ -1,3 +1,4 @@
+import { ActionMessageSchema } from "@a2ui/web_core/v1_0";
 import { expect, type Page, test } from "@playwright/test";
 import { createAnswerSurface } from "../src/a2ui";
 
@@ -119,6 +120,7 @@ test("renders an A2UI response and sends its follow-up action", async ({ page })
   await page.getByRole("button", { name: "What did he build?" }).click();
   await expect.poll(() => calls).toBe(2);
   expect(lastQuestion).toBe("What did he build?");
+  expect(ActionMessageSchema.safeParse(lastAction).success).toBe(true);
   expect(lastAction).toMatchObject({
     version: "1.0",
     action: { name: "ask", surfaceId: "answer", context: { question: lastQuestion } },

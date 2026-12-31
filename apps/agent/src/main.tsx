@@ -171,7 +171,6 @@ function CitationPreview({ citation, evidence }: { citation: Citation; evidence?
       ? diarySource.text
       : null
     : evidence?.content;
-  const available = !diary || diarySource.status === "ready";
 
   return (
     <details
@@ -200,11 +199,9 @@ function CitationPreview({ citation, evidence }: { citation: Citation; evidence?
         ) : (
           <>
             {content ? <p className="citation-excerpt">{content}</p> : <p>Excerpt unavailable.</p>}
-            {available && (
-              <a href={citation.url} target="_blank" rel="noreferrer">
-                Read full source <ExternalLink size={11} aria-hidden="true" />
-              </a>
-            )}
+            <a href={citation.url} target="_blank" rel="noreferrer">
+              Read full source <ExternalLink size={11} aria-hidden="true" />
+            </a>
           </>
         )}
       </div>
@@ -336,16 +333,13 @@ function App() {
       } catch {
         throw new Error("Couldn't reach the agent. Check your connection and try again.");
       }
-      const data = await readChatResponse(
-        response,
-        (event) =>
-          // A finished step replaces its "started" entry, keeping the order steps began in.
-          setProgress((steps) =>
-            steps.some((step) => step.id === event.id)
-              ? steps.map((step) => (step.id === event.id ? event : step))
-              : [...steps, event],
-          ),
-        isAnswer,
+      const data = await readChatResponse(response, (event) =>
+        // A finished step replaces its "started" entry, keeping the order steps began in.
+        setProgress((steps) =>
+          steps.some((step) => step.id === event.id)
+            ? steps.map((step) => (step.id === event.id ? event : step))
+            : [...steps, event],
+        ),
       );
       setMessages((previous) => [
         ...previous,

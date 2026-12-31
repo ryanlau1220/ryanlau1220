@@ -169,10 +169,13 @@ export function createAnswerSurface(
       { id: `label_${index}`, component: "Text", text: question },
     );
   });
-  const normalized = validComponents(candidate, followups)
-    ? candidate
-    : normalizeComponents(candidate);
-  const selectedComponents = validComponents(normalized, followups) ? normalized : components;
+  let selectedComponents = components;
+  if (validComponents(candidate, followups)) {
+    selectedComponents = candidate;
+  } else {
+    const normalized = normalizeComponents(candidate);
+    if (validComponents(normalized, followups)) selectedComponents = normalized;
+  }
   return [
     { version: "1.0", createSurface: { surfaceId: "answer", catalogId: CATALOG } },
     { version: "1.0", updateDataModel: { surfaceId: "answer", path: "/", value: { answer } } },

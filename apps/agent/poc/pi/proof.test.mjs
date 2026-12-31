@@ -70,6 +70,9 @@ test("Pi and native runs expose validated results, deadlines and cancellation in
       assert.equal((await state()).started, before.started + 1, `${engine} started the provider`);
       client.abort();
       await reader.cancel().catch(() => {});
+      for (let attempt = 0; attempt < 20 && (await state()).aborted === before.aborted; attempt++)
+        await delay(20);
+      assert.equal((await state()).aborted, before.aborted + 1, `${engine} aborted the provider`);
       const recovered = await events(await start(engine, "diary"));
       const report = recovered.find(({ type }) => type === "STATE_SNAPSHOT")?.snapshot;
       assert.equal(recovered.at(-1)?.type, "RUN_FINISHED", JSON.stringify(recovered));
@@ -77,6 +80,10 @@ test("Pi and native runs expose validated results, deadlines and cancellation in
       assert.equal(report.a2ui, true);
       assert.equal(report.modelCalls, engine === "pi" ? 2 : 1);
       assert.equal(report.toolCalls, engine === "pi" ? 1 : 0);
+      assert.equal(
+        recovered.filter(({ type }) => type === "TOOL_CALL_END").length,
+        report.toolCalls,
+      );
       assert.equal(report.usage.length, report.modelCalls);
       assert.ok(!ids.has(recovered[0].runId));
       ids.add(recovered[0].runId);

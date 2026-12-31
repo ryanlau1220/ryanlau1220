@@ -66,11 +66,10 @@ const MALFORMED = "The agent sent a malformed response. Please try again.";
 const INCOMPLETE = "The agent sent an incomplete answer. Please try again.";
 
 /** Consume only complete, validated answers; progress never contains model tokens. */
-export async function readChatResponse<T>(
+export async function readChatResponse(
   response: Response,
   onStatus: (event: StreamStatus) => void,
-  isResult: (data: unknown) => data is T,
-): Promise<T> {
+): Promise<Answer> {
   if (!response.ok || !response.headers.get("content-type")?.includes("text/event-stream")) {
     let data: unknown;
     try {
@@ -79,15 +78,15 @@ export async function readChatResponse<T>(
       throw new Error(response.ok ? MALFORMED : unavailable(response.status));
     }
     if (!response.ok) throw new Error(errorText(data) ?? unavailable(response.status));
-    if (!isResult(data)) throw new Error(INCOMPLETE);
+    if (!isAnswer(data)) throw new Error(INCOMPLETE);
     return data;
   }
   if (!response.body) throw new Error("The response stream is unavailable.");
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
-  let result: T | undefined;
-  let snapshot: T | undefined;
+  let result: Answer | undefined;
+  let snapshot: Answer | undefined;
   let run: ReturnType<typeof readAgUiRun> = null;
   const dispatch = (block: string) => {
     let name = "message";
@@ -105,7 +104,7 @@ export async function readChatResponse<T>(
     }
     if (name === "error") throw new Error(errorText(data) ?? "Something went wrong.");
     if (name === "result") {
-      if (!isResult(data)) throw new Error(INCOMPLETE);
+      if (!isAnswer(data)) throw new Error(INCOMPLETE);
       result = data;
     }
     if (name === "status" && isStatus(data)) onStatus(data);
@@ -117,7 +116,7 @@ export async function readChatResponse<T>(
     } else if (data.type === "CUSTOM" && data.name === PROGRESS_EVENT && isStatus(data.value)) {
       onStatus(data.value);
     } else if (data.type === "STATE_SNAPSHOT") {
-      if (!run || !isResult(data.snapshot)) throw new Error(INCOMPLETE);
+      if (!run || !isAnswer(data.snapshot)) throw new Error(INCOMPLETE);
       snapshot = data.snapshot;
     } else if (data.type === "RUN_FINISHED") {
       const finished = readAgUiRun(data);

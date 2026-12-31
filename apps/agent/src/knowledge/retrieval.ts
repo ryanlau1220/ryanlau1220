@@ -218,7 +218,7 @@ export async function retrieveEvidence(
       fused.set(doc.id, {
         // Keep the full approved source if keyword search selected it; the
         // strongest semantic chunk may omit an exact match elsewhere.
-        doc: prior && ranking === keyword ? doc : (prior?.doc ?? doc),
+        doc,
         score: (prior?.score ?? 0) + 1 / (60 + rank + 1),
       });
     });

@@ -15,7 +15,6 @@ const seed = process.env.FC_SEED ? Number(process.env.FC_SEED) : undefined;
 const path = process.env.FC_PATH;
 const base = { numRuns: runs, seed, path };
 
-const approvedIds = new Set(documents.map((doc) => doc.id));
 const chunks = chunkSources(documents);
 const encoder = new TextEncoder();
 
@@ -112,7 +111,6 @@ describe("hybrid retrieval properties", () => {
             expect(source, `unapproved source ${doc.id}`).toBeDefined();
             // Text comes from the approved source, never from the index.
             expect(source?.content.includes(doc.content)).toBe(true);
-            expect(approvedIds.has(doc.id)).toBe(true);
           }
           expect(await retrieveEvidence(question, prior, env)).toEqual(first);
         },

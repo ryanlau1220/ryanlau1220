@@ -23,20 +23,28 @@ describe("evaluation checks", () => {
     assert.equal(result.checks.relevantEvidenceRetrieved, false);
     assert.equal(result.checks.hasCitation, false);
   });
-  it("checks that required supporting text is present in the returned passage", () => {
+  it("requires both supporting text and a citation for each required passage", () => {
     const testCase = {
       ...supported,
-      requiredPassages: [{ sourceId: "resume-4", text: "First Pavilion" }],
+      requiredPassages: [
+        { sourceId: "resume-4", text: "First Pavilion" },
+        { sourceId: "resume-5", text: "Project experience" },
+      ],
     };
     const body = {
       answer: "An answer",
-      citations: [{ id: "resume-4" }],
-      evidence: [{ id: "resume-4", content: "Another employer" }],
+      citations: [{ id: "resume-4" }, { id: "resume-5" }],
+      evidence: [
+        { id: "resume-4", content: "Another employer" },
+        { id: "resume-5", content: "Project experience" },
+      ],
     };
     assert.equal(evaluate(testCase, body).checks.requiredPassagesRetrieved, false);
+    assert.equal(evaluate(testCase, body).checks.requiredPassagesCited, false);
     body.evidence[0].content = "Worked at FIRST PAVILION.";
     assert.equal(evaluate(testCase, body).checks.requiredPassagesRetrieved, true);
-    body.citations = [];
+    assert.equal(evaluate(testCase, body).checks.requiredPassagesCited, true);
+    body.citations.pop();
     assert.equal(evaluate(testCase, body).checks.requiredPassagesCited, false);
   });
   it("requires an ungrounded answer without citations for unsupported cases and keeps manual review", () => {

@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { isAnswer, readChatResponse, type StreamStatus } from "../src/chat-stream";
+import { createAnswerSurface } from "../src/a2ui";
+import { type Answer, readChatResponse, type StreamStatus } from "../src/chat-stream";
 
 const sse = (body: string) =>
   new Response(body, { headers: { "content-type": "text/event-stream" } });
-const hasAnswer = (data: unknown): data is { answer: string } =>
-  !!data && typeof data === "object" && typeof (data as { answer?: unknown }).answer === "string";
-const answer = {
+const answer: Answer = {
   answer: "Ryan worked at First Pavilion.",
   citations: [{ id: "resume-4", title: "Resume", section: "WORK", url: "https://example.com" }],
   evidence: [
@@ -23,13 +22,14 @@ const answer = {
   grounded: true,
   events: [{ id: "retrieval", type: "retrieval", label: "Retrieve", status: "completed" }],
 };
+const result = `event: result\ndata: ${JSON.stringify(answer)}\n\n`;
 
 describe("chat response stream", () => {
   it("handles split progress frames and returns the completed answer", async () => {
     const encoder = new TextEncoder();
     const chunks = [
       'event: status\r\ndata: {"id":"r","type":"retrieval",',
-      '"label":"Retrieved","status":"completed"}\r\n\r\nevent: result\ndata: {"answer":"Safe"}\n\n',
+      '"label":"Retrieved","status":"completed"}\r\n\r\n' + result,
     ];
     const stream = new ReadableStream({
       start(controller) {
@@ -44,9 +44,8 @@ describe("chat response stream", () => {
       await readChatResponse(
         new Response(stream, { headers: { "content-type": "text/event-stream" } }),
         (event) => events.push(event.label),
-        hasAnswer,
       ),
-    ).toEqual({ answer: "Safe" });
+    ).toEqual(answer);
     expect(events).toEqual(["Retrieved"]);
   });
   it("reports steps that have started as well as finished", async () => {
@@ -55,44 +54,40 @@ describe("chat response stream", () => {
       sse(
         'event: status\ndata: {"id":"g","type":"model","label":"Generate","status":"started"}\n\n' +
           'event: status\ndata: {"id":"g","type":"model","label":"Generate","status":"completed","elapsedMs":5}\n\n' +
-          'event: result\ndata: {"answer":"Done"}\n\n',
+          result,
       ),
       (event) => statuses.push(event.status),
-      hasAnswer,
     );
     expect(statuses).toEqual(["started", "completed"]);
   });
   it("waits for the matching AG-UI finish before accepting a validated snapshot", async () => {
     const frame = (data: object) => `data: ${JSON.stringify(data)}\n\n`;
     const ids = { threadId: "thread", runId: "run" };
+    const snapshot = { ...answer, a2ui: createAnswerSurface(answer.answer, []) };
     const frames =
-      frame({ type: "RUN_STARTED", ...ids }) +
-      frame({ type: "STATE_SNAPSHOT", snapshot: { answer: "Safe" } });
-    await expect(readChatResponse(sse(frames), () => {}, hasAnswer)).rejects.toThrow(
-      "before an answer",
-    );
+      frame({ type: "RUN_STARTED", ...ids }) + frame({ type: "STATE_SNAPSHOT", snapshot });
+    await expect(readChatResponse(sse(frames), () => {})).rejects.toThrow("before an answer");
     await expect(
       readChatResponse(
         sse(frames + frame({ type: "RUN_FINISHED", ...ids, runId: "wrong" })),
         () => {},
-        hasAnswer,
       ),
     ).rejects.toThrow("incomplete answer");
     await expect(
-      readChatResponse(sse(frames + frame({ type: "RUN_FINISHED", ...ids })), () => {}, hasAnswer),
-    ).resolves.toEqual({ answer: "Safe" });
+      readChatResponse(sse(frames + frame({ type: "RUN_FINISHED", ...ids })), () => {}),
+    ).resolves.toEqual(snapshot);
   });
   it("rejects a truncated stream and propagates errors", async () => {
+    await expect(readChatResponse(sse("event: status\ndata: {}\n\n"), () => {})).rejects.toThrow(
+      "before an answer",
+    );
     await expect(
-      readChatResponse(sse("event: status\ndata: {}\n\n"), () => {}, hasAnswer),
-    ).rejects.toThrow("before an answer");
-    await expect(
-      readChatResponse(sse('event: error\ndata: {"error":"Unavailable"}\n\n'), () => {}, hasAnswer),
+      readChatResponse(sse('event: error\ndata: {"error":"Unavailable"}\n\n'), () => {}),
     ).rejects.toThrow("Unavailable");
   });
   it("replaces parser errors with a readable message", async () => {
     await expect(
-      readChatResponse(sse("event: result\ndata: {not json\n\n"), () => {}, hasAnswer),
+      readChatResponse(sse("event: result\ndata: {not json\n\n"), () => {}),
     ).rejects.toThrow("malformed response");
     await expect(
       readChatResponse(
@@ -101,13 +96,12 @@ describe("chat response stream", () => {
           headers: { "content-type": "text/html" },
         }),
         () => {},
-        hasAnswer,
       ),
     ).rejects.toThrow("unavailable (HTTP 502)");
   });
   it("rejects results the interface cannot render", async () => {
     await expect(
-      readChatResponse(sse('event: result\ndata: {"unexpected":true}\n\n'), () => {}, isAnswer),
+      readChatResponse(sse('event: result\ndata: {"unexpected":true}\n\n'), () => {}),
     ).rejects.toThrow("incomplete answer");
     await expect(
       readChatResponse(
@@ -115,16 +109,9 @@ describe("chat response stream", () => {
           `event: result\ndata: ${JSON.stringify({ ...answer, citations: [{ ...answer.citations[0], url: "javascript:alert(1)" }] })}\n\n`,
         ),
         () => {},
-        isAnswer,
       ),
     ).rejects.toThrow("incomplete answer");
-    expect(
-      await readChatResponse(
-        sse(`event: result\ndata: ${JSON.stringify(answer)}\n\n`),
-        () => {},
-        isAnswer,
-      ),
-    ).toEqual(answer);
+    await expect(readChatResponse(sse(result), () => {})).resolves.toEqual(answer);
   });
   it("cancels the response stream when it gives up", async () => {
     let cancelled = false;
@@ -140,16 +127,12 @@ describe("chat response stream", () => {
       readChatResponse(
         new Response(stream, { headers: { "content-type": "text/event-stream" } }),
         () => {},
-        hasAnswer,
       ),
     ).rejects.toThrow();
     expect(cancelled).toBe(true);
   });
   it("accepts legacy JSON responses", async () => {
-    expect(
-      await readChatResponse(Response.json({ answer: "Legacy" }), () => {}, hasAnswer),
-    ).toEqual({
-      answer: "Legacy",
-    });
+    const { events, ...legacy } = answer;
+    await expect(readChatResponse(Response.json(legacy), () => {})).resolves.toEqual(legacy);
   });
 });

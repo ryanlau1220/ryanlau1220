@@ -23,6 +23,8 @@ for (const sample of ["diary", "portfolio"]) {
       assert.ok(!ids.has(last.runId));
       ids.add(last.runId);
       const report = events.find(({ type }) => type === "STATE_SNAPSHOT")?.snapshot;
+      assert.equal(report.case, sample);
+      assert.equal(report.engine, engine);
       assert.equal(report.a2ui, true);
       assert.equal(report.modelCalls, engine === "native" ? 1 : 2);
       assert.equal(report.toolCalls, engine === "native" ? 0 : 1);

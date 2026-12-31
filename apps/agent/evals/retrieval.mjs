@@ -15,8 +15,6 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const load = async (path) =>
   (await runnerImport(join(root, path), { configFile: false, root, logLevel: "error" })).module;
 const { retrieveEvidence } = await load("src/knowledge/retrieval.ts");
-const chunking = await load("src/knowledge/chunks.ts");
-const documents = JSON.parse(await readFile(join(root, "src/documents.generated.json"), "utf8"));
 const datasetFile = process.argv.includes("--holdout")
   ? "retrieval-holdout.json"
   : "retrieval-cases.json";
@@ -53,11 +51,6 @@ async function score(label, environment) {
   const ids = results.map((result) => result.evidence.map((doc) => doc.id));
   const recall = (k) => answerable.filter((item) => hit(ids[cases.indexOf(item)], item, k)).length;
   const reachModel = unanswerable.filter((item) => ids[cases.indexOf(item)].length).length;
-  const paths = {};
-  for (const result of results) {
-    const path = [result.index ?? "keyword", result.note].filter(Boolean).join(", ");
-    paths[path] = (paths[path] ?? 0) + 1;
-  }
   if (offline) {
     console.log(
       JSON.stringify(
@@ -75,7 +68,12 @@ async function score(label, environment) {
         2,
       ),
     );
-    return ids;
+    return;
+  }
+  const paths = {};
+  for (const result of results) {
+    const path = [result.index ?? "keyword", result.note].filter(Boolean).join(", ");
+    paths[path] = (paths[path] ?? 0) + 1;
   }
   console.log(
     `${label.padEnd(30)} R@1 ${String(recall(1)).padStart(2)}  R@3 ${String(recall(3)).padStart(2)}  R@5 ${String(recall(5)).padStart(2)} of ${answerable.length}   unanswerable reaching the model ${reachModel}/${unanswerable.length}   paths ${JSON.stringify(paths)}`,
@@ -84,6 +82,8 @@ async function score(label, environment) {
 }
 
 async function scoreRemote() {
+  const chunking = await load("src/knowledge/chunks.ts");
+  const documents = JSON.parse(await readFile(join(root, "src/documents.generated.json"), "utf8"));
   console.log(
     `${cases.length} questions, ${answerable.length} answerable. Model ${chunking.EMBEDDING_MODEL}.\n`,
   );

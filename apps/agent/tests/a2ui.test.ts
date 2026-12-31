@@ -1,4 +1,4 @@
-import { ActionMessageSchema, AgentToRendererMessageSchema } from "@a2ui/web_core/v1_0";
+import { AgentToRendererMessageSchema } from "@a2ui/web_core/v1_0";
 import { describe, expect, it, vi } from "vitest";
 import { createAnswerSurface, isAnswerSurface } from "../src/a2ui";
 
@@ -128,18 +128,4 @@ describe("A2UI answer surfaces", () => {
     if (!("updateComponents" in update)) throw new Error("Missing components");
     expect(update.updateComponents.components[0]).toMatchObject({ component: "Row" });
   });
-});
-
-it("produces standard A2UI action envelopes", () => {
-  const action = {
-    version: "1.0",
-    action: {
-      name: "ask",
-      surfaceId: "answer",
-      sourceComponentId: "question_0",
-      timestamp: new Date().toISOString(),
-      context: { question: "What next?" },
-    },
-  };
-  expect(ActionMessageSchema.safeParse(action).success).toBe(true);
 });

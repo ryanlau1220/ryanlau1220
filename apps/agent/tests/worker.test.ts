@@ -223,22 +223,7 @@ describe("chat endpoint", () => {
     req.headers.set("accept", "text/event-stream");
     const response = await worker.fetch(req, env);
     expect(response.headers.get("content-type")).toContain("text/event-stream");
-    const stream = await response.text();
-    expect(stream).toContain("event: status");
-    expect(stream).toContain("event: result");
-    expect(stream.indexOf("event: status")).toBeLessThan(stream.indexOf("event: result"));
-    expect(stream).toContain("resume-4");
-  });
-  it("reports each step when it starts and when it finishes", async () => {
-    const env = environment({
-      response: JSON.stringify({
-        answer: "Ryan worked at First Pavilion.",
-        citations: [workCitation],
-      }),
-    });
-    const req = request(valid);
-    req.headers.set("accept", "text/event-stream");
-    const frames = (await (await worker.fetch(req, env)).text()).trim().split("\n\n");
+    const frames = (await response.text()).trim().split("\n\n");
     const steps = frames
       .filter((frame) => frame.startsWith("event: status"))
       .map((frame) => {
@@ -255,7 +240,12 @@ describe("chat endpoint", () => {
       "interface:started",
       "interface:completed",
     ]);
-    expect(frames.at(-1)).toMatch(/^event: result/);
+    const result = frames.at(-1)!;
+    expect(result).toMatch(/^event: result\n/);
+    expect(JSON.parse(result.split("\ndata: ")[1])).toMatchObject({
+      answer: "Ryan worked at First Pavilion.",
+      citations: [{ id: "resume-4" }],
+    });
   });
   it("stops the model call when the visitor disconnects from the stream", async () => {
     let signal: AbortSignal | undefined;
@@ -464,7 +454,14 @@ describe("chat endpoint", () => {
     const body = await response.text();
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toContain("no-store");
-    expect(body).not.toContain("You answer questions about Ryan using ONLY");
+    const calls = modelCalls(env.AI.run);
+    expect(calls).toHaveLength(1);
+    const { messages } = calls[0][1] as { messages: { role: string; content: string }[] };
+    const [system] = messages;
+    expect(system.role).toBe("system");
+    const excerpt = system.content.slice(0, 80);
+    expect(excerpt).toHaveLength(80);
+    expect(body).not.toContain(JSON.stringify(excerpt).slice(1, -1));
   });
   it("does not log visitor text echoed by malformed model output", async () => {
     const sensitive = "private-visitor-text-45";

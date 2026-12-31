@@ -279,20 +279,6 @@ a {
 .evidence-card {
   margin-top: 8px;
 }
-.evidence-card > button {
-  width: 100%;
-  background: none;
-  padding: 11px;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  text-align: left;
-  color: #aaa;
-}
-.evidence-card :where(button span) {
-  flex: 1;
-  min-width: 0;
-}
 .evidence-card strong,
 .artifact strong {
   display: block;
@@ -305,29 +291,6 @@ a {
   font-size: 10px;
   color: #aaa;
   margin-top: 4px;
-}
-.evidence-detail {
-  padding: 0 12px 13px;
-  font-size: 11px;
-  line-height: 1.6;
-  color: #b6b6b6;
-}
-.evidence-detail p {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  max-height: 240px;
-  overflow: auto;
-}
-.evidence-detail a {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-.evidence-detail small {
-  font:
-    9px Mono,
-    monospace;
-  margin-top: 10px;
 }
 .paper-card {
   padding: 15px;
@@ -439,21 +402,6 @@ a {
   margin-left: auto;
   transform: rotate(45deg);
   color: #aaa;
-}
-.curated-example {
-  color: #aaa;
-  font-size: 11px;
-  margin-top: 14px;
-}
-.curated-example summary {
-  cursor: pointer;
-}
-.curated-example p {
-  color: #c2c2c2;
-  line-height: 1.6;
-}
-.curated-example a {
-  text-underline-offset: 3px;
 }
 .messages {
   max-width: 740px;
@@ -692,13 +640,6 @@ a {
   border-left: 1px solid #303030;
   margin: 16px 0 0 7px;
   padding-left: 16px;
-}
-.trace-steps > div {
-  position: relative;
-  padding: 0 0 17px;
-}
-.trace-steps > div:last-child {
-  padding-bottom: 0;
 }
 .trace-steps strong,
 .trace-steps small {
@@ -1043,17 +984,6 @@ a {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.preview-toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 15px;
-  border-bottom: 1px solid #303030;
-  color: #aaa;
-  font-size: 10px;
-}
-.preview-toolbar button,
 .inline-action,
 .eval-heading button,
 .retry-button {
@@ -1063,7 +993,6 @@ a {
   padding: 7px 9px;
   font-size: 10px;
 }
-.preview-toolbar button:hover,
 .inline-action:hover,
 .retry-button:hover {
   background: #263b55;
@@ -1125,9 +1054,6 @@ a {
 .privacy-info p {
   color: #bbb;
 }
-.message-meta :where(button + button) {
-  margin-left: 0;
-}
 .uncertainty {
   margin: 10px 0 0 38px;
   color: #b6cce8;
@@ -1159,50 +1085,6 @@ a {
   justify-content: space-between;
   gap: 6px;
 }
-.eval-row {
-  margin-top: 12px;
-  width: 100%;
-  display: flex;
-  align-items: center;
-  text-align: left;
-  gap: 8px;
-  background: #1c1c1c;
-  border: 1px solid #333;
-  color: #ddd;
-  padding: 12px;
-  border-radius: 8px;
-}
-.eval-row > span:first-child {
-  flex: 1;
-  min-width: 0;
-}
-.eval-row strong,
-.eval-row small {
-  display: block;
-}
-.eval-row strong {
-  font-size: 11px;
-}
-.eval-row small {
-  color: #aaa;
-  margin-top: 6px;
-  line-height: 1.4;
-}
-.eval-status {
-  color: #9cbce7;
-  font-size: 10px;
-  white-space: nowrap;
-}
-.eval-detail {
-  padding: 12px;
-  color: #aaa;
-  font-size: 11px;
-  line-height: 1.5;
-}
-.eval-detail strong {
-  color: #ddd;
-}
-
 .evidence-link {
   display: flex;
   align-items: center;

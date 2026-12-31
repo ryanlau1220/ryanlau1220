@@ -63,17 +63,16 @@ describe("request history", () => {
   });
   it("accounts for the verification token when limiting the request body", () => {
     const token = "t".repeat(2000);
-    const long = "研".repeat(MAX_MESSAGE_CHARS);
-    const history = requestHistory(
-      [
-        { role: "user", content: long },
-        { role: "assistant", content: long },
-        { role: "user", content: long },
-      ],
-      token,
-    );
+    const long = "研".repeat(1600);
+    const messages: ChatMessage[] = [
+      { role: "user", content: long },
+      { role: "assistant", content: long },
+      { role: "user", content: long },
+    ];
+    expect(requestHistory(messages)).toHaveLength(3);
+    const history = requestHistory(messages, token);
+    expect(history).toEqual([messages[2]]);
     const payload = JSON.stringify({ messages: history, turnstileToken: token });
     expect(new TextEncoder().encode(payload).byteLength).toBeLessThanOrEqual(MAX_BODY_BYTES);
-    expect(history.at(-1)?.content).toBe(long);
   });
 });
