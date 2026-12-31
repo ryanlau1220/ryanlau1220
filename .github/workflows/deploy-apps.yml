@@ -20,7 +20,12 @@ jobs:
     outputs:
       diary: ${{ steps.plan.outputs.diary }}
       docs: ${{ steps.plan.outputs.docs }}
-      consumers: ${{ steps.plan.outputs.consumers }}
+      portfolio: ${{ steps.plan.outputs.portfolio }}
+      agent: ${{ steps.plan.outputs.agent }}
+      docs_wait_diary: ${{ steps.plan.outputs.docs_wait_diary }}
+      docs_wait_portfolio: ${{ steps.plan.outputs.docs_wait_portfolio }}
+      docs_wait_agent: ${{ steps.plan.outputs.docs_wait_agent }}
+      docs_wait_workers: ${{ steps.plan.outputs.docs_wait_workers }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -44,7 +49,8 @@ jobs:
           FORCE: ${{ inputs.force }}
         run: |
           set -euo pipefail
-          consumers=()
+          declare -A selected=()
+          docs_previous=""
           for app in diary docs portfolio agent; do
             previous=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/artifacts" \
               -f "name=deployed-$app" -f per_page=100 |
@@ -58,13 +64,21 @@ jobs:
             printf '%s\n%s\n' "$app" "$plan"
             deploy=$(sed -n 's/^deploy=//p' <<< "$plan")
             case "$deploy" in true|false) ;; *) exit 1 ;; esac
-            case "$app" in
-              diary|docs) echo "$app=$deploy" >> "$GITHUB_OUTPUT" ;;
-              *) if [[ "$deploy" == true ]]; then consumers+=("$app"); fi ;;
-            esac
+            selected[$app]=$deploy
+            if [[ "$app" == docs ]]; then docs_previous=$previous; fi
+            echo "$app=$deploy" >> "$GITHUB_OUTPUT"
           done
-          matrix=$(jq -cn --args '$ARGS.positional' "${consumers[@]}")
-          echo "consumers=$matrix" >> "$GITHUB_OUTPUT"
+          api_workers=$(node ../.github/scripts/docs-api-gate.mjs "$docs_previous" "$GITHUB_SHA")
+          wait_workers=false
+          for app in diary portfolio agent; do
+            wait=false
+            if [[ " ${api_workers} " == *" ${app} "* && "${selected[$app]}" == true ]]; then
+              wait=true
+              wait_workers=true
+            fi
+            echo "docs_wait_$app=$wait" >> "$GITHUB_OUTPUT"
+          done
+          echo "docs_wait_workers=$wait_workers" >> "$GITHUB_OUTPUT"
 
   deploy-diary:
     name: Deploy diary
@@ -84,21 +98,17 @@ jobs:
         with:
           app: diary
 
-  deploy-consumers:
-    name: Deploy ${{ matrix.app }}
+  deploy-portfolio:
+    name: Deploy portfolio
     needs: [plan, deploy-diary]
     if: |
-      !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.consumers != '[]'
+      !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.portfolio == 'true'
       && (needs.plan.outputs.diary == 'false' || needs.deploy-diary.result == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        app: ${{ fromJSON(needs.plan.outputs.consumers) }}
     environment:
-      name: ${{ matrix.app }}
-      url: ${{ matrix.app == 'portfolio' && 'https://ryanlau1220.dev' || 'https://agent.ryanlau1220.dev' }}
+      name: portfolio
+      url: https://ryanlau1220.dev
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -106,12 +116,55 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/deploy-worker
         with:
-          app: ${{ matrix.app }}
+          app: portfolio
+
+  deploy-agent:
+    name: Deploy agent
+    needs: [plan, deploy-diary]
+    if: |
+      !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.agent == 'true'
+      && (needs.plan.outputs.diary == 'false' || needs.deploy-diary.result == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment:
+      name: agent
+      url: https://agent.ryanlau1220.dev
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/deploy-worker
+        with:
+          app: agent
 
   deploy-docs:
     name: Deploy documentation
     needs: plan
-    if: needs.plan.outputs.docs == 'true'
+    if: needs.plan.outputs.docs == 'true' && needs.plan.outputs.docs_wait_workers == 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment:
+      name: docs
+      url: https://docs.ryanlau1220.dev
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/deploy-worker
+        with:
+          app: docs
+
+  deploy-docs-after-api:
+    name: Deploy documentation after API Workers
+    needs: [plan, deploy-diary, deploy-portfolio, deploy-agent]
+    if: |
+      !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.docs == 'true'
+      && needs.plan.outputs.docs_wait_workers == 'true'
+      && (needs.plan.outputs.docs_wait_diary == 'false' || needs.deploy-diary.result == 'success')
+      && (needs.plan.outputs.docs_wait_portfolio == 'false' || needs.deploy-portfolio.result == 'success')
+      && (needs.plan.outputs.docs_wait_agent == 'false' || needs.deploy-agent.result == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment:
