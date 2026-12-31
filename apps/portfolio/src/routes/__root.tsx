@@ -1,4 +1,12 @@
-import { createRootRoute, HeadContent, Outlet, Scripts, useLocation } from "@tanstack/react-router";
+import {
+  createRootRoute,
+  HeadContent,
+  Link,
+  Outlet,
+  Scripts,
+  useLocation,
+  useNavigate,
+} from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { EVENTS, EXPERIENCES, PROFILE, PROJECTS } from "@workspace/portfolio-catalog";
 import { House, Menu, Moon, RefreshCw, Sun, X } from "lucide-react";
@@ -223,6 +231,7 @@ function RootLayout({ children }: { children: React.ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isClientReady, setIsClientReady] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
   const siteConfig = Route.useLoaderData();
 
   const progressBarRef = useRef<HTMLDivElement | null>(null);
@@ -368,20 +377,24 @@ function RootLayout({ children }: { children: React.ReactNode }) {
   };
 
   const handleNavClick = (e: React.MouseEvent<HTMLElement>, href: string, closeMenu = false) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const isHashLink = href.includes("#");
-    if (isHashLink && location.pathname === "/") {
-      e.preventDefault();
-      const id = href.split("#")[1];
-      const element = document.getElementById(id);
-      if (element) {
-        const navigate = () => element.scrollIntoView({ behavior: "smooth" });
-        if (closeMenu) {
-          requestAnimationFrame(() => requestAnimationFrame(navigate));
-        } else {
-          navigate();
-        }
-        setActiveHash(`#${id}`);
+    if (!isHashLink) return;
+    e.preventDefault();
+    const id = href.split("#")[1];
+    if (location.pathname !== "/") {
+      void navigate({ to: "/", hash: id });
+      return;
+    }
+    const element = document.getElementById(id);
+    if (element) {
+      const scroll = () => element.scrollIntoView({ behavior: "smooth" });
+      if (closeMenu) {
+        requestAnimationFrame(() => requestAnimationFrame(scroll));
+      } else {
+        scroll();
       }
+      setActiveHash(`#${id}`);
     }
   };
 
@@ -417,13 +430,14 @@ function RootLayout({ children }: { children: React.ReactNode }) {
       {/* Navigation Header */}
       <header className="sticky top-0 z-50 w-full border-b border-neutral-200/85 dark:border-neutral-900/80 bg-white/70 dark:bg-neutral-950/70 backdrop-blur-md transition-all duration-200">
         <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
-          <a
-            href="/#home"
+          <Link
+            to="/"
+            hash="home"
             className="flex items-center gap-2 font-mono text-sm font-bold tracking-tight hover:opacity-85"
           >
             <span className="h-2 w-2 rounded-full bg-blue-500 shadow-[0_0_10px_#3b82f6]" />
             <span>{PROFILE.shortName}</span>
-          </a>
+          </Link>
 
           {/* Desktop Nav links */}
           <nav className="hidden md:flex items-center gap-6">

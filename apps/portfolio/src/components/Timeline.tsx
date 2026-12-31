@@ -1,14 +1,7 @@
 import type { EventItem, Experience } from "@workspace/portfolio-catalog";
-import {
-  Award,
-  Briefcase,
-  Calendar,
-  ChevronDown,
-  GraduationCap,
-  Laptop,
-  Link2,
-} from "lucide-react";
+import { Award, Briefcase, Calendar, ChevronDown, GraduationCap, Laptop } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { CopyLinkButton } from "./CopyLinkButton";
 
 interface UnifiedTimelineItem {
   id: string;
@@ -278,14 +271,13 @@ export function Timeline({
                         </div>
                       </div>
                     </button>
-                    <a
-                      href={`/timeline/${item.id}`}
-                      className="mt-2 inline-flex items-center gap-1.5 px-1 text-xs font-mono text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white"
-                      aria-label={`Milestone link: ${item.title}`}
-                    >
-                      <Link2 size={13} aria-hidden="true" />
-                      View milestone
-                    </a>
+                    <CopyLinkButton
+                      path={`/timeline/${item.id}`}
+                      label={item.title}
+                      iconSize={13}
+                      showText
+                      className="mt-2 inline-flex items-center gap-1.5 rounded px-1 text-xs font-mono text-neutral-600 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-blue-500 dark:text-neutral-400 dark:hover:text-white"
+                    />
                   </div>
 
                   {/* Empty placeholder for grid balancing on desktop */}

@@ -19,7 +19,6 @@ import {
   Code2,
   Download,
   ExternalLink,
-  Link2,
   Mail,
   MapPin,
   Maximize2,
@@ -29,6 +28,7 @@ import {
   X,
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { CopyLinkButton } from "../components/CopyLinkButton";
 import { LandingReveal } from "../components/LandingReveal";
 import { LiquidBackground } from "../components/LiquidBackground";
 import { PortfolioNotes } from "../components/PortfolioNotes";
@@ -645,14 +645,11 @@ export function PortfolioHome({
                               </h3>
                             </div>
                             <div className="flex items-center gap-3">
-                              <a
-                                href={`/projects/${project.id}`}
-                                className="p-2 rounded-lg border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-900 text-neutral-600 dark:text-neutral-400 transition-colors"
-                                aria-label={`Project link: ${project.title}`}
-                                title="Project link"
-                              >
-                                <Link2 size={16} aria-hidden="true" />
-                              </a>
+                              <CopyLinkButton
+                                path={`/projects/${project.id}`}
+                                label={project.title}
+                                className="p-2 rounded-lg border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-900 text-neutral-600 dark:text-neutral-400 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+                              />
                               {project.videoUrl && (
                                 <a
                                   href={project.videoUrl}

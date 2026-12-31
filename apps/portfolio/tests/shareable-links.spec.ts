@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
 
-test("a project link selects the project and keeps its URL in sync with the gallery", async ({
+test("a project link selects the project and copies without navigation", async ({
   page,
+  context,
 }, testInfo) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const response = await page.goto("/projects/apu-asc");
   expect(response?.status()).toBe(200);
   await expect(page.locator('[data-app-ready="true"]')).toBeVisible();
@@ -12,10 +14,21 @@ test("a project link selects the project and keeps its URL in sync with the gall
     "href",
     /\/projects\/apu-asc$/,
   );
-  await expect(page.getByRole("link", { name: "Project link: APU-ASC" })).toHaveAttribute(
-    "href",
-    "/projects/apu-asc",
+  await page.evaluate(() => {
+    (window as typeof window & { sharePageMarker?: boolean }).sharePageMarker = true;
+  });
+  const copy = page.getByRole("button", { name: "Copy link to APU-ASC" });
+  await copy.click();
+  await expect(page.getByRole("button", { name: "Copied link to APU-ASC" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    new URL("/projects/apu-asc", page.url()).href,
   );
+  expect(
+    await page.evaluate(
+      () => (window as typeof window & { sharePageMarker?: boolean }).sharePageMarker,
+    ),
+  ).toBe(true);
+  await expect(page).toHaveURL(/\/projects\/apu-asc$/);
 
   const nextButton = testInfo.project.name.startsWith("mobile")
     ? page.getByRole("button", { name: "Next", exact: true })
@@ -25,7 +38,11 @@ test("a project link selects the project and keeps its URL in sync with the gall
   await expect(page.locator("#projects").getByRole("heading", { name: "APU-ASC" })).toHaveCount(0);
 });
 
-test("a milestone link selects its timeline filter and expands the item", async ({ page }) => {
+test("a milestone link selects its timeline item and copies without navigation", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const response = await page.goto("/timeline/event-antibocor");
   expect(response?.status()).toBe(200);
   await expect(page.locator('[data-app-ready="true"]')).toBeVisible();
@@ -34,10 +51,62 @@ test("a milestone link selects its timeline filter and expands the item", async 
   await expect(
     milestone.getByText(/Built a synthetic examination leak investigation/),
   ).toBeVisible();
-  await expect(milestone.getByRole("link", { name: "Milestone link: AntiBocor" })).toHaveAttribute(
-    "href",
-    "/timeline/event-antibocor",
+  await milestone.getByRole("button", { name: "Copy link to AntiBocor" }).click();
+  await expect(milestone.getByRole("button", { name: "Copied link to AntiBocor" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    new URL("/timeline/event-antibocor", page.url()).href,
   );
+  await expect(page).toHaveURL(/\/timeline\/event-antibocor$/);
+});
+
+test("the project card copies its deep link from the homepage without reloading", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/#projects");
+  await expect(page.locator('[data-app-ready="true"]')).toBeVisible();
+  await expect(page.locator("#projects").getByRole("heading", { name: "AntiBocor" })).toBeVisible();
+  await page.evaluate(() => {
+    (window as typeof window & { sharePageMarker?: boolean }).sharePageMarker = true;
+  });
+  await page.getByRole("button", { name: "Copy link to AntiBocor" }).click();
+  await expect(page.getByRole("button", { name: "Copied link to AntiBocor" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    new URL("/projects/antibocor", page.url()).href,
+  );
+  expect(
+    await page.evaluate(
+      () => (window as typeof window & { sharePageMarker?: boolean }).sharePageMarker,
+    ),
+  ).toBe(true);
+  await expect(page).toHaveURL(/\/#projects$/);
+});
+
+test("section navigation from a shared project stays in the app", async ({ page }, testInfo) => {
+  await page.goto("/projects/apu-asc");
+  await expect(page.locator('[data-app-ready="true"]')).toBeVisible();
+  await page.evaluate(() => {
+    (window as typeof window & { sharePageMarker?: boolean }).sharePageMarker = true;
+  });
+  if (testInfo.project.name.startsWith("mobile")) {
+    await page.getByRole("button", { name: "Open navigation menu" }).click();
+  }
+  await page.getByRole("navigation").getByRole("link", { name: "Projects" }).click();
+  await expect(page).toHaveURL(/\/#projects$/);
+  await expect(page.locator("#projects").getByRole("heading", { name: "AntiBocor" })).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => (window as typeof window & { sharePageMarker?: boolean }).sharePageMarker,
+    ),
+  ).toBe(true);
+  await page.getByRole("link", { name: "Ryan Lau." }).click();
+  await expect(page).toHaveURL(/\/#home$/);
+  expect(
+    await page.evaluate(
+      () => (window as typeof window & { sharePageMarker?: boolean }).sharePageMarker,
+    ),
+  ).toBe(true);
 });
 
 test("unknown shareable item IDs return the existing 404 page", async ({ page }) => {
