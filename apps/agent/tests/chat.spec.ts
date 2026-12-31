@@ -194,6 +194,29 @@ test("streams an answer and displays real trace and source links", async ({ page
   await expect(page.getByText(answer.answer)).toHaveCount(0);
 });
 
+test("points Portfolio citations and evidence to the local Portfolio in development", async ({
+  page,
+}) => {
+  await mockVerification(page);
+  const portfolio = { ...source, url: "https://ryanlau1220.dev/resume" };
+  await page.route("**/api/ag-ui", (route) =>
+    route.fulfill({ json: { ...answer, citations: [portfolio], evidence: [portfolio] } }),
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: /What did Ryan do at First Pavilion/ }).click();
+  await expect(page.getByText(answer.answer)).toBeVisible();
+  const localUrl = "http://127.0.0.1:3000/resume";
+  const preview = page.locator(".citation-preview");
+  await preview.locator("summary").click();
+  await expect(preview.getByRole("link", { name: "Read full source" })).toHaveAttribute(
+    "href",
+    localUrl,
+  );
+  await expect(page.locator(".evidence-card")).toHaveAttribute("href", localUrl);
+  await page.getByRole("tab", { name: "Artifacts" }).click();
+  await expect(page.locator(".artifact")).toHaveAttribute("href", localUrl);
+});
+
 test("rechecks Diary citations before showing a preview and hides revoked sources", async ({
   page,
 }) => {

@@ -128,6 +128,17 @@ const prompts = [
   "Which projects use TypeScript?",
 ];
 
+function sourceHref(url: string) {
+  const { hostname, protocol } = window.location;
+  if (
+    (hostname === "localhost" || hostname === "127.0.0.1") &&
+    url.startsWith("https://ryanlau1220.dev/")
+  ) {
+    return `${protocol}//${hostname}:3000${url.slice("https://ryanlau1220.dev".length)}`;
+  }
+  return url;
+}
+
 function CitationPreview({ citation, evidence }: { citation: Citation; evidence?: Evidence }) {
   const diary = citation.url.startsWith("/api/sources/diary/");
   const [open, setOpen] = useState(false);
@@ -199,7 +210,7 @@ function CitationPreview({ citation, evidence }: { citation: Citation; evidence?
         ) : (
           <>
             {content ? <p className="citation-excerpt">{content}</p> : <p>Excerpt unavailable.</p>}
-            <a href={citation.url} target="_blank" rel="noreferrer">
+            <a href={sourceHref(citation.url)} target="_blank" rel="noreferrer">
               Read full source <ExternalLink size={11} aria-hidden="true" />
             </a>
           </>
@@ -530,7 +541,7 @@ function App() {
                     <a
                       className="evidence-card evidence-link"
                       key={source.id}
-                      href={source.url}
+                      href={sourceHref(source.url)}
                       target="_blank"
                       rel="noreferrer"
                     >
@@ -1021,7 +1032,7 @@ function App() {
                     selected.evidence.map((source) => (
                       <a
                         className="artifact"
-                        href={source.url}
+                        href={sourceHref(source.url)}
                         target="_blank"
                         rel="noreferrer"
                         key={source.id}
