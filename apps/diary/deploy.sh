@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Manual production deployment. A GitHub Actions job will become the primary path later.
+# Manual production deployment.
 set -euo pipefail
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"

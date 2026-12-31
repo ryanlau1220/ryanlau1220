@@ -23,11 +23,11 @@ From `apps/docs`, use the deployment script with a Wrangler login for the produc
 ./deploy.sh --verify
 ```
 
-The deploy builds the site, checks the benchmark bucket, and verifies the live home page, OpenAPI spec, and benchmark endpoint. Use `--verify` to recheck the site after DNS propagation.
+Use `--verify` to recheck the live site after DNS propagation.
 
 ## Benchmark history
 
-The private `docs-benchmarks` R2 bucket is already provisioned in production and bound as `BENCHMARKS`. If setting up a new Cloudflare account, create it from `apps/`:
+For a new Cloudflare account, create the private benchmark bucket from `apps/`:
 
 ```sh
 pnpm --filter diary-app exec wrangler r2 bucket create docs-benchmarks --config ../docs/wrangler.jsonc
@@ -35,4 +35,4 @@ pnpm --filter diary-app exec wrangler r2 bucket create docs-benchmarks --config 
 
 Set the GitHub repository variable `BENCHMARK_PUBLICATION_ENABLED` to `true` when ready to publish. The repository's `CLOUDFLARE_API_TOKEN` needs R2 write access. The workflow retains full run records in the private bucket and publishes sanitized summaries from a separate prefix. Docs can serve new results without a redeploy.
 
-After the next owner push that runs the retrieval benchmark or the weekly scheduled run, confirm the **Publish benchmark history** job succeeded. Check that the public endpoint lists the expected run ID and commit. The archive and public summary are written under separate prefixes. The public endpoint reads the summary prefix only.
+After the next owner push that runs the retrieval benchmark or the weekly scheduled run, confirm the **Publish benchmark history** job succeeded. Check that the public endpoint lists the expected run ID and commit.

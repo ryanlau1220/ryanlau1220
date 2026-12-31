@@ -3,7 +3,7 @@
 The diary is a TanStack Start app on Cloudflare Workers. Entries live in D1, photos in R2, and the
 owner signs in with GitHub through Better Auth. Visitors can only read.
 
-## Cloudflare resources (already created)
+## Cloudflare resources
 
 | Resource    | Name                                             | Binding    |
 | ----------- | ------------------------------------------------ | ---------- |
@@ -18,14 +18,11 @@ From `apps/diary`:
 
 ```sh
 cp .env.example .env             # then fill in the values below
-pnpm db:migrate:local
 pnpm seed:local                  # first entry + its photo
 pnpm dev                         # http://localhost:3001
 ```
 
-`pnpm seed:remote` and `pnpm db:migrate:remote` do the same against the real D1 database and R2
-bucket. The seed script re-encodes photos from `seed-photos/` with ImageMagick, stripping all
-metadata. `seed-photos/` is git-ignored so originals with camera data are never committed.
+Seeding requires ImageMagick and applies migrations first. The `seed:remote` and `db:migrate:remote` commands change production resources.
 
 ## Owner sign-in (GitHub)
 
@@ -65,13 +62,11 @@ pnpm db:generate          # writes a new SQL file to migrations/
 pnpm db:migrate:local
 ```
 
-Rerun `pnpm exec wrangler types` after changing bindings in `wrangler.jsonc`.
-
 ## Photo notes
 
 Save an entry and a photo first. In the entry editor, open **Review photo notes** for that image. Extraction uses the Diary Worker's Workers AI binding and returns an editable transcription, suggested summary, and vocabulary. A saved review stays private. To publish a summary, add it to the entry draft, save the draft, and explicitly approve the revised entry.
 
-Browser uploads and camera capture use the same metadata-stripping preparation. The Worker checks the image format, dimensions, metadata, and byte limit again before upload or inference. The image or reviewed notes can be edited or re-opened after a failed extraction.
+The image or reviewed notes can be edited or re-opened after a failed extraction.
 
 To run extraction against Workers AI from local development, start Diary with `DIARY_REMOTE_AI=1 pnpm dev` and a Wrangler session that can access Workers AI. The default local setup can save and review notes without a remote inference connection.
 
@@ -85,4 +80,4 @@ pnpm exec wrangler vectorize create diary-knowledge --dimensions 1024 --metric c
 
 Diary uses this index for Agent-approved revisions. Agent's static corpus uses its own `agent-knowledge` index. Local Diary development leaves Vectorize off by default. Set `DIARY_DEV_VECTOR_INDEX` to the name of a separate test index when you want to test semantic search.
 
-On the first rollout of revisioned publication, existing entries remain in Diary as private drafts. Review and approve each entry for the destinations where it should appear.
+New entries are private drafts. Approve each entry for the destinations where it should appear.
