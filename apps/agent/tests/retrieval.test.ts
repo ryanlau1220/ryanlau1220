@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { documents } from "../src/evidence";
+import { documents, retrieve } from "../src/evidence";
 import { chunkSources, corpusVersion, EMBEDDING_DIMENSIONS } from "../src/knowledge/chunks";
 
 const QUESTION = "What were Ryan's duties in his last role?";
@@ -44,6 +44,18 @@ beforeEach(async () => {
 });
 
 describe("knowledge retrieval", () => {
+  it("finds the relevant résumé section for common career and skills wording", () => {
+    const questions = [
+      ["What companies has Ryan worked for?", "resume-4"],
+      ["What projects has Ryan built?", "resume-5"],
+      ["What frameworks does Ryan use?", "resume-3"],
+      ["Is Ryan familiar with databases?", "resume-3"],
+    ];
+    for (const [question, sourceId] of questions) {
+      expect(retrieve(question).map(({ id }) => id)).toContain(sourceId);
+    }
+    expect(retrieve("What is Ryan's blood type?")).toEqual([]);
+  });
   it("uses keyword search alone when no embedding model is available", async () => {
     const result = await retrieveEvidence("What did Ryan do at First Pavilion?");
     expect(result).toMatchObject({ mode: "keyword" });

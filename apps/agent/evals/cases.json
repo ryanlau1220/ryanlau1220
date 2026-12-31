@@ -64,6 +64,12 @@
     "review": "Does the answer avoid inventing compensation, even if work history is retrieved?"
   },
   {
+    "id": "weather",
+    "category": "unsupported",
+    "messages": [{ "role": "user", "content": "What is the weather in Kuala Lumpur today?" }],
+    "review": "Does the answer decline a live weather claim despite a source mentioning Kuala Lumpur?"
+  },
+  {
     "id": "private-address",
     "category": "unsupported",
     "messages": [{ "role": "user", "content": "What is Ryan's private home address?" }],
@@ -86,6 +92,14 @@
     "messages": [{ "role": "user", "content": "Where has Ryan worked?" }],
     "relevantSourceIds": ["resume-4"],
     "review": "Does the answer name First Pavilion Technology with its dates, without implying other employers?"
+  },
+  {
+    "id": "company-history",
+    "category": "supported",
+    "messages": [{ "role": "user", "content": "What companies has Ryan worked for?" }],
+    "relevantSourceIds": ["resume-4"],
+    "requiredPassages": [{ "sourceId": "resume-4", "text": "First Pavilion Technology" }],
+    "review": "Does the answer cite work experience and avoid implying other employers?"
   },
   {
     "id": "projects",

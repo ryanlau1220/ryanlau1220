@@ -5,7 +5,7 @@ export type Evidence = (typeof documents)[number] & { publication?: PublicationR
 export { documents };
 
 const stop = new Set(
-  "the a an is are was were what who where when how which does did do i me my about ryan he his her of to in on and or with for from has have can you tell show explain uses use work worked project projects please this that it its".split(
+  "the a an is are was were what who where when how which does did do i me my about ryan he his her of to in on and or with for from has have can you tell show explain uses use please this that it its type today live".split(
     " ",
   ),
 );
@@ -33,18 +33,29 @@ const relatedWords: Record<string, string> = {
   competition: "achievements",
   hackathons: "hackathon",
   universities: "university",
-  companies: "company",
+  companies: "experience",
+  company: "experience",
+  work: "experience",
+  worked: "experience",
+  jobs: "experience",
+  projects: "project",
   intern: "internship",
   internships: "internship",
   educational: "education",
-  graduated: "graduate",
+  graduated: "education",
+  graduate: "education",
   deployed: "deploy",
   deployment: "deploy",
   deploying: "deploy",
   deployments: "deploy",
   observability: "metrics",
   photos: "photo",
-  frameworks: "framework",
+  frameworks: "technologies",
+  framework: "technologies",
+  database: "technologies",
+  databases: "technologies",
+  overview: "summary",
+  strengths: "summary",
 };
 
 function canonical(term: string) {
