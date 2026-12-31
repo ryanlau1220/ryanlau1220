@@ -521,20 +521,60 @@ a {
   gap: 6px;
   margin: 11px 0 0 38px;
 }
-.citations a {
-  display: flex;
-  align-items: center;
-  gap: 5px;
+.citation-preview {
+  min-width: 0;
+  max-width: 100%;
   border: 1px solid #303030;
   border-radius: 6px;
   background: #111;
   color: #c2c2c2;
-  padding: 7px;
-  text-decoration: none;
   font-size: 10px;
 }
-.citations a:hover {
+.citation-preview[open] {
+  flex-basis: min(100%, 480px);
+}
+.citation-preview summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px;
+  cursor: pointer;
+  list-style: none;
+}
+.citation-preview summary::-webkit-details-marker {
+  display: none;
+}
+.citation-preview summary span {
+  overflow-wrap: anywhere;
+}
+.citation-preview summary svg:last-child {
+  margin-left: auto;
+  flex: none;
+}
+.citation-preview[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.citation-preview:hover,
+.citation-preview:focus-within {
   border-color: #565656;
+}
+.citation-detail {
+  border-top: 1px solid #303030;
+  padding: 4px 9px 10px;
+  color: #aaa;
+  line-height: 1.5;
+}
+.citation-excerpt {
+  max-height: 190px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.citation-detail a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #ddd;
 }
 .thinking {
   font-size: 12px;

@@ -8,6 +8,7 @@ import {
   BookOpen,
   Braces,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleHelp,
@@ -45,7 +46,14 @@ import {
 } from "react";
 import { createRoot } from "react-dom/client";
 import { AG_UI_ENDPOINT, buildAgUiInput } from "./ag-ui";
-import { type Answer, isAnswer, readChatResponse, type StreamStatus } from "./chat-stream";
+import {
+  type Answer,
+  type Citation,
+  type Evidence,
+  isAnswer,
+  readChatResponse,
+  type StreamStatus,
+} from "./chat-stream";
 import "./style.css";
 import type { A2uiAction } from "./a2ui";
 import { pageVerifier } from "./turnstile";
@@ -119,6 +127,91 @@ const prompts = [
   "What did Ryan do at First Pavilion?",
   "Which projects use TypeScript?",
 ];
+
+function CitationPreview({ citation, evidence }: { citation: Citation; evidence?: Evidence }) {
+  const diary = citation.url.startsWith("/api/sources/diary/");
+  const [open, setOpen] = useState(false);
+  const previewGeneration = useRef(0);
+  const [diarySource, setDiarySource] = useState<
+    { status: "loading" | "missing" | "error"; text?: never } | { status: "ready"; text: string }
+  >({ status: "loading" });
+
+  useEffect(() => {
+    if (!diary || !open) return;
+    const controller = new AbortController();
+    const generation = previewGeneration.current;
+    const current = () => !controller.signal.aborted && previewGeneration.current === generation;
+    async function checkSource() {
+      try {
+        const response = await fetch(citation.url, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (!current()) return;
+        if (response.status === 404) {
+          setDiarySource({ status: "missing" });
+          return;
+        }
+        if (!response.ok) {
+          setDiarySource({ status: "error" });
+          return;
+        }
+        const text = await response.text();
+        if (current()) setDiarySource({ status: "ready", text });
+      } catch {
+        if (current()) setDiarySource({ status: "error" });
+      }
+    }
+    void checkSource();
+    return () => controller.abort();
+  }, [citation.url, diary, open]);
+
+  const content = diary
+    ? diarySource.status === "ready"
+      ? diarySource.text
+      : null
+    : evidence?.content;
+  const available = !diary || diarySource.status === "ready";
+
+  return (
+    <details
+      className="citation-preview"
+      onToggle={(event) => {
+        const expanded = event.currentTarget.open;
+        previewGeneration.current += 1;
+        if (!expanded) setDiarySource({ status: "loading" });
+        setOpen(expanded);
+      }}
+    >
+      <summary>
+        <FileText size={12} aria-hidden="true" />
+        <span>
+          {citation.title} · {citation.section}
+        </span>
+        <ChevronDown size={11} aria-hidden="true" />
+      </summary>
+      <div className="citation-detail">
+        {diary && diarySource.status === "loading" ? (
+          <p role="status">Checking source…</p>
+        ) : diary && diarySource.status === "missing" ? (
+          <p role="status">This revision is no longer available.</p>
+        ) : diary && diarySource.status === "error" ? (
+          <p role="status">Could not check this source. Reopen the citation to retry.</p>
+        ) : (
+          <>
+            {content ? <p className="citation-excerpt">{content}</p> : <p>Excerpt unavailable.</p>}
+            {available && (
+              <a href={citation.url} target="_blank" rel="noreferrer">
+                Read full source <ExternalLink size={11} aria-hidden="true" />
+              </a>
+            )}
+          </>
+        )}
+      </div>
+    </details>
+  );
+}
+
 const storageKey = "ryan-agent-session-v1";
 function restorableMessages(messages: Message[]) {
   const usesDiary = (message: Message | undefined) => {
@@ -631,11 +724,13 @@ function App() {
                       {message.detail && message.detail.citations.length > 0 && (
                         <div className="citations">
                           {message.detail.citations.map((c) => (
-                            <a key={c.id} href={c.url} target="_blank" rel="noreferrer">
-                              <FileText size={12} />
-                              {c.title} · {c.section}
-                              <ExternalLink size={11} />
-                            </a>
+                            <CitationPreview
+                              key={c.id}
+                              citation={c}
+                              evidence={message.detail?.evidence.find(
+                                (source) => source.id === c.id,
+                              )}
+                            />
                           ))}
                         </div>
                       )}

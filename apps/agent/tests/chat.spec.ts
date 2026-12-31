@@ -157,7 +157,11 @@ test("streams an answer and displays real trace and source links", async ({ page
   await page.goto("/");
   await page.getByRole("button", { name: /What did Ryan do at First Pavilion/ }).click();
   await expect(page.getByText(answer.answer)).toBeVisible();
-  await expect(page.getByRole("link", { name: /Resume · Work experience/ })).toHaveAttribute(
+  const preview = page.locator(".citation-preview");
+  await expect(preview.getByText(source.content)).toBeHidden();
+  await preview.locator("summary").click();
+  await expect(preview.getByText(source.content)).toBeVisible();
+  await expect(preview.getByRole("link", { name: "Read full source" })).toHaveAttribute(
     "href",
     source.url,
   );
@@ -186,6 +190,50 @@ test("streams an answer and displays real trace and source links", async ({ page
   await page.getByRole("button", { name: "New chat" }).click();
   await expect(page.getByRole("heading", { name: /Hello World/ })).toBeVisible();
   await expect(page.getByText(answer.answer)).toHaveCount(0);
+});
+
+test("rechecks Diary citations before showing a preview and hides revoked sources", async ({
+  page,
+}) => {
+  await mockVerification(page);
+  const diary = {
+    ...source,
+    id: "diary-22222222-2222-4222-8222-222222222222-1",
+    title: "Diary entry",
+    url: "/api/sources/diary/22222222-2222-4222-8222-222222222222/1",
+    content: "A revocable Diary passage.",
+  };
+  await page.route("**/api/ag-ui", (route) =>
+    route.fulfill({ json: { ...answer, citations: [diary], evidence: [diary] } }),
+  );
+  let sourceStatus = 200;
+  await page.route("**/api/sources/diary/**", (route) =>
+    route.fulfill({
+      status: sourceStatus,
+      contentType: "text/plain",
+      body: sourceStatus === 200 ? "Diary entry\n\nCurrent approved text." : "Source unavailable.",
+    }),
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: /What did Ryan do at First Pavilion/ }).click();
+  const preview = page.locator(".citation-preview");
+  await preview.locator("summary").click();
+  await expect(preview.getByText("Current approved text.", { exact: false })).toBeVisible();
+  await expect(preview.getByText(diary.content)).toHaveCount(0);
+  await expect(preview.getByRole("link", { name: "Read full source" })).toHaveAttribute(
+    "href",
+    diary.url,
+  );
+  await preview.locator("summary").click();
+  sourceStatus = 404;
+  await preview.locator("summary").click();
+  await expect(preview.getByText("This revision is no longer available.")).toBeVisible();
+  await expect(preview.getByRole("link", { name: "Read full source" })).toHaveCount(0);
+  await preview.locator("summary").click();
+  sourceStatus = 503;
+  await preview.locator("summary").click();
+  await expect(preview.getByText("Could not check this source.", { exact: false })).toBeVisible();
+  await expect(preview.getByRole("link", { name: "Read full source" })).toHaveCount(0);
 });
 
 test("shows errors and retries without duplicating the question", async ({ page }) => {
