@@ -16,16 +16,20 @@ export function formatKnowledgeBody(entry: DiaryEntry) {
     .join("\n\n");
 }
 
-export function serializeConcept(entry: DiaryEntry, revision: number) {
+export function serializeConcept(entry: DiaryEntry, revision: number, publishedAt: number) {
   const frontmatter = {
     type: entry.kind && entry.kind !== "memory" ? entry.kind : "DiaryEntry",
     title: entry.title,
+    tags: entry.tags,
+    generated: { by: "process:diary-publication", at: new Date(publishedAt).toISOString() },
+    ...(entry.links.length
+      ? { sources: entry.links.map(({ label, url }) => ({ resource: url, title: label })) }
+      : {}),
     entry_id: entry.id,
     revision,
   };
   const metadata = Object.entries(frontmatter)
     .map(([key, value]) => `${key}: ${JSON.stringify(value)}`)
     .join("\n");
-  const links = entry.links.map(({ url }) => `- <${new URL(url).href}>`).join("\n");
-  return `---\n${metadata}\n---\n\n${formatKnowledgeBody(entry)}${links ? `\n\n## Sources\n\n${links}` : ""}\n`;
+  return `---\n${metadata}\n---\n\n${formatKnowledgeBody(entry)}\n`;
 }

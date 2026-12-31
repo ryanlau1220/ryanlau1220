@@ -158,7 +158,7 @@ const readIndex = publicProcedures.readDiaryKnowledgeIndex.handler(async () => {
     WHERE p.diary_slug IS NOT NULL ORDER BY p.published_at DESC, p.entry_id LIMIT 100
   `).all<Pick<ApprovedRow, "entry_id" | "diary_slug">>();
   const links = results.map((entry) => `* [${entry.diary_slug}](${entry.entry_id}.md)`);
-  return `---\nokf_version: "${OKF_VERSION}"\n---\n\n# Diary knowledge\n\n${links.join("\n")}\n`;
+  return `---\nokf_version: "${OKF_VERSION}"\ntitle: "Diary knowledge"\ndescription: "Publicly approved Diary entries."\n---\n\n# Diary knowledge\n\n${links.join("\n")}\n`;
 });
 
 const readConcept = publicProcedures.readDiaryKnowledge.handler(async ({ input: { id } }) => {

@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import * as fc from "fast-check";
 import { createTestHarness } from "wrangler";
+import { parseDocument } from "yaml";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -514,7 +515,26 @@ test("the built Workers enforce independent publication flags and immediate revo
     assert.equal((await diary.fetch(`/photos/${objectKey}`)).status, 200);
     assert.ok(await bucket.head(objectKey));
     const okf = await (await diary.fetch("/knowledge/index.md")).text();
+    const indexMetadata = parseDocument(okf.split("\n---\n", 2)[0].slice(4), {
+      uniqueKeys: true,
+      version: "1.2",
+    });
+    assert.deepEqual(indexMetadata.errors, []);
+    assert.deepEqual(indexMetadata.toJS(), {
+      okf_version: "0.3",
+      title: "Diary knowledge",
+      description: "Publicly approved Diary entries.",
+    });
     assert.match(okf, new RegExp(diaryId));
+    const concept = await (await diary.fetch(`/knowledge/${diaryId}.md`)).text();
+    const conceptMetadata = parseDocument(concept.split("\n---\n", 2)[0].slice(4), {
+      uniqueKeys: true,
+      version: "1.2",
+    });
+    assert.deepEqual(conceptMetadata.errors, []);
+    assert.equal(conceptMetadata.toJS().type, "DiaryEntry");
+    assert.equal(conceptMetadata.toJS().generated.by, "process:diary-publication");
+    assert.deepEqual(conceptMetadata.toJS().tags, []);
     for (const id of [agentId, portfolioId, draftId]) {
       assert.doesNotMatch(okf, new RegExp(id));
       assert.equal((await diary.fetch(`/knowledge/${id}.md`)).status, 404);

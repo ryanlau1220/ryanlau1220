@@ -7,6 +7,7 @@ interface PendingPublication {
   entry_id: string;
   revision: number;
   snapshot: string | null;
+  published_at: number | null;
 }
 
 /** Apply one coalesced event. The write and acknowledgement both check the revision. */
@@ -14,7 +15,7 @@ export async function synchronizePublication(id: string) {
   const db = env.DIARY_DB;
   const pending = await db
     .prepare(`
-    SELECT o.entry_id, o.revision, p.snapshot FROM publication_outbox AS o
+    SELECT o.entry_id, o.revision, p.snapshot, p.published_at FROM publication_outbox AS o
     LEFT JOIN publications AS p ON p.entry_id = o.entry_id AND p.revision = o.revision
     WHERE o.entry_id = ?
   `)
@@ -22,9 +23,10 @@ export async function synchronizePublication(id: string) {
     .first<PendingPublication>();
   if (!pending) return;
 
-  const { entry_id, revision, snapshot } = pending;
+  const { entry_id, revision, snapshot, published_at } = pending;
   const currentJob = "SELECT 1 FROM publication_outbox WHERE entry_id = ?1 AND revision = ?2";
   const entry = snapshot ? (JSON.parse(snapshot) as DiaryEntry) : null;
+  if (entry && published_at === null) throw new Error("Published entry is missing its timestamp");
   const apply = entry
     ? db
         .prepare(`
@@ -37,7 +39,7 @@ export async function synchronizePublication(id: string) {
         .bind(
           entry_id,
           revision,
-          serializeConcept(entry, revision),
+          serializeConcept(entry, revision, published_at!),
           `${entry.title}\n${formatKnowledgeBody(entry)}`,
           Date.now(),
         )
