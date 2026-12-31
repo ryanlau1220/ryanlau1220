@@ -122,10 +122,11 @@ export function PortfolioHome({
 
   const handleRouteToProject = (projectId: string) => {
     // Mark that we are intentionally setting the index; skip the auto-reset effect.
-    skipResetRef.current = projectFilter !== "all" || selectedSkill !== null;
+    skipResetRef.current = projectFilter !== "all";
     setProjectFilter("all");
-    setSelectedSkill(null);
-    const idx = PROJECTS.findIndex((p) => p.id === projectId);
+    const idx = PROJECTS.filter(
+      (p) => !selectedSkill || projectMatchesSkill(p, selectedSkill),
+    ).findIndex((p) => p.id === projectId);
     if (idx !== -1) {
       setCurrentProjectIdx(idx);
       if (initialProjectId || initialTimelineId) {
