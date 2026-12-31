@@ -180,7 +180,10 @@ test("the owner can reopen a saved photo review while the review stays private",
   await expect(summary).toHaveValue("Reviewed private interpretation");
   await summary.fill("  Reviewed private interpretation  ");
   await edit.getByRole("button", { name: "Save review and add summary to draft" }).click();
-  await expect(edit.getByLabel("Notes", { exact: true })).toHaveValue(
+  await expect(
+    edit.getByText("Review saved. Save the page to keep the summary in its draft."),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(edit.getByRole("textbox", { name: "Notes", exact: true })).toHaveValue(
     "Reviewed private interpretation",
   );
   expect((await visit(knowledgePath)).body.toString()).not.toContain("Reviewed private");
