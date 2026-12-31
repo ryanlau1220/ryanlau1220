@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { extractPhotoReview, loadPhotoReview, storePhotoReview } from "../diary.functions";
 import type { DiaryPhoto } from "../lib/diary";
-import { PHOTO_NOTES_LIMITS, type PhotoNotes } from "../lib/photo-notes";
+import { PHOTO_NOTES_LIMITS } from "../lib/photo-notes";
 
 const blank = { title: "", transcript: "", summary: "", terms: "" };
 
@@ -12,7 +12,7 @@ export function PhotoReview({
 }: {
   photo: DiaryPhoto;
   onClose: () => void;
-  onUseSummary: (notes: PhotoNotes) => void;
+  onUseSummary: (summary: string) => void;
 }) {
   const [fields, setFields] = useState(blank);
   const [reviewedAt, setReviewedAt] = useState<number | null>(null);
@@ -84,7 +84,7 @@ export function PhotoReview({
       });
       setReviewedAt(saved.reviewedAt);
       setGenerated(false);
-      if (useSummary) onUseSummary(saved);
+      if (useSummary) onUseSummary(saved.summary);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "The review could not be saved.");
     } finally {

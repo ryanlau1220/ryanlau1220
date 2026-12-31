@@ -32,7 +32,7 @@ function TurningSheet({
   index,
   paper,
 }: {
-  progress: { value: number };
+  progress: { riffle: number };
   index: number;
   paper: THREE.Texture;
 }) {
@@ -45,7 +45,7 @@ function TurningSheet({
   }, []);
 
   useFrame(() => {
-    const p = THREE.MathUtils.clamp(progress.value - index * 0.12, 0, 1);
+    const p = THREE.MathUtils.clamp(progress.riffle - index * 0.12, 0, 1);
     const eased = p * p * (3 - 2 * p);
     const theta = eased * Math.PI;
     const k = (-1.6 * Math.sin(eased * Math.PI)) / PAGE.width;
@@ -87,7 +87,7 @@ export function Book({
   const root = useRef<THREE.Group>(null);
   const hinge = useRef<THREE.Group>(null);
   const leftPaper = useRef<THREE.MeshStandardMaterial>(null);
-  const motion = useRef({ open: 0, slide: 0, riffle: 0 });
+  const motion = useRef({ open: 0, riffle: 0 });
   const [hovered, setHovered] = useState(false);
   const [showContents, setShowContents] = useState(false);
 
@@ -112,14 +112,13 @@ export function Book({
     const duration = reducedMotion ? 0.01 : 2.2;
     const tween = gsap.to(state, {
       open: isOpen ? 1 : 0,
-      slide: isOpen ? 1 : 0,
       duration,
       ease: "power3.inOut",
       onUpdate: () => {
         if (state.open > 0.85 && isOpen) setShowContents(phase === "open");
       },
     });
-    if (!isOpen || phase !== "open") setShowContents(false);
+    if (phase !== "open") setShowContents(false);
     return () => {
       tween.kill();
     };
@@ -139,8 +138,8 @@ export function Book({
     const state = motion.current;
     if (hinge.current) hinge.current.rotation.z = state.open * Math.PI;
     if (root.current) {
-      root.current.position.x = THREE.MathUtils.lerp(-COVER.width / 2, 0, state.slide);
-      root.current.rotation.y = THREE.MathUtils.lerp(0.14, 0, state.slide);
+      root.current.position.x = THREE.MathUtils.lerp(-COVER.width / 2, 0, state.open);
+      root.current.rotation.y = THREE.MathUtils.lerp(0.14, 0, state.open);
       const lift = !isOpen && hovered ? 0.04 + Math.sin(frame.clock.elapsedTime * 2.4) * 0.01 : 0;
       root.current.position.y = THREE.MathUtils.lerp(root.current.position.y, lift, 0.1);
     }
@@ -255,12 +254,7 @@ export function Book({
       </group>
 
       {[0, 1, 2].map((index) => (
-        <TurningSheet
-          key={index}
-          index={index}
-          progress={riffleProxy(motion.current)}
-          paper={textures.plain}
-        />
+        <TurningSheet key={index} index={index} progress={motion.current} paper={textures.plain} />
       ))}
 
       {showContents ? (
@@ -313,13 +307,4 @@ export function Book({
       ) : null}
     </group>
   );
-}
-
-/** The sheets read `value`; the shared motion object stores it as `riffle`. */
-function riffleProxy(state: { riffle: number }) {
-  return {
-    get value() {
-      return state.riffle;
-    },
-  };
 }

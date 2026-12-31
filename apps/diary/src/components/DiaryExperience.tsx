@@ -182,9 +182,9 @@ export function DiaryExperience({ entries, isOwner, activeSlug }: DiaryExperienc
     return () => window.removeEventListener("keydown", onKey);
   }, [closeEntry, editor, goBack, indexOpen, phase, selectedEntry]);
 
-  const refresh = async (slug?: string) => {
+  const refresh = async (slug: string) => {
     await router.invalidate();
-    if (slug) await navigate({ to: "/$slug", params: { slug } });
+    await navigate({ to: "/$slug", params: { slug } });
   };
 
   const tearOut = async (entry: DiaryEntry) => {
@@ -388,7 +388,6 @@ export function DiaryExperience({ entries, isOwner, activeSlug }: DiaryExperienc
       {selectedEntry && !editor ? (
         <EntrySheet
           entry={selectedEntry}
-          isOwner={isOwner}
           onClose={closeEntry}
           onSelectTag={(value) => {
             setTag(value);
@@ -404,7 +403,7 @@ export function DiaryExperience({ entries, isOwner, activeSlug }: DiaryExperienc
           <EntryEditor
             entry={editor.mode === "edit" ? editor.entry : undefined}
             onClose={() => setEditor(null)}
-            onSaved={(slug) => refresh(slug)}
+            onSaved={refresh}
             onPhotosChanged={() => router.invalidate()}
           />
         </Suspense>

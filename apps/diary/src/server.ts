@@ -63,7 +63,7 @@ const server = createServerEntry({
       return withSecurityHeaders(
         new Response("The diary could not be opened. Please try again shortly.", {
           status: 500,
-          headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+          headers: { "Content-Type": "text/plain; charset=utf-8" },
         }),
       );
     }

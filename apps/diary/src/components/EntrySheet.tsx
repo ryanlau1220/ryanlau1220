@@ -10,7 +10,6 @@ import { CloseIcon, LinkIcon } from "./icons";
 
 interface EntrySheetProps {
   entry: DiaryEntry;
-  isOwner: boolean;
   onClose: () => void;
   onSelectTag: (tag: string) => void;
   onEdit?: () => void;
@@ -18,14 +17,7 @@ interface EntrySheetProps {
 }
 
 /** One diary page: the full memory, opened from its object in the miniature world. */
-export function EntrySheet({
-  entry,
-  isOwner,
-  onClose,
-  onSelectTag,
-  onEdit,
-  onDelete,
-}: EntrySheetProps) {
+export function EntrySheet({ entry, onClose, onSelectTag, onEdit, onDelete }: EntrySheetProps) {
   const [zoomed, setZoomed] = useState<DiaryPhoto | null>(null);
   const [copied, setCopied] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -185,12 +177,12 @@ export function EntrySheet({
             <button type="button" className="quiet-button" onClick={copyLink}>
               {copied ? "Link copied" : "Copy link"}
             </button>
-            {isOwner && onEdit ? (
+            {onEdit ? (
               <button type="button" className="quiet-button" onClick={onEdit}>
                 Edit page
               </button>
             ) : null}
-            {isOwner && onDelete ? (
+            {onDelete ? (
               <button type="button" className="quiet-button text-wax" onClick={onDelete}>
                 Tear out page
               </button>

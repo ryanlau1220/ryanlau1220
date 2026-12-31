@@ -66,6 +66,7 @@ export default function EntryEditor({
   const [entryId, setEntryId] = useState(entry?.id);
   const [draftVersion, setDraftVersion] = useState(entry?.owner?.draftVersion);
   const [publication, setPublication] = useState(entry?.owner?.publication);
+  const activeDestinations = PUBLICATION_DESTINATIONS.filter((key) => publication?.[key]);
   const [distribution, setDistribution] = useState({
     diary: publication?.diary ?? false,
     portfolio: publication?.portfolio ?? false,
@@ -137,7 +138,6 @@ export default function EntryEditor({
         entryId && draftVersion !== undefined
           ? await updateEntry({ data: { id: entryId, draftVersion, ...payload } })
           : await createEntry({ data: payload });
-      if (!saved) throw new Error("The page could not be saved.");
       setEntryId(saved.id);
       setDraftVersion(saved.draftVersion);
       setSavedForm(form);
@@ -417,7 +417,7 @@ export default function EntryEditor({
             key={reviewPhoto.id}
             photo={reviewPhoto}
             onClose={() => setReviewPhotoId(null)}
-            onUseSummary={({ summary }) => {
+            onUseSummary={(summary) => {
               const body = [form.body, summary].filter(Boolean).join("\n\n");
               setReviewPhotoId(null);
               if (body.length > LIMITS.body) {
@@ -482,8 +482,8 @@ export default function EntryEditor({
                   Retry synchronization
                 </button>
               ) : null}
-              {publication && PUBLICATION_DESTINATIONS.filter((key) => publication[key]).length > 1
-                ? PUBLICATION_DESTINATIONS.filter((key) => publication[key]).map((destination) => (
+              {activeDestinations.length > 1
+                ? activeDestinations.map((destination) => (
                     <button
                       key={destination}
                       type="button"

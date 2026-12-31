@@ -149,7 +149,6 @@ describe("publication input properties", () => {
             return;
           }
           const parsed = parsePublicationInput(input);
-          expect(parsed.diary || parsed.portfolio || parsed.agent).toBe(true);
           expect(parsed).toEqual({ id: input.id, draftVersion: input.draftVersion, ...flags });
         },
       ),

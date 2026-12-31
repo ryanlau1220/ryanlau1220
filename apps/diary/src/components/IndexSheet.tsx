@@ -98,7 +98,7 @@ export function IndexSheet({
       ) : null}
 
       <p className="mt-6 font-hand text-xl text-ink-soft" aria-live="polite">
-        {matches.length === entries.length && !query && !tag
+        {!query && !tag
           ? `${entries.length} ${entries.length === 1 ? "page" : "pages"} in this diary`
           : `${matches.length} of ${entries.length} ${entries.length === 1 ? "page matches" : "pages match"}`}
       </p>

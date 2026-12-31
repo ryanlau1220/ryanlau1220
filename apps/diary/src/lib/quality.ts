@@ -4,16 +4,14 @@ export interface SceneQuality {
   /** Phones and small tablets: fewer particles, no shadows, lighter post-processing. */
   low: boolean;
   reducedMotion: boolean;
-  portrait: boolean;
 }
 
 function read(): SceneQuality {
-  if (typeof window === "undefined") return { low: false, reducedMotion: false, portrait: false };
+  if (typeof window === "undefined") return { low: false, reducedMotion: false };
   const coarse = window.matchMedia("(pointer: coarse)").matches;
   return {
     low: coarse || window.innerWidth < 768,
     reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-    portrait: window.innerHeight > window.innerWidth,
   };
 }
 

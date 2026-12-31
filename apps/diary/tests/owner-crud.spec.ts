@@ -176,6 +176,13 @@ test("the owner can reopen a saved photo review while the review stays private",
   await expect(edit.getByRole("textbox", { name: "Transcribed text", exact: true })).toHaveValue(
     "Reviewed private transcription",
   );
+  const summary = edit.getByRole("textbox", { name: "Suggested summary", exact: true });
+  await expect(summary).toHaveValue("Reviewed private interpretation");
+  await summary.fill("  Reviewed private interpretation  ");
+  await edit.getByRole("button", { name: "Save review and add summary to draft" }).click();
+  await expect(edit.getByLabel("Notes", { exact: true })).toHaveValue(
+    "Reviewed private interpretation",
+  );
   expect((await visit(knowledgePath)).body.toString()).not.toContain("Reviewed private");
   expect((await visit(`/${SLUG}`)).body.toString()).not.toContain("Reviewed private");
   await edit.getByRole("button", { name: "Close the editor" }).click();
@@ -269,22 +276,24 @@ test("the same write request is refused for a visitor and a signed-in non-owner"
   expect(createCall, "the create request captured from the UI").toBeDefined();
 
   // (Cross-site requests are covered in csrf-last.spec.ts, which must run after everything else.)
-  const replay = async (slug: string, token: string | null, origin: string) => {
-    const headers: Record<string, string> = { origin };
+  const replay = async (slug: string, token: string | null) => {
+    const headers: Record<string, string> = { origin: BASE_URL };
     for (const [name, value] of Object.entries(createCall!.headers)) {
       if (name === "content-type" || name.startsWith("x-")) headers[name] = value;
     }
     if (token) headers.cookie = `better-auth.session_token=${sessionCookieValue(token)}`;
     const client = await playwrightRequest.newContext({ baseURL: BASE_URL });
-    const response = await client.fetch(createCall!.url, {
-      method: "POST",
-      headers,
-      data: createCall!.body.replaceAll(SLUG, slug),
-      maxRedirects: 0,
-    });
-    const result = { status: response.status(), text: await response.text() };
-    await client.dispose();
-    return result;
+    try {
+      const response = await client.fetch(createCall!.url, {
+        method: "POST",
+        headers,
+        data: createCall!.body.replaceAll(SLUG, slug),
+        maxRedirects: 0,
+      });
+      return await response.text();
+    } finally {
+      await client.dispose();
+    }
   };
 
   // A visitor and a signed-in non-owner both reach the app, which refuses them with its own error.
@@ -292,16 +301,19 @@ test("the same write request is refused for a visitor and a signed-in non-owner"
     ["a visitor", null],
     ["a non-owner", STRANGER_TOKEN],
   ] as const) {
-    const refused = await replay(INTRUDER, token, BASE_URL);
-    expect(refused.text, `${who} must be refused by the app`).toContain("Not found.");
-    expect(refused.text, `${who} must not receive the created page`).not.toContain('"slug"');
+    const refused = await replay(INTRUDER, token);
+    expect(refused, `${who} must be refused by the app`).toContain("Not found.");
+    expect(refused, `${who} must not receive the created page`).not.toContain('"slug"');
   }
-  expect(await status(`/${INTRUDER}`), "refused requests must create nothing").toBe(404);
+  expect(
+    (await page.request.get(`/${INTRUDER}`)).status(),
+    "refused requests must create nothing",
+  ).toBe(404);
 
   // Control: the identical request from the owner on the real origin does work, so the refusals
   // above are about who sent it and not about a malformed replay.
-  const allowed = await replay(CONTROL, OWNER_TOKEN, BASE_URL);
-  expect(allowed.text).toContain('"slug"');
+  const allowed = await replay(CONTROL, OWNER_TOKEN);
+  expect(allowed).toContain('"slug"');
   expect(await status(`/${CONTROL}`)).toBe(404);
   expect((await page.request.get(`/${CONTROL}`)).status()).toBe(200);
 });

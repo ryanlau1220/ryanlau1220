@@ -6,12 +6,12 @@ interface GlowSparklesProps {
   count: number;
   /** Size of the box the motes drift in. */
   scale: [number, number, number];
-  position?: [number, number, number];
+  position: [number, number, number];
   /** Point size in pixels at a distance of one unit. */
-  size?: number;
-  speed?: number;
-  color?: string;
-  opacity?: number;
+  size: number;
+  speed: number;
+  color: string;
+  opacity: number;
 }
 
 const vertexShader = /* glsl */ `
@@ -52,10 +52,10 @@ export function GlowSparkles({
   count,
   scale,
   position,
-  size = 3,
-  speed = 0.3,
-  color = "#ffd27a",
-  opacity = 1,
+  size,
+  speed,
+  color,
+  opacity,
 }: GlowSparklesProps) {
   const material = useRef<THREE.ShaderMaterial>(null);
   const geometry = useMemo(() => {
