@@ -8,14 +8,14 @@ description: Trust boundaries, measurement windows, and resource budgets across 
 
 The [publication boundary](/architecture/overview/#publication-boundary) describes approved reads. The separate trust boundaries are owner writes, public reads, derived search, private photo review, and benchmark publication. The checks below cover how those boundaries can fail.
 
-| STRIDE category        | Safeguards and verification                                                                                                                                                             |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Spoofing               | Owner account verification, authenticated sessions, same-origin writes, and Turnstile for Agent. Test anonymous and non-owner boundaries.                                               |
-| Tampering              | Optimistic draft versions, atomic approval and outbox writes, idempotent projections, and stale-revision checks. Test replacing and revoking an active revision.                        |
-| Repudiation            | Approved versions, synchronization timestamps, immutable run identifiers, and deploy commit metadata. Review history retention before adding multiple owners.                           |
-| Information disclosure | Per-destination approval, no-store content responses, private media, revalidated citations, and restricted benchmark fields. Run local authorization fixtures before public exposure.   |
-| Denial of service      | Bounded uploads and tool requests, Agent rate limits, inference deadlines, outbox leases, and limited scheduled batches. Measure cold starts, concurrent load, and failures separately. |
-| Elevation of privilege | Consumer bindings expose read-only methods. Browser clients cannot install tools or bypass owner authorization. Keep unreviewed packages outside production.                            |
+| STRIDE category        | Safeguards and verification                                                                                                                                                                 |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Spoofing               | Owner account verification, authenticated sessions, same-origin writes, and Turnstile for Agent. Test anonymous and non-owner boundaries.                                                   |
+| Tampering              | Optimistic draft versions, atomic approval and outbox writes, idempotent projections, and stale-revision checks. Test replacing and revoking an active revision.                            |
+| Repudiation            | Approved versions, synchronization timestamps, immutable run identifiers, and deploy commit metadata. Review history retention before adding multiple owners.                               |
+| Information disclosure | Per-destination approval, no-store content responses, private media, revalidated citations, and restricted benchmark fields. Run local authorization fixtures before public exposure.       |
+| Denial of service      | Bounded uploads and tool requests, Agent rate limits, inference deadlines, vector job leases, and limited scheduled batches. Measure cold starts, concurrent load, and failures separately. |
+| Elevation of privilege | Consumer bindings expose read-only methods. Browser clients cannot install tools or bypass owner authorization. Keep unreviewed packages outside production.                                |
 
 ## Candidate service measurements
 

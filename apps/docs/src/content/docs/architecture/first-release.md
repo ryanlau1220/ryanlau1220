@@ -24,7 +24,7 @@ Confirm the production Cloudflare account has the Diary D1 database, the private
 
 ## Order and checks
 
-Run the **Cloudflare smoke** workflow from `main` to check the live Workers. For a note approved across Diary, Portfolio, and Agent, supply its ID, slug, revision, and expected visibility to verify the public read paths. When testing a replacement, also pass the previous revision to verify the old citation returns 404. Run again with `revoked` after revoking the note. From a local checkout, `node .github/scripts/cloudflare-smoke.mjs` runs the same service checks.
+Run the **Cloudflare smoke** workflow from `main` to check the live Workers. Choose a note approved across Diary, Portfolio, and Agent that appears among the six latest Portfolio notes. Supply its ID, slug, revision, and expected visibility to verify the public read paths. When testing a replacement, also pass the previous revision to verify the old citation returns 404. Run again with `revoked` after revoking the note. From a local checkout, `node .github/scripts/cloudflare-smoke.mjs` runs the same service checks.
 
 1. Release Diary and retain the additive D1 migrations. Confirm the current Worker starts and anonymous requests cannot read drafts, private media, or unapproved OKF documents.
 2. Release Portfolio and Agent against Diary’s read-only bindings. Confirm Portfolio still renders its catalogue and guestbook. Verify an Agent request and its citation resolve only the latest Agent-approved revision.

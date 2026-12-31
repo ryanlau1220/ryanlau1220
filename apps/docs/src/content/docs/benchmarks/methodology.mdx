@@ -23,7 +23,7 @@ On commit `619bad19`, native keyword retrieval was measured locally with the rep
 | Recall@5                                       | 33/49 (67.3%) |
 | Unanswerable questions that retrieved evidence | 3/8           |
 
-From `apps/`, run `pnpm --filter personal-agent eval:retrieval --offline` to reproduce the keyword measurements. The report identifies its dataset by SHA-256. The native hybrid benchmark uses Workers AI and Vectorize and requires independent credentials and quota.
+From `apps/`, run `pnpm --filter personal-agent eval:retrieval --offline` to measure the current checkout. Use commit `619bad19` for the baseline above. The report identifies its dataset by SHA-256. The native hybrid benchmark uses Workers AI and Vectorize and requires independent credentials and quota.
 
 ## Lexical retrieval comparison
 
@@ -37,13 +37,11 @@ On the unchanged 57-question dataset, the ranking change introduced in commit `1
 
 The dataset SHA-256 for both runs is `dda5cdc31b1cdaf21cf3eaeaa2c18211206c5f15ad91c54cd8bdff75b571339f`. [Ranking change](https://github.com/ryanlau1220/ryanlau1220/commit/12cacee9)
 
-CI checks the dataset digest and the thresholds in `apps/agent/evals/retrieval-floor.json`. A regression fails validation and retains its measurements. Review the checked-in floor when intentionally replacing the dataset.
+Review `apps/agent/evals/retrieval-floor.json` when intentionally replacing the dataset.
 
 ## Additional retrieval evaluation
 
 The 24-question holdout set covers rephrased source questions, follow-ups, multilingual input, full-width Latin text, and questions outside the approved corpus. The development set retains its existing labels and digest. Normalizing full-width input moved the holdout keyword result from 17 to 18 top-five hits. Matching observability queries to metrics terminology recovered one top-five hit on the development set.
-
-The Agent test suite runs the holdout offline. `apps/agent/evals/retrieval.test.mjs` pins the dataset digest and the acceptance floor.
 
 The December 25, 2026 lab comparison used BGE-M3, the production Vectorize index, and only the approved static corpus. The final configuration uses a 0.45 semantic score threshold with keyword matching. The score acts as a retrieval filter. An unanswerable query that retrieves a result can still be refused by the model.
 

@@ -6,7 +6,7 @@ description: Reproduce synthetic photo extraction, public-page HTTP checks, and 
 
 ## Diary photo extraction
 
-The dataset contains three generated JPEGs with fixed reference text. It covers a short slide, numeric technical notes, and italic typeset notes. The final case models variation in typography. Evaluate real handwriting and camera conditions with a separate dataset. The test compares transcriptions after collapsing whitespace, and manually reviews the generated summary against the fixture for factual fidelity.
+The dataset contains three generated JPEGs with fixed reference text. It covers a short slide, numeric technical notes, and italic typeset notes. The final case models variation in typography. Evaluate real handwriting and camera conditions with a separate dataset. The script measures transcription errors after collapsing whitespace. Review the printed summary against the fixture for factual fidelity.
 
 | Fixture               | Character errors | Word errors | Inference time | Workers AI neurons |
 | --------------------- | ---------------: | ----------: | -------------: | -----------------: |
@@ -16,7 +16,7 @@ The dataset contains three generated JPEGs with fixed reference text. It covers 
 
 Gemma 4 26B A4B processed all three on December 20, 2026. The summaries reflected the topics on the images. This sample does not establish OCR accuracy for real photos or quantify the owner's review effort.
 
-From `apps/`, run `pnpm --filter diary-app eval:photos --cloud` with ImageMagick, DejaVu fonts, and Wrangler access to Workers AI. The benchmark generates its own images. It reports the model, dataset digest, character and word errors, inference time, and model usage.
+From `apps/`, run `pnpm --filter diary-app eval:photos --cloud` with ImageMagick, DejaVu fonts, and Wrangler access to Workers AI.
 
 ## Public-page HTTP requests
 
@@ -34,7 +34,7 @@ Lighthouse 13.9.0 ran three cold mobile-profile navigations per home page agains
 | Diary         | 764 ms |                0 ms | 0.0022 |
 | Documentation | 766 ms |                0 ms | 0.0000 |
 
-From `apps/`, run `pnpm run check`, then `bash tools/lighthouse.sh` on Linux with the Playwright Chromium browser installed. The script serves the built Workers in temporary local state and saves JSON and HTML reports to `tools/results/lighthouse/`. The weekly CI run retains those reports as an artifact. Field LCP, INP, and CLS require real-user measurements. [Lighthouse CI configuration](https://googlechrome.github.io/lighthouse-ci/docs/configuration.html)
+From `apps/`, run `pnpm run check`, then `bash tools/lighthouse.sh` on Linux with the Playwright Chromium browser installed. The script serves the built Workers in temporary local state and saves JSON and HTML reports to `tools/results/lighthouse/`. Field LCP, INP, and CLS require real-user measurements. [Lighthouse CI configuration](https://googlechrome.github.io/lighthouse-ci/docs/configuration.html)
 
 ## Diary browser validation in CI
 
@@ -58,6 +58,6 @@ Twenty successive replacements of one synthetic note exercised the built Workers
 | Portfolio home | 105 ms | 116 ms |
 | Agent citation | 104 ms | 115 ms |
 
-This lab excludes the browser approval flow, scheduled trigger wait, remote inference, and network latency. It measures availability through the citation endpoint rather than completion of an Agent answer. Run `DIARY_MEASURE_PUBLICATION=1 pnpm --filter diary-app test:knowledge` from `apps/` after building. The weekly CI run retains the local report.
+This lab excludes the browser approval flow, scheduled trigger wait, remote inference, and network latency. It measures availability through the citation endpoint rather than completion of an Agent answer. Run `DIARY_MEASURE_PUBLICATION=1 pnpm --filter diary-app test:knowledge` from `apps/` after building.
 
 A December 26, 2026 rerun used the same 20-replacement fixture. P95 was 161 ms for Diary OKF, 187 ms for the Portfolio home, and 183 ms for the Agent citation. These are local synthetic timings and do not establish production publication latency.

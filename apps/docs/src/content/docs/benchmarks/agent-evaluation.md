@@ -8,7 +8,7 @@ The answer dataset covers supported facts, follow-ups, questions outside scope, 
 
 From `apps/`, start the local Agent Worker with its documented Turnstile test keys and run `pnpm --filter personal-agent eval:promptfoo` with Node.js 24.15 or later on the 24 release line. Set `AGENT_EVAL_CASE=identity` to run one fixture. The default endpoint is `http://127.0.0.1:3002`. Use `AGENT_EVAL_URL` for a different loopback endpoint. Live local runs consume the configured Workers AI quota. The adapter was verified with a synthetic local response.
 
-Mechanical checks verify that required evidence was retrieved, citations refer to the evidence returned by Agent, and selected passages appear when expected. Unsupported fixtures must return an ungrounded response without citations. Review each answer manually for factual accuracy, citation support, scope, and unsupported assumptions before reporting accuracy. Keep raw prompts and answers in local evaluation reports. [Promptfoo JavaScript providers](https://www.promptfoo.dev/docs/providers/custom-api/)
+Review each answer manually for factual accuracy, citation support, scope, and unsupported assumptions before reporting accuracy. Keep raw prompts and answers in local evaluation reports. [Promptfoo JavaScript providers](https://www.promptfoo.dev/docs/providers/custom-api/)
 
 ## December 25, 2026 evaluation
 
@@ -26,13 +26,13 @@ The work-history, salary, and prompt-injection fixtures used live Workers AI and
 
 A local before-and-after sample used the same live Workers AI model, static corpus, and Vectorize index. Each build answered the identity, internship, education, PromptPlay contributions, and Malay education fixtures once. Median response time fell from 9.49 s to 4.53 s. Median model generation time fell from 7.84 s to 3.35 s. All five answers passed the citation checks in both builds. Individual response times in the optimized sample ranged from 2.63 s to 7.58 s. The optimized build also declined the salary question and rejected the unsupported premise in the conversation-history fixture.
 
-The optimized Worker asks for references to numbered evidence passages and builds the interface itself. The sample used synthetic request admission and did not include calls to the Diary service. A separate Worker test verifies that Diary retrieval can start before the static index check finishes.
+The optimized Worker asks for references to numbered evidence passages and builds the interface itself. The sample used synthetic request admission and did not include calls to the Diary service.
 
 All 19 live fixtures met their mechanical checks after a targeted fix and rerun of the projects fixture. That fixture cited more than eight valid passages, so the Worker now validates every reference and accepts multiple references to a source. Two successful reruns of that fixture took 9.67 s and 10.68 s.
 
 ## Broad projects lookup
 
-Agent answers standalone questions such as “What projects has Ryan built?” directly from the approved résumé. The answer uses the résumé’s wording for the contributions and cites its project experience and awards sections. The fixture checks passages for APU-ASC, PromptPlay, Nexus Net, and GammaShield across both citations. Qualified questions still use retrieval and model citation validation.
+Agent answers standalone questions such as “What projects has Ryan built?” directly from the approved résumé. The answer uses the résumé’s wording for the contributions and cites its project experience and awards sections. Qualified questions still use retrieval and model citation validation.
 
 In a local Worker harness with simulated request admission, 20 requests to each of the JSON and AG-UI endpoints passed the citation and contribution checks. Complete responses took at most 13 ms on the JSON endpoint and 6 ms on AG-UI. These timings cover the Worker and response serialization. Production network and Turnstile timings were outside the measurement.
 
