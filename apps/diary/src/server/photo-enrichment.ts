@@ -9,7 +9,7 @@ import { getDb } from "./db";
 import { photoNotes, photos } from "./schema";
 
 export async function extractPhotoNotes(photoId: string, requestSignal: AbortSignal) {
-  const { AI, PHOTO_EXTRACTION_RATE_LIMIT: rateLimiter } = env;
+  const { AI, PHOTO_EXTRACTION_RATE_LIMIT: rateLimiter }: DiaryRuntimeEnv = env;
   if (!AI || !rateLimiter || env.DIARY_ALLOW_PROVIDER_CALLS === "false")
     throw new Error("Photo extraction is unavailable here.");
   const photo = await getDb()

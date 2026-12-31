@@ -30,7 +30,7 @@ async function currentSource(db: D1Database, { entry_id, revision }: VectorJob) 
 }
 
 export async function runVectorJobs(entryId?: string) {
-  const { DIARY_DB: db, DIARY_VECTOR: index, AI } = env;
+  const { DIARY_DB: db, DIARY_VECTOR: index, AI }: DiaryRuntimeEnv = env;
   if (!index || !AI || env.DIARY_ALLOW_PROVIDER_CALLS === "false") return;
   const { results: jobs } = await db
     .prepare(`
@@ -139,8 +139,10 @@ async function removeVector(
 }
 
 export async function reconcileVectors() {
-  if (!env.DIARY_VECTOR || !env.AI || env.DIARY_ALLOW_PROVIDER_CALLS === "false") return;
-  await env.DIARY_DB.prepare(`
+  const { DIARY_DB: db, DIARY_VECTOR, AI }: DiaryRuntimeEnv = env;
+  if (!DIARY_VECTOR || !AI || env.DIARY_ALLOW_PROVIDER_CALLS === "false") return;
+  await db
+    .prepare(`
     INSERT INTO knowledge_vectors (entry_id, revision)
     SELECT p.entry_id, p.revision FROM publications AS p
     JOIN knowledge_documents AS d ON d.entry_id = p.entry_id AND d.revision = p.revision
@@ -148,6 +150,7 @@ export async function reconcileVectors() {
     WHERE p.agent = 1 AND v.entry_id IS NULL
     ORDER BY p.published_at, p.entry_id LIMIT 50
     ON CONFLICT(entry_id, revision) DO NOTHING
-  `).run();
+  `)
+    .run();
   await runVectorJobs();
 }

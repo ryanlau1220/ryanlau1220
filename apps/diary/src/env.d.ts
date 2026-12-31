@@ -2,9 +2,11 @@
 
 declare namespace Cloudflare {
   interface Env {
-    AI?: Ai;
     DIARY_ALLOW_PROVIDER_CALLS?: string;
-    DIARY_VECTOR?: VectorizeIndex;
-    PHOTO_EXTRACTION_RATE_LIMIT?: RateLimit;
   }
 }
+
+// Local sessions and fixtures can omit inference bindings.
+type OptionalDiaryBinding = "AI" | "DIARY_VECTOR" | "PHOTO_EXTRACTION_RATE_LIMIT";
+type DiaryRuntimeEnv = Omit<Cloudflare.Env, OptionalDiaryBinding> &
+  Partial<Pick<Cloudflare.Env, OptionalDiaryBinding>>;

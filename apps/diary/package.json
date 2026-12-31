@@ -6,14 +6,15 @@
     "#/*": "./src/*"
   },
   "scripts": {
-    "dev": "vite dev --port 3001",
+    "dev": "pnpm run types && vite dev --port 3001",
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run --config tests/vitest.config.ts",
     "eval:photos": "node evals/photo-review.mjs",
     "test:knowledge": "node --test tests/knowledge.integration.mjs",
     "test:e2e": "pnpm run build && playwright test",
-    "typecheck": "tsc --noEmit",
+    "types": "wrangler types --env-file .env.example",
+    "typecheck": "pnpm run types && tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply DIARY_DB --local",
     "db:migrate:remote": "wrangler d1 migrations apply DIARY_DB --remote",
