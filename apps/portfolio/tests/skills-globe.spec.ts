@@ -150,7 +150,6 @@ test("linked project navigation closes the globe card and keeps the skill filter
   await expect(details).toBeVisible();
   const projectLink = details
     .locator("button")
-    .filter({ hasText: "" })
     .filter({ has: page.locator("span.truncate") })
     .first();
   const title = (await projectLink.locator("span.truncate").textContent())?.trim();

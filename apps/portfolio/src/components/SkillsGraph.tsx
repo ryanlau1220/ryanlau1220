@@ -69,79 +69,21 @@ export function SkillsGraph({
   const techMap = TECHNOLOGY_CATEGORIES;
   const technologies = Object.keys(techMap).sort();
   const domains = SKILL_CATEGORIES;
-  const nodes = useMemo(
-    () => [
-      ...SKILL_CATEGORIES.map((name) => ({ id: name, name, type: "domain" as const })),
-      ...Object.keys(TECHNOLOGY_CATEGORIES).map((name) => ({
-        id: name,
-        name,
-        type: "technology" as const,
-      })),
-    ],
-    [],
-  );
-
-  // Helper to find the currently selected node object
-  const selectedNode = useMemo(() => {
-    if (!selectedSkill) return null;
-    return (
-      nodes.find((n) => n.id === selectedSkill) || {
-        id: selectedSkill,
-        name: selectedSkill,
-        type: "technology" as const,
-      }
-    );
-  }, [selectedSkill, nodes]);
-
-  // Find linked projects — for domain nodes, find projects that contain any tech in that domain.
   const activeProjects = useMemo(() => {
-    if (!selectedNode) return [];
-    if (selectedNode.type === "domain") {
-      // Collect all canonical tech names that belong to this domain
-      const domainTechs = new Set(
-        Object.entries(techMap)
-          .filter(([, cat]) => cat === selectedNode.id)
-          .map(([tech]) => tech),
-      );
-      return PROJECTS.filter((project) =>
-        projectSkills(project, EVENTS).some((tech) => domainTechs.has(tech)),
-      );
-    }
-    return PROJECTS.filter((p) => projectSkills(p, EVENTS).includes(selectedNode.id));
-  }, [selectedNode, PROJECTS, EVENTS]);
+    if (!selectedSkill) return [];
+    return PROJECTS.filter((p) => projectSkills(p, EVENTS).includes(selectedSkill));
+  }, [selectedSkill, PROJECTS, EVENTS]);
 
   const activeTimelineItems = useMemo(() => {
-    if (!selectedNode) return [];
-    const domainTechnologies =
-      selectedNode.type === "domain"
-        ? new Set(
-            Object.entries(techMap)
-              .filter(([, category]) => category === selectedNode.id)
-              .map(([technology]) => technology),
-          )
-        : null;
-    const matches = (technologies: string[]) =>
-      domainTechnologies
-        ? technologies.some((technology) => domainTechnologies.has(technology))
-        : technologies.includes(selectedNode.id);
-
+    if (!selectedSkill) return [];
     return [...EXPERIENCES, ...EVENTS]
-      .filter((item) => matches(timelineSkills(item, PROJECTS, EVENTS)))
+      .filter((item) => timelineSkills(item, PROJECTS, EVENTS).includes(selectedSkill))
       .map((item) => ({
         id: item.id,
         title:
           "company" in item ? `${item.role} · ${item.company}` : `${item.title} · ${item.event}`,
       }));
-  }, [selectedNode, EXPERIENCES, EVENTS, PROJECTS]);
-
-  // Helper to retrieve technologies under the selected domain — derive dynamically from techMap
-  const selectedDomainTechs = useMemo(() => {
-    if (selectedNode?.type !== "domain") return [];
-    return Object.entries(techMap)
-      .filter(([, cat]) => cat === selectedNode.id)
-      .map(([tech]) => tech)
-      .sort();
-  }, [selectedNode]);
+  }, [selectedSkill, EXPERIENCES, EVENTS, PROJECTS]);
 
   // Categorize technologies for the traditional list view — derived dynamically from techMap so it's always in sync
   const categorizedSkills = useMemo(() => {
@@ -160,14 +102,14 @@ export function SkillsGraph({
   }, []);
 
   const renderDetailsCard = () => {
-    if (!selectedNode) return null;
+    if (!selectedSkill) return null;
 
     return (
       <div className="flex flex-col space-y-4">
         <div>
           <div className="flex items-center justify-between gap-2">
             <h4 className="text-sm font-bold text-neutral-900 dark:text-white leading-tight truncate">
-              {selectedNode.name}
+              {selectedSkill}
             </h4>
             <button
               type="button"
@@ -181,16 +123,9 @@ export function SkillsGraph({
             </button>
           </div>
           <span className="text-[9px] font-mono text-neutral-600 dark:text-neutral-400 uppercase tracking-wider block mt-0.5">
-            {selectedNode.type === "domain" ? "Skill Domain" : "Technology / Skill"}
+            Technology / Skill
           </span>
         </div>
-
-        {selectedNode.type === "domain" && selectedDomainTechs.length > 0 && (
-          <div className="text-[11px] text-neutral-600 dark:text-neutral-400 leading-relaxed border-t border-neutral-100 dark:border-neutral-900/60 pt-2 max-h-[80px] overflow-y-auto pr-1">
-            <span className="font-bold text-neutral-800 dark:text-neutral-200">Technologies:</span>{" "}
-            {selectedDomainTechs.join(", ")}
-          </div>
-        )}
 
         {activeProjects.length > 0 && (
           <div className="border-t border-neutral-100 dark:border-neutral-900/60 pt-3 flex-1 flex flex-col min-h-0">
@@ -334,7 +269,7 @@ export function SkillsGraph({
           <div className="max-h-[540px] overflow-y-auto">
             <div className="flex flex-col md:flex-row gap-6 p-6">
               {/* On mobile, show the card ABOVE the grid so user never has to scroll past all categories */}
-              {selectedNode && (
+              {selectedSkill && (
                 <div className="md:hidden w-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl p-4 shadow-sm space-y-4 border-t-2 border-t-blue-500">
                   {renderDetailsCard()}
                 </div>
@@ -368,7 +303,7 @@ export function SkillsGraph({
                 ))}
               </div>
               {/* On desktop: sticky card that pins to the top of the scroll container */}
-              {selectedNode && (
+              {selectedSkill && (
                 <div className="hidden md:block w-72 shrink-0 sticky top-4 self-start bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl p-4 shadow-sm space-y-4 border-t-2 border-t-blue-500">
                   {renderDetailsCard()}
                 </div>
@@ -379,7 +314,7 @@ export function SkillsGraph({
 
         {/* Stationary Details Card in Graph View — fixed to centre of viewport so it's always readable */}
         {viewMode === "graph" &&
-          selectedNode &&
+          selectedSkill &&
           graphDetailsOpen &&
           typeof document !== "undefined" &&
           createPortal(

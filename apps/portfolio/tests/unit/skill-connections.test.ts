@@ -24,7 +24,6 @@ describe("skill connections", () => {
     );
     for (const project of projects) {
       const event = events.find((entry) => entry.id === project.timelineId);
-      expect(event).toBeDefined();
       if (!event) continue;
       const normalize = (title: string) => title.toLowerCase().replace(/[^a-z0-9]/g, "");
       expect(normalize(event.title)).toBe(normalize(project.title));

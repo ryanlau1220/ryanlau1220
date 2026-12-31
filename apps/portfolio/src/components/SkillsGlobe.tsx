@@ -65,7 +65,7 @@ export default function SkillsGlobe({ selectedSkill, onSelectSkill, onShowList }
   const categoryRef = useRef("All domains");
   const rotationRef = useRef({ x: -0.12, y: 0 });
   const targetRef = useRef<{ x: number; y: number } | null>(null);
-  const focusRef = useRef<{ x: number; y: number } | null>(null);
+  const focusRef = useRef<number | null>(null);
   const swayRef = useRef(0);
   const zoomRef = useRef(3.3);
   const pausedUntilRef = useRef(0);
@@ -192,9 +192,9 @@ export default function SkillsGlobe({ selectedSkill, onSelectSkill, onShowList }
           targetRef.current = null;
         }
       } else if (!selectedRef.current && !dragRef.current && time > pausedUntilRef.current) {
-        if (focusRef.current) {
+        if (focusRef.current !== null) {
           swayRef.current += delta * 0.22;
-          rotationRef.current.y = focusRef.current.y + Math.sin(swayRef.current) * 0.25;
+          rotationRef.current.y = focusRef.current + Math.sin(swayRef.current) * 0.25;
         } else {
           rotationRef.current.y += delta * 0.12;
         }
@@ -329,13 +329,13 @@ export default function SkillsGlobe({ selectedSkill, onSelectSkill, onShowList }
     const y =
       currentY + Math.atan2(Math.sin(destination.y - currentY), Math.cos(destination.y - currentY));
     targetRef.current = { x: destination.x, y };
-    focusRef.current = domain === "All domains" ? null : { x: destination.x, y };
+    focusRef.current = domain === "All domains" ? null : y;
     swayRef.current = 0;
     pause();
   };
   const finishDrag = () => {
     if (dragRef.current?.moved && categoryRef.current !== "All domains") {
-      focusRef.current = { ...rotationRef.current };
+      focusRef.current = rotationRef.current.y;
       swayRef.current = 0;
     }
     dragRef.current = null;
