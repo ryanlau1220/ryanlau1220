@@ -26,5 +26,12 @@ tmp/
 /apps/tools/results/
 .agents/
 
+# Share the repository's skill entry points.
+!/.agents/
+/.agents/*
+!/.agents/skills/
+/.agents/skills/*/*
+!/.agents/skills/*/SKILL.md
+
 # Generated from the workspace public API contracts
 /apps/docs/public/openapi.json
