@@ -14,7 +14,7 @@ type Env = { DIARY_KNOWLEDGE: AgentKnowledgeService };
 
 const source = z.object({
   id: z.string().refine(isPublicationId),
-  revision: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  revision: z.number().int().positive(),
   title: z.string(),
   date: z.string(),
   body: z.string(),
