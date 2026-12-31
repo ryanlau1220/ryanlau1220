@@ -100,7 +100,7 @@
 
         const latest = measured.find(({ status }) => status === "passed");
         const points = measured.flatMap(({ run, recallHits, answerable, datasetSha256 }) =>
-          recallHits && answerable && latest &&
+          latest &&
             datasetSha256 === latest.datasetSha256 && run.environment === latest.run.environment
             ? [[run.timestamp, 100 * recallHits[5] / answerable]]
             : [],
