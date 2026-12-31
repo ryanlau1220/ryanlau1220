@@ -1,6 +1,6 @@
 import { createRootRoute, HeadContent, Outlet, Scripts, useLocation } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
-import { PROFILE } from "@workspace/portfolio-catalog";
+import { EVENTS, EXPERIENCES, PROFILE, PROJECTS } from "@workspace/portfolio-catalog";
 import { House, Menu, Moon, RefreshCw, Sun, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -13,43 +13,60 @@ const loadSiteConfig = createServerFn({ method: "GET" }).handler(() => readSiteC
 
 export const Route = createRootRoute({
   loader: () => loadSiteConfig(),
-  head: ({ loaderData }) => {
+  head: ({ loaderData, matches }) => {
     const siteUrl = loaderData?.siteUrl ?? "";
     const socialImageUrl = `${siteUrl}${PROFILE.seo.socialImagePath}`;
     const analyticsToken = loaderData?.analyticsToken;
+    const path = matches.at(-1)?.pathname ?? "/";
+    const project = PROJECTS.find((item) => path === `/projects/${item.id}`);
+    const milestone = [...EXPERIENCES, ...EVENTS].find((item) => path === `/timeline/${item.id}`);
+    const milestoneTitle = milestone
+      ? "company" in milestone
+        ? `${milestone.role} at ${milestone.company}`
+        : milestone.title
+      : "";
+    const title = project
+      ? `${project.title} · Ryan Lau`
+      : milestone
+        ? `${milestoneTitle} · Ryan Lau`
+        : PROFILE.seo.title;
+    const description = project?.description ?? milestone?.description ?? PROFILE.seo.description;
+    const socialDescription =
+      project?.description ?? milestone?.description ?? PROFILE.seo.socialDescription;
+    const pageUrl = `${siteUrl}${project || milestone ? path : "/"}`;
     return {
       meta: [
         { charSet: "utf-8" },
         { name: "viewport", content: "width=device-width, initial-scale=1" },
-        { title: PROFILE.seo.title },
+        { title },
         {
           name: "description",
-          content: PROFILE.seo.description,
+          content: description,
         },
         // Open Graph (Social Previews)
-        { property: "og:type", content: "website" },
-        { property: "og:title", content: PROFILE.seo.title },
+        { property: "og:type", content: project || milestone ? "article" : "website" },
+        { property: "og:title", content: title },
         {
           property: "og:description",
-          content: PROFILE.seo.socialDescription,
+          content: socialDescription,
         },
-        { property: "og:url", content: `${siteUrl}/` },
+        { property: "og:url", content: pageUrl },
         { property: "og:image", content: socialImageUrl },
         { property: "og:image:width", content: "1200" },
         { property: "og:image:height", content: "630" },
         { property: "og:image:type", content: "image/png" },
         // Twitter Card
         { name: "twitter:card", content: "summary_large_image" },
-        { name: "twitter:title", content: PROFILE.seo.title },
+        { name: "twitter:title", content: title },
         {
           name: "twitter:description",
-          content: PROFILE.seo.socialDescription,
+          content: socialDescription,
         },
         { name: "twitter:image", content: socialImageUrl },
       ],
       links: [
         { rel: "stylesheet", href: appCss },
-        { rel: "canonical", href: `${siteUrl}/` },
+        { rel: "canonical", href: pageUrl },
         {
           rel: "preload",
           href: "/fonts/geist-latin.woff2",
@@ -400,14 +417,13 @@ function RootLayout({ children }: { children: React.ReactNode }) {
       {/* Navigation Header */}
       <header className="sticky top-0 z-50 w-full border-b border-neutral-200/85 dark:border-neutral-900/80 bg-white/70 dark:bg-neutral-950/70 backdrop-blur-md transition-all duration-200">
         <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
-          <button
-            type="button"
-            onClick={(e) => handleNavClick(e, "/#home")}
+          <a
+            href="/#home"
             className="flex items-center gap-2 font-mono text-sm font-bold tracking-tight hover:opacity-85"
           >
             <span className="h-2 w-2 rounded-full bg-blue-500 shadow-[0_0_10px_#3b82f6]" />
             <span>{PROFILE.shortName}</span>
-          </button>
+          </a>
 
           {/* Desktop Nav links */}
           <nav className="hidden md:flex items-center gap-6">

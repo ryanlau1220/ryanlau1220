@@ -1,4 +1,4 @@
-import { createFileRoute, getRouteApi } from "@tanstack/react-router";
+import { createFileRoute, getRouteApi, useNavigate } from "@tanstack/react-router";
 import { contactPath } from "@workspace/api/portfolio";
 import {
   CERTIFICATIONS,
@@ -19,6 +19,7 @@ import {
   Code2,
   Download,
   ExternalLink,
+  Link2,
   Mail,
   MapPin,
   Maximize2,
@@ -55,7 +56,7 @@ export const Route = createFileRoute("/")({
     }
   },
   loader: () => loadPortfolioKnowledge(),
-  component: PortfolioHome,
+  component: () => <PortfolioHome notes={Route.useLoaderData()} />,
 });
 
 function DevelopmentErrorBoundaryTrigger() {
@@ -75,8 +76,16 @@ function DevelopmentErrorBoundaryTrigger() {
   return null;
 }
 
-function PortfolioHome() {
-  const notes = Route.useLoaderData();
+export function PortfolioHome({
+  notes,
+  initialProjectId,
+  initialTimelineId,
+}: {
+  notes: Awaited<ReturnType<typeof loadPortfolioKnowledge>>;
+  initialProjectId?: string;
+  initialTimelineId?: string;
+}) {
+  const navigate = useNavigate();
   const siteConfig = rootRoute.useLoaderData();
   const diaryUrl = siteConfig?.diaryUrl ?? null;
   const contactSiteKey = siteConfig?.contactSiteKey;
@@ -93,7 +102,9 @@ function PortfolioHome() {
   const [projectFilter, setProjectFilter] = useState<"all" | "pinned" | "hackathon" | "internship">(
     "all",
   );
-  const [currentProjectIdx, setCurrentProjectIdx] = useState(0);
+  const [currentProjectIdx, setCurrentProjectIdx] = useState(() =>
+    initialProjectId ? PROJECTS.findIndex((project) => project.id === initialProjectId) : 0,
+  );
   const [timelineFocusRequest, setTimelineFocusRequest] = useState<{
     id: string;
     requestId: number;
@@ -101,6 +112,7 @@ function PortfolioHome() {
   // Guard: when routing to a specific project we set filters + index simultaneously;
   // this ref prevents the filter-change effect from immediately resetting index to 0.
   const skipResetRef = useRef(false);
+  const previousSelectionRef = useRef({ projectFilter, selectedSkill });
   const timelineRequestIdRef = useRef(0);
   const skillsSectionRef = useRef<HTMLElement | null>(null);
 
@@ -109,13 +121,20 @@ function PortfolioHome() {
 
   const handleRouteToProject = (projectId: string) => {
     // Mark that we are intentionally setting the index; skip the auto-reset effect.
-    skipResetRef.current = projectFilter !== "all";
+    skipResetRef.current = projectFilter !== "all" || selectedSkill !== null;
     setProjectFilter("all");
-    const idx = PROJECTS.filter(
-      (p) => !selectedSkill || projectMatchesSkill(p, selectedSkill),
-    ).findIndex((p) => p.id === projectId);
+    setSelectedSkill(null);
+    const idx = PROJECTS.findIndex((p) => p.id === projectId);
     if (idx !== -1) {
       setCurrentProjectIdx(idx);
+      if (initialProjectId || initialTimelineId) {
+        void navigate({
+          to: "/projects/$projectId",
+          params: { projectId },
+          replace: true,
+          resetScroll: false,
+        });
+      }
     }
     // Scroll after React has committed the state batch
     setTimeout(() => {
@@ -129,22 +148,47 @@ function PortfolioHome() {
   const handleRouteToTimeline = (timelineId: string) => {
     timelineRequestIdRef.current += 1;
     setTimelineFocusRequest({ id: timelineId, requestId: timelineRequestIdRef.current });
+    if (initialProjectId || initialTimelineId) {
+      void navigate({
+        to: "/timeline/$timelineId",
+        params: { timelineId },
+        replace: true,
+        resetScroll: false,
+      });
+    }
   };
 
-  // Scroll to hash element on mount if present
-  useEffect(() => {
-    const hash = window.location.hash;
-    if (hash) {
-      const id = hash.replace("#", "");
-      const element = document.getElementById(id);
-      if (element) {
-        const timer = setTimeout(() => {
-          element.scrollIntoView({ behavior: "smooth" });
-        }, 150);
-        return () => clearTimeout(timer);
-      }
+  const selectProject = (index: number) => {
+    const project = filteredProjects[index];
+    if (!project) return;
+    setCurrentProjectIdx(index);
+    if (initialProjectId) {
+      void navigate({
+        to: "/projects/$projectId",
+        params: { projectId: project.id },
+        replace: true,
+        resetScroll: false,
+      });
     }
-  }, []);
+  };
+
+  // Direct links select the item before scrolling to its section.
+  useEffect(() => {
+    if (initialTimelineId) {
+      timelineRequestIdRef.current += 1;
+      setTimelineFocusRequest({ id: initialTimelineId, requestId: timelineRequestIdRef.current });
+    }
+    const id = initialProjectId
+      ? "projects"
+      : initialTimelineId
+        ? "timeline"
+        : window.location.hash.slice(1);
+    if (!id) return;
+    const timer = setTimeout(() => {
+      document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [initialProjectId, initialTimelineId]);
 
   useEffect(() => {
     if (
@@ -239,8 +283,11 @@ function PortfolioHome() {
   const activeProjectIndex = Math.min(currentProjectIdx, Math.max(filteredProjects.length - 1, 0));
 
   // Reset slideshow index when filters change — but skip if a direct project route just set the index
-  // biome-ignore lint/correctness/useExhaustiveDependencies: projectFilter and selectedSkill are intentional trigger-only deps
   useEffect(() => {
+    const previous = previousSelectionRef.current;
+    if (previous.projectFilter === projectFilter && previous.selectedSkill === selectedSkill)
+      return;
+    previousSelectionRef.current = { projectFilter, selectedSkill };
     if (skipResetRef.current) {
       skipResetRef.current = false;
       return;
@@ -500,8 +547,8 @@ function PortfolioHome() {
                 <button
                   type="button"
                   onClick={() =>
-                    setCurrentProjectIdx(
-                      (prev) => (prev - 1 + filteredProjects.length) % filteredProjects.length,
+                    selectProject(
+                      (activeProjectIndex - 1 + filteredProjects.length) % filteredProjects.length,
                     )
                   }
                   className={`hidden md:flex self-center p-3.5 rounded-full border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-colors shadow-sm cursor-pointer shrink-0 ${
@@ -516,7 +563,7 @@ function PortfolioHome() {
                 <ProjectOrbit
                   projects={filteredProjects}
                   activeIndex={activeProjectIndex}
-                  onSelect={setCurrentProjectIdx}
+                  onSelect={selectProject}
                 >
                   {(() => {
                     const project = filteredProjects[activeProjectIndex];
@@ -598,6 +645,14 @@ function PortfolioHome() {
                               </h3>
                             </div>
                             <div className="flex items-center gap-3">
+                              <a
+                                href={`/projects/${project.id}`}
+                                className="p-2 rounded-lg border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-900 text-neutral-600 dark:text-neutral-400 transition-colors"
+                                aria-label={`Project link: ${project.title}`}
+                                title="Project link"
+                              >
+                                <Link2 size={16} aria-hidden="true" />
+                              </a>
                               {project.videoUrl && (
                                 <a
                                   href={project.videoUrl}
@@ -688,9 +743,7 @@ function PortfolioHome() {
                 {/* Right Arrow Button */}
                 <button
                   type="button"
-                  onClick={() =>
-                    setCurrentProjectIdx((prev) => (prev + 1) % filteredProjects.length)
-                  }
+                  onClick={() => selectProject((activeProjectIndex + 1) % filteredProjects.length)}
                   className={`hidden md:flex self-center p-3.5 rounded-full border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-colors shadow-sm cursor-pointer shrink-0 ${
                     filteredProjects.length <= 1 ? "opacity-0 pointer-events-none" : ""
                   }`}
@@ -706,8 +759,8 @@ function PortfolioHome() {
                 <button
                   type="button"
                   onClick={() =>
-                    setCurrentProjectIdx(
-                      (prev) => (prev - 1 + filteredProjects.length) % filteredProjects.length,
+                    selectProject(
+                      (activeProjectIndex - 1 + filteredProjects.length) % filteredProjects.length,
                     )
                   }
                   className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-mono font-semibold text-neutral-700 transition-colors hover:bg-white dark:text-neutral-300 dark:hover:bg-neutral-950"
@@ -720,9 +773,7 @@ function PortfolioHome() {
                 </span>
                 <button
                   type="button"
-                  onClick={() =>
-                    setCurrentProjectIdx((prev) => (prev + 1) % filteredProjects.length)
-                  }
+                  onClick={() => selectProject((activeProjectIndex + 1) % filteredProjects.length)}
                   className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-mono font-semibold text-neutral-700 transition-colors hover:bg-white dark:text-neutral-300 dark:hover:bg-neutral-950"
                 >
                   Next
@@ -751,7 +802,7 @@ function PortfolioHome() {
                     <button
                       key={`page-${page}`}
                       type="button"
-                      onClick={() => setCurrentProjectIdx(page)}
+                      onClick={() => selectProject(page)}
                       className={`h-7 w-7 rounded-full border text-[11px] font-mono font-semibold flex items-center justify-center transition-all cursor-pointer ${
                         isActive
                           ? "bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 border-neutral-900 dark:border-white shadow-sm font-bold scale-105"

@@ -23,6 +23,7 @@ export function lookupPortfolio(
   let id: string;
   let content: string;
   let answer: string;
+  let url = `https://ryanlau1220.dev/#${relationship ? "skills" : "projects"}`;
 
   if (relationship) {
     ({ id, section, answer } = relationship);
@@ -49,6 +50,7 @@ export function lookupPortfolio(
     section = project.title;
     answer = `**${project.title}** is listed in Ryan’s Portfolio. ${project.description}`;
     content = `${project.title}\n\n${project.description}`;
+    url = `https://ryanlau1220.dev/projects/${project.id}`;
   }
 
   return {
@@ -59,7 +61,7 @@ export function lookupPortfolio(
         id,
         title: "Ryan Lau — Portfolio",
         section,
-        url: `https://ryanlau1220.dev/#${relationship ? "skills" : "projects"}`,
+        url,
         content,
         hash: createHash("sha256").update(content).digest("hex").slice(0, 12),
       },

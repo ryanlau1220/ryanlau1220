@@ -108,16 +108,21 @@ describe("chat endpoint", () => {
   });
 
   it.each([
-    ["How many projects are listed in Ryan's Portfolio?", String(PROJECTS.length)],
+    ["How many projects are listed in Ryan's Portfolio?", String(PROJECTS.length), "#projects"],
     [
       "How many hackathon projects does Ryan list?",
       String(PROJECTS.filter(({ category }) => category === "hackathon").length),
+      "#projects",
     ],
-    ["List Ryan's pinned projects", PROJECTS.find(({ pinned }) => pinned === 1)!.title],
-    ["Tell me about AntiBocor?", "examination resilience prototype"],
+    [
+      "List Ryan's pinned projects",
+      PROJECTS.find(({ pinned }) => pinned === 1)!.title,
+      "#projects",
+    ],
+    ["Tell me about AntiBocor?", "examination resilience prototype", "projects/antibocor"],
   ])(
     "answers a structured Portfolio question without provider calls (%s)",
-    async (content, text) => {
+    async (content, text, sourcePath) => {
       const env = environment({});
       const response = await worker.fetch(request([{ role: "user", content }]), env);
       expect(response.status).toBe(200);
@@ -126,7 +131,7 @@ describe("chat endpoint", () => {
         answer: expect.stringContaining(text),
         grounded: true,
         model: "none",
-        citations: [expect.objectContaining({ url: "https://ryanlau1220.dev/#projects" })],
+        citations: [expect.objectContaining({ url: `https://ryanlau1220.dev/${sourcePath}` })],
       });
       expect(env.AI.run).not.toHaveBeenCalled();
     },

@@ -13,6 +13,8 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ResumeRouteImport } from './routes/resume'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as ProjectsProjectIdRouteImport } from './routes/projects/$projectId'
+import { Route as TimelineTimelineIdRouteImport } from './routes/timeline/$timelineId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -34,18 +36,32 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProjectsProjectIdRoute = ProjectsProjectIdRouteImport.update({
+  id: '/projects/$projectId',
+  path: '/projects/$projectId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TimelineTimelineIdRoute = TimelineTimelineIdRouteImport.update({
+  id: '/timeline/$timelineId',
+  path: '/timeline/$timelineId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/resume': typeof ResumeRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/projects/$projectId': typeof ProjectsProjectIdRoute
+  '/timeline/$timelineId': typeof TimelineTimelineIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/resume': typeof ResumeRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/projects/$projectId': typeof ProjectsProjectIdRoute
+  '/timeline/$timelineId': typeof TimelineTimelineIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -53,13 +69,34 @@ export interface FileRoutesById {
   '/resume': typeof ResumeRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/projects/$projectId': typeof ProjectsProjectIdRoute
+  '/timeline/$timelineId': typeof TimelineTimelineIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/resume' | '/robots.txt' | '/sitemap.xml'
+  fullPaths:
+    | '/'
+    | '/resume'
+    | '/robots.txt'
+    | '/sitemap.xml'
+    | '/projects/$projectId'
+    | '/timeline/$timelineId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/resume' | '/robots.txt' | '/sitemap.xml'
-  id: '__root__' | '/' | '/resume' | '/robots.txt' | '/sitemap.xml'
+  to:
+    | '/'
+    | '/resume'
+    | '/robots.txt'
+    | '/sitemap.xml'
+    | '/projects/$projectId'
+    | '/timeline/$timelineId'
+  id:
+    | '__root__'
+    | '/'
+    | '/resume'
+    | '/robots.txt'
+    | '/sitemap.xml'
+    | '/projects/$projectId'
+    | '/timeline/$timelineId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -67,6 +104,8 @@ export interface RootRouteChildren {
   ResumeRoute: typeof ResumeRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  ProjectsProjectIdRoute: typeof ProjectsProjectIdRoute
+  TimelineTimelineIdRoute: typeof TimelineTimelineIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -99,6 +138,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/projects/$projectId': {
+      id: '/projects/$projectId'
+      path: '/projects/$projectId'
+      fullPath: '/projects/$projectId'
+      preLoaderRoute: typeof ProjectsProjectIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/timeline/$timelineId': {
+      id: '/timeline/$timelineId'
+      path: '/timeline/$timelineId'
+      fullPath: '/timeline/$timelineId'
+      preLoaderRoute: typeof TimelineTimelineIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -107,6 +160,8 @@ const rootRouteChildren: RootRouteChildren = {
   ResumeRoute: ResumeRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  ProjectsProjectIdRoute: ProjectsProjectIdRoute,
+  TimelineTimelineIdRoute: TimelineTimelineIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
