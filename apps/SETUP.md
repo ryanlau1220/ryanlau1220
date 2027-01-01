@@ -22,12 +22,16 @@ If pnpm blocks a release, check [the workspace release-age setting](pnpm-workspa
 ## Local verification
 
 Run these from `apps/` after installing dependencies. The browser suites use separate fixture servers.
+Install their browsers and system libraries with `pnpm --filter docs-app exec playwright install --with-deps chromium webkit`.
 
 | Check                                    | Command                                                                                                                |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | Diary, Portfolio, or Agent browser tests | `pnpm --filter diary-app test:e2e`, `pnpm --filter portfolio-app test:e2e`, or `pnpm --filter personal-agent test:e2e` |
 | Cross-app publication and revocation     | `pnpm build` then `pnpm --filter diary-app test:knowledge`                                                             |
 | Pipeline scripts                         | `node --test ../.github/scripts/*.test.mjs`                                                                            |
+| Docs browser tests                       | `pnpm --filter docs-app test:e2e`                                                                                      |
+| Unit coverage                            | `pnpm --filter <app> test:coverage` (Agent, Diary, Portfolio, or MCP)                                                  |
+| Read-only production smoke               | `pnpm smoke:production`                                                                                                |
 
 ## Workspace tooling
 
@@ -38,6 +42,19 @@ bash tools/lighthouse.sh
 ```
 
 Generated reports go to `tools/results/`.
+
+Visual baselines run in the pinned Playwright container. Build the app and container, then replace
+`docs` below with `portfolio` or `agent` as needed:
+
+```sh
+docker build -f apps/tools/visual.Dockerfile -t workspace-visual apps
+docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e CI=1 -e VISUAL=1 \
+  -v "$PWD:/workspace" -w /workspace/apps/docs workspace-visual \
+  pnpm exec playwright test visual.spec.ts --project chromium
+```
+
+Use `--update-snapshots` only after reviewing changes.
+The weekly coverage summaries measure unit tests, not browser or integration coverage, and have no threshold.
 
 The weekly workflow evaluates keyword retrieval offline. To also run its live read-only Workers AI and Vectorize checks, set `RUN_CLOUD_BENCHMARKS=true` and configure the repository secrets `BENCHMARK_CLOUDFLARE_API_TOKEN` and `BENCHMARK_CLOUDFLARE_ACCOUNT_ID`. The live checks use the account's inference and query quotas. See the [Documentation setup](docs/SETUP.md) for publishing sanitized benchmark history.
 
