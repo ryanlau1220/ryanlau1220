@@ -212,7 +212,14 @@ test("points Portfolio citations and evidence to the local Portfolio in developm
     "href",
     localUrl,
   );
+  const expandDetails = page.getByRole("button", { name: "Expand agent details" });
+  if (await expandDetails.isVisible()) await expandDetails.click();
+  if (!(await page.locator(".evidence-card").isVisible()))
+    await page.getByRole("button", { name: /Retrieve evidence/ }).click();
   await expect(page.locator(".evidence-card")).toHaveAttribute("href", localUrl);
+  const collapseInspector = page.getByRole("button", { name: "Collapse event inspector" });
+  if (await collapseInspector.isVisible()) await collapseInspector.click();
+  if (await expandDetails.isVisible()) await expandDetails.click();
   await page.getByRole("tab", { name: "Artifacts" }).click();
   await expect(page.locator(".artifact")).toHaveAttribute("href", localUrl);
 });
