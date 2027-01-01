@@ -175,6 +175,22 @@ jobs:
             pnpm --filter diary-app test:knowledge
           fi
 
+      - name: Measure unit coverage
+        if: github.event_name == 'schedule'
+        run: |
+          pnpm --filter personal-agent test:coverage
+          pnpm --filter diary-app test:coverage
+          pnpm --filter portfolio-app test:coverage
+          pnpm --filter mcp test:coverage
+
+      - name: Upload unit coverage summaries
+        if: github.event_name == 'schedule'
+        uses: actions/upload-artifact@v7
+        with:
+          name: unit-coverage
+          path: apps/*/coverage/coverage-summary.json
+          if-no-files-found: error
+
       - name: Keep local publication measurements
         if: always() && github.event_name == 'schedule' && (steps.knowledge.outcome == 'success' || steps.knowledge.outcome == 'failure')
         uses: actions/upload-artifact@v7
@@ -208,6 +224,25 @@ jobs:
         run: |
           mkdir -p tools/results
           pnpm --filter personal-agent eval:retrieval > tools/results/agent-hybrid.txt
+
+      - name: Calibrate Agent judge on synthetic fixtures
+        id: judge
+        if: github.event_name == 'schedule' && vars.RUN_AGENT_JUDGE == 'true' && vars.AGENT_JUDGE_PROVIDER != ''
+        continue-on-error: true
+        timeout-minutes: 6
+        env:
+          AGENT_JUDGE_PROVIDER: ${{ vars.AGENT_JUDGE_PROVIDER }}
+          OPENAI_API_KEY: ${{ secrets.AGENT_JUDGE_API_KEY }}
+        run: pnpm --filter personal-agent eval:judge
+
+      - name: Upload Agent judge calibration
+        if: always() && (steps.judge.outcome == 'success' || steps.judge.outcome == 'failure')
+        uses: actions/upload-artifact@v7
+        with:
+          name: agent-judge-calibration
+          path: apps/tools/results/agent-judge.json
+          if-no-files-found: warn
+          overwrite: true
 
       - name: Verify Pi fixture deadlines and recovery
         if: github.event_name == 'schedule'
@@ -312,14 +347,8 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
 
-      # The cache contains browser binaries. Each runner still needs system libraries.
-      - name: Install Playwright system libraries
-        if: steps.playwright-cache.outputs.cache-hit == 'true'
-        run: pnpm exec playwright install-deps chromium
-
       - name: Install Playwright browser and system libraries
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install --with-deps chromium webkit
 
       - name: Run browser smoke tests
         run: pnpm exec playwright test
@@ -333,10 +362,53 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  visual:
+    name: Visual checks (${{ matrix.app }})
+    needs: changes
+    if: contains(needs.changes.outputs.browser_apps, 'portfolio') || contains(needs.changes.outputs.browser_apps, 'agent') || contains(needs.changes.outputs.browser_apps, 'docs')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [portfolio, agent, docs]
+    defaults:
+      run:
+        working-directory: apps/${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.32.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: apps/.node-version
+          cache: pnpm
+          cache-dependency-path: apps/pnpm-lock.yaml
+      - if: matrix.app == 'agent'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
+      - run: docker build -f tools/visual.Dockerfile -t workspace-visual .
+        working-directory: apps
+      - name: Compare visual snapshots
+        run: |
+          projects=(--project chromium)
+          if [[ '${{ matrix.app }}' == docs ]]; then projects+=(--project mobile-chromium); fi
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e CI=1 -e VISUAL=1 \
+            -v "$GITHUB_WORKSPACE:/workspace" -w "/workspace/apps/${{ matrix.app }}" \
+            workspace-visual pnpm exec playwright test visual.spec.ts "${projects[@]}"
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: visual-results-${{ matrix.app }}-${{ github.run_attempt }}
+          path: apps/${{ matrix.app }}/test-results/
+          if-no-files-found: ignore
+
   validate:
     # Keep the required check name and require every selected job before deployment.
     name: Validate apps
-    needs: [changes, workspace, browser]
+    needs: [changes, workspace, browser, visual]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 2
@@ -348,6 +420,7 @@ jobs:
           WORKSPACE_RESULT: ${{ needs.workspace.result }}
           BROWSER_APPS: ${{ needs.changes.outputs.browser_apps }}
           BROWSER_RESULT: ${{ needs.browser.result }}
+          VISUAL_RESULT: ${{ needs.visual.result }}
         run: |
           if [[ "$CHANGES_RESULT" != success ]]; then
             echo "::error::App change detection finished with $CHANGES_RESULT"
@@ -359,6 +432,12 @@ jobs:
           if [[ "$BROWSER_APPS" == '[]' ]]; then expected_browser=skipped; fi
           if [[ "$WORKSPACE_RESULT" != "$expected_workspace" || "$BROWSER_RESULT" != "$expected_browser" ]]; then
             echo "::error::Workspace checks: $WORKSPACE_RESULT (expected $expected_workspace). Browser tests: $BROWSER_RESULT (expected $expected_browser)."
+            exit 1
+          fi
+          expected_visual=skipped
+          if [[ "$BROWSER_APPS" == *'"portfolio"'* || "$BROWSER_APPS" == *'"agent"'* || "$BROWSER_APPS" == *'"docs"'* ]]; then expected_visual=success; fi
+          if [[ "$VISUAL_RESULT" != "$expected_visual" ]]; then
+            echo "::error::Visual checks: $VISUAL_RESULT (expected $expected_visual)."
             exit 1
           fi
 

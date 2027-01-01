@@ -13,8 +13,9 @@ export default defineConfig({
     trace: "on-first-retry",
   },
   projects: [
-    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
-    { name: "mobile-chromium", use: { ...devices["Pixel 5"] } },
+    { name: "chromium", use: { ...devices["Desktop Chrome"] }, testIgnore: /webkit\.spec\.ts/ },
+    { name: "mobile-chromium", use: { ...devices["Pixel 5"] }, testIgnore: /webkit\.spec\.ts/ },
+    { name: "webkit", use: { ...devices["iPhone 13"] }, testMatch: /webkit\.spec\.ts/ },
   ],
   webServer: {
     command: "pnpm exec vite preview --host 127.0.0.1 --port 3100 --strictPort",

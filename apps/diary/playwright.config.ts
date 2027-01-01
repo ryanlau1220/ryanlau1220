@@ -15,12 +15,17 @@ export default defineConfig({
     trace: "on-first-retry",
   },
   projects: [
-    { name: "chromium", use: { ...devices["Desktop Chrome"] }, testIgnore: /csrf-last\.spec\.ts/ },
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"] },
+      testIgnore: /(?:csrf-last|webkit)\.spec\.ts/,
+    },
     {
       name: "mobile-chromium",
       use: { ...devices["Pixel 5"] },
-      testIgnore: /csrf-last\.spec\.ts/,
+      testIgnore: /(?:csrf-last|webkit)\.spec\.ts/,
     },
+    { name: "webkit", use: { ...devices["iPhone 13"] }, testMatch: /webkit\.spec\.ts/ },
     {
       // Runs only after both projects above have finished (see tests/csrf-last.spec.ts for why).
       name: "csrf-last",

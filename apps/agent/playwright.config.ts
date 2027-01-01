@@ -10,8 +10,9 @@ export default defineConfig({
   reporter: process.env.CI ? "github" : "list",
   use: { baseURL: "http://127.0.0.1:3102", trace: "on-first-retry" },
   projects: [
-    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
-    { name: "mobile-chromium", use: { ...devices["Pixel 5"] } },
+    { name: "chromium", use: { ...devices["Desktop Chrome"] }, testIgnore: /webkit\.spec\.ts/ },
+    { name: "mobile-chromium", use: { ...devices["Pixel 5"] }, testIgnore: /webkit\.spec\.ts/ },
+    { name: "webkit", use: { ...devices["iPhone 13"] }, testMatch: /webkit\.spec\.ts/ },
   ],
   webServer: {
     command: "node tests/serve.mjs",
