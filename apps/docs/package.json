@@ -20,7 +20,7 @@
     "astro": "^7.5.2",
     "cookie": "^2.0.2",
     "echarts": "^6.0.0",
-    "mermaid": "12.4.1"
+    "mermaid": "13.0.0"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
