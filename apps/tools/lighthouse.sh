@@ -45,3 +45,4 @@ if ! pnpm dlx @lhci/cli@0.18.0 collect --config="$config" "$@"; then
   exit 1
 fi
 pnpm dlx @lhci/cli@0.18.0 upload --config="$config" --outputDir="$output"
+pnpm dlx @lhci/cli@0.18.0 assert --config="$config"
