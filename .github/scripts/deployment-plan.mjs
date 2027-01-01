@@ -32,6 +32,9 @@ function decide() {
     "apps/.node-version",
   ];
   if (files.some((file) => external.includes(file))) return [true, "Deployment tooling changed"];
+  if (["diary", "portfolio"].includes(app) && files.includes("apps/tools/migrate-db.mjs")) {
+    return [true, "Database migration tooling changed"];
+  }
 
   if (app === "agent" && files.some((file) => [
     "apps/WORKSPACE.md",

@@ -84,6 +84,17 @@ snapshots:
     assert.match(plan("diary", dependencyMerge), /^deploy=false\b/);
     assert.match(plan("docs", owner), /^deploy=false\b/);
     assert.match(plan("docs", owner, true), /^deploy=true\b/);
+
+    await createFile("apps/tools/migrate-db.mjs", "// migration tool\n");
+    git("add", "apps/tools/migrate-db.mjs");
+    git("commit", "-qm", "update database migration tool");
+    const toolChange = git("rev-parse", "HEAD");
+    for (const app of Object.keys(apps)) {
+      const result = execFileSync(process.execPath, [
+        "../.github/scripts/deployment-plan.mjs", app, owner, toolChange,
+      ], { cwd: join(fixture, "apps"), encoding: "utf8" });
+      assert.match(result, new RegExp(`^deploy=${app === "diary" || app === "portfolio"}\\b`));
+    }
   } finally {
     await rm(fixture, { recursive: true, force: true });
   }
