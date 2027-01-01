@@ -7,21 +7,19 @@ The Guestbook is intentionally disabled until its Cloudflare resources and secre
 From `apps/portfolio`:
 
 ```sh
-pnpm exec wrangler d1 create portfolio-visitor-log
+pnpm exec cf d1 create --name portfolio-visitor-log
 ```
 
-Set the returned ID on the `VISITOR_LOG_DB` binding in [wrangler.jsonc](wrangler.jsonc). Apply local migrations with `pnpm exec wrangler d1 migrations apply VISITOR_LOG_DB --local`. Production deployment applies remote migrations.
+Set the returned ID on the `VISITOR_LOG_DB` binding in [cloudflare.config.ts](cloudflare.config.ts). Apply local migrations with `pnpm exec cf d1 migrations apply <DATABASE_ID> --local --persist-to .wrangler/state --dir migrations`. Production deployment applies remote migrations.
 
 ## 2. Configure Turnstile
 
-In the Cloudflare dashboard, configure the widget with the production hostnames in `VISITOR_LOG_HOSTNAME`. Set the public widget key in [wrangler.jsonc](wrangler.jsonc).
+In the Cloudflare dashboard, configure the widget with the production hostnames in `VISITOR_LOG_HOSTNAME`. Set the public widget key in [cloudflare.config.ts](cloudflare.config.ts).
 
 Set the private Turnstile key and a new random rate-limit salt as Worker secrets. You can generate the secret using `openssl rand -hex 32` in the terminal:
 
-```sh
-pnpm exec wrangler secret put TURNSTILE_SECRET_KEY
-pnpm exec wrangler secret put VISITOR_LOG_RATE_LIMIT_SALT
-```
+Add `TURNSTILE_SECRET_KEY` and `VISITOR_LOG_RATE_LIMIT_SALT` as secrets on the Portfolio Worker
+in the Cloudflare dashboard.
 
 The first deploy creates the Guestbook Durable Object. Live updates require no separate credentials.
 
@@ -35,19 +33,18 @@ The first deploy creates the Guestbook Durable Object. Live updates require no s
 - Maximum two posts per ten minutes and six posts per visitor per day.
 - Duplicate-comment prevention for one day.
 
-Direct publishing still needs occasional owner attention. If a comment must be removed before an owner-only moderation view is added, delete it directly from `visitor_log_entries` with the Cloudflare D1 dashboard or Wrangler.
+Direct publishing still needs occasional owner attention. If a comment must be removed before an owner-only moderation view is added, delete it directly from `visitor_log_entries` with the Cloudflare D1 dashboard or `cf`.
 
 ## Site URLs
 
-`SITE_URL`, `DIARY_URL`, `AGENT_URL`, `DOCS_URL` and `CF_ANALYTICS_TOKEN` are public values under
-`vars` in `wrangler.jsonc`. Copy the URL values from `.env.example` into `.env` so canonical links,
+`SITE_URL`, `DIARY_URL`, `AGENT_URL`, `DOCS_URL` and `CF_ANALYTICS_TOKEN` are public values in `cloudflare.config.ts`. Copy the URL values from `.env.example` into `.env` so canonical links,
 the sitemap, robots.txt and the footer use `localhost` during `pnpm dev`. Set `DIARY_URL`,
 `AGENT_URL` or `DOCS_URL` to an empty string to hide its corresponding footer link. The analytics
 beacon only loads outside development.
 
 ## Contact form and email routing
 
-The contact form posts to the Portfolio Worker. It uses the same Turnstile widget as the guestbook with its own `portfolio-contact` action, and sends plain-text email through the `CONTACT_EMAIL` binding. The recipient is the verified inbox in Wrangler configuration. The submitted email address appears in the message body and its reply-to header.
+The contact form posts to the Portfolio Worker. It uses the same Turnstile widget as the guestbook with its own `portfolio-contact` action, and sends plain-text email through the `CONTACT_EMAIL` binding. The recipient is the verified inbox in Cloudflare configuration. The submitted email address appears in the message body and its reply-to header.
 
 - Enable Email Sending on `notifications.ryanlau1220.dev` and verify the destination inbox in Cloudflare Email Service.
 - Enable Email Routing for `ryanlau1220.dev` and create a literal rule forwarding `contact@ryanlau1220.dev` to the same verified inbox. Confirm the required MX records are present in Cloudflare DNS.

@@ -15,7 +15,7 @@ The Docs dev server and build both generate `public/openapi.json` from `apps/pac
 
 ## Manual deployment
 
-From `apps/docs`, use the deployment script with a Wrangler login for the production account:
+From `apps/docs`, use the deployment script with a `cf` login for the production account:
 
 ```sh
 ./deploy.sh --dry-run
@@ -30,7 +30,7 @@ Use `--verify` to recheck the live site after DNS propagation.
 For a new Cloudflare account, create the private benchmark bucket from `apps/`:
 
 ```sh
-pnpm --filter diary-app exec wrangler r2 bucket create docs-benchmarks --config ../docs/wrangler.jsonc
+pnpm --filter docs-worker exec cf r2 buckets create --name docs-benchmarks
 ```
 
 Set the GitHub repository variable `BENCHMARK_PUBLICATION_ENABLED` to `true` when ready to publish. The repository's `CLOUDFLARE_API_TOKEN` needs R2 write access. The workflow retains full run records in the private bucket and publishes sanitized summaries from a separate prefix. Docs can serve new results without a redeploy.

@@ -16,7 +16,7 @@ questions, and the Worker rejects citations to sources it did not retrieve. Conv
 The index dimensions must match the embedding model, `@cf/baai/bge-m3`. To recreate it:
 
 ```sh
-pnpm exec wrangler vectorize create agent-knowledge --dimensions=1024 --metric=cosine
+pnpm exec cf vectorize create --name agent-knowledge --index-config-dimensions 1024 --index-config-metric cosine
 ```
 
 ## Agent interfaces
@@ -40,7 +40,7 @@ pnpm dev                         # http://localhost:3002
 Gateway so testing does not use its hourly limit; set `AI_GATEWAY_ID=my-agent` to test it.
 
 Workers AI and Vectorize have no local simulation, so `pnpm dev` uses the real services through
-your Wrangler login and counts against the account's daily Workers AI allowance. If the index is
+your Cloudflare credentials and counts against the account's daily Workers AI allowance. If the index is
 missing or unreachable, the Worker searches the same sources in memory instead. Reading the
 resume needs `pdftotext` (Poppler).
 
@@ -57,12 +57,10 @@ pnpm index             # embed changed sources, delete removed ones, then verify
 
 ## Production
 
-The Turnstile site key is public, under `vars` in `wrangler.jsonc`. Set the secret key as a
+The Turnstile site key is public, in `cloudflare.config.ts`. Set the secret key as a
 Worker secret:
 
-```sh
-pnpm exec wrangler secret put TURNSTILE_SECRET_KEY
-```
+Add `TURNSTILE_SECRET_KEY` as a secret on the Agent Worker in the Cloudflare dashboard.
 
 Without it, the chat refuses questions. The [release action](../../.github/actions/deploy-worker/action.yml) syncs the index before marking Agent deployed. The token needs **Vectorize Edit** and **Workers AI Read** and **Edit** for synchronization. For a manual deploy, run `./deploy.sh`.
 

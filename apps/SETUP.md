@@ -11,6 +11,8 @@ pnpm dev
 pnpm check
 ```
 
+Cloudflare commands use the workspace `cf` dependency. For remote work, run `pnpm --filter diary-app exec cf auth login` or set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The Agent indexing and evaluation proxies and the Diary photo evaluation still use Wrangler APIs; a shared API token works for both CLIs, while their interactive logins are separate. Diary seeding also uses Wrangler for R2 upload cache metadata, which `cf r2 objects put` does not expose.
+
 See the individual setup guides for [Portfolio](portfolio/SETUP.md), [Diary](diary/SETUP.md), [Agent](agent/SETUP.md), and [Documentation](docs/SETUP.md).
 
 ## Dependency updates

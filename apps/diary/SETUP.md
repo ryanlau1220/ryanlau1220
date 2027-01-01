@@ -42,15 +42,10 @@ created.
 For production, create a second OAuth app with `https://diary.ryanlau1220.dev` and callback
 `https://diary.ryanlau1220.dev/api/auth/callback/github`, then set the Worker secrets:
 
-```sh
-pnpm exec wrangler secret put BETTER_AUTH_SECRET
-pnpm exec wrangler secret put GITHUB_CLIENT_ID
-pnpm exec wrangler secret put GITHUB_CLIENT_SECRET
-pnpm exec wrangler secret put OWNER_GITHUB_ID
-```
+In the Cloudflare dashboard, add `BETTER_AUTH_SECRET`, `GITHUB_CLIENT_ID`,
+`GITHUB_CLIENT_SECRET`, and `OWNER_GITHUB_ID` as secrets on the Diary Worker.
 
-`SITE_URL`, `BETTER_AUTH_URL` and `CF_ANALYTICS_TOKEN` are public values under `vars` in
-`wrangler.jsonc`. Local `.env` overrides the two URLs during `pnpm dev`. The analytics
+`SITE_URL`, `BETTER_AUTH_URL` and `CF_ANALYTICS_TOKEN` are public values in `cloudflare.config.ts`. Local `.env` overrides the two URLs during `pnpm dev`. The analytics
 beacon is never loaded by `pnpm dev`, so the token needs no local value.
 
 ## Schema changes
@@ -68,14 +63,14 @@ Save an entry and a photo first. In the entry editor, open **Review photo notes*
 
 The image or reviewed notes can be edited or re-opened after a failed extraction.
 
-To run extraction against Workers AI from local development, start Diary with `DIARY_REMOTE_AI=1 pnpm dev` and a Wrangler session that can access Workers AI. The default local setup can save and review notes without a remote inference connection.
+To run extraction against Workers AI from local development, start Diary with `DIARY_REMOTE_AI=1 pnpm dev` and a `cf` session that can access Workers AI. The default local setup can save and review notes without a remote inference connection.
 
 ## Semantic indexing
 
 The production Diary index is `diary-knowledge`. If setting up a new account, create it from `apps/diary` before deploying:
 
 ```sh
-pnpm exec wrangler vectorize create diary-knowledge --dimensions 1024 --metric cosine
+pnpm exec cf vectorize create --name diary-knowledge --index-config-dimensions 1024 --index-config-metric cosine
 ```
 
 Diary uses this index for Agent-approved revisions. Agent's static corpus uses its own `agent-knowledge` index. Local Diary development leaves Vectorize off by default. Set `DIARY_DEV_VECTOR_INDEX` to the name of a separate test index when you want to test semantic search.
