@@ -14,6 +14,9 @@ test("serves the home page with the expected security headers", async ({ page })
   expect(response?.headers()["x-content-type-options"]).toBe("nosniff");
   expect(response?.headers()["referrer-policy"]).toBe("strict-origin-when-cross-origin");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Ryan Lau Jun Hong");
+  await expect(page.locator("footer")).toContainText(
+    `© Ryan Lau Jun Hong · ${new Date().getUTCFullYear()}`,
+  );
 });
 
 test("hero name stays on one line without clipping at phone widths", async ({ page }) => {
