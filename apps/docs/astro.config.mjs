@@ -7,6 +7,7 @@ export default defineConfig({
     starlight({
       title: "Ryan's Documentation",
       favicon: "/favicon.svg",
+      components: { Head: "./src/components/Head.astro" },
       sidebar: [
         { label: "Architecture", items: [{ autogenerate: { directory: "architecture" } }] },
         { label: "API", items: [{ autogenerate: { directory: "api" } }] },

@@ -1,0 +1,15 @@
+---
+// biome-ignore lint/correctness/noUnusedImports: Astro uses this component in the template.
+import Head from "@astrojs/starlight/components/Head.astro";
+---
+<Head />
+<script>
+  const button = document.querySelector<HTMLButtonElement>("site-search button[data-open-modal]");
+  const shortcut = button?.querySelector<HTMLElement>("kbd");
+  if (button && shortcut) {
+    const keys = shortcut.querySelectorAll("kbd");
+    if (keys.length === 2) keys[1].before(" ");
+    shortcut.before(" ");
+    button.setAttribute("aria-label", button.textContent?.trim() || "Search");
+  }
+</script>
