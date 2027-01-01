@@ -29,7 +29,7 @@ describe("chat response stream", () => {
     const encoder = new TextEncoder();
     const chunks = [
       'event: status\r\ndata: {"id":"r","type":"retrieval",',
-      '"label":"Retrieved","status":"completed"}\r\n\r\n' + result,
+      `"label":"Retrieved","status":"completed"}\r\n\r\n${result}`,
     ];
     const stream = new ReadableStream({
       start(controller) {
