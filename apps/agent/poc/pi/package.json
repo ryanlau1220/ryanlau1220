@@ -9,10 +9,10 @@
     "poc:dev": "cf dev -- --ip 127.0.0.1 --port 3302"
   },
   "dependencies": {
-    "@earendil-works/pi-agent-core": "1.10.0",
-    "@earendil-works/pi-ai": "1.10.0",
-    "@earendil-works/pi-schema": "1.10.0",
-    "agents": "0.37.1"
+    "@earendil-works/pi-agent-core": "1.11.0",
+    "@earendil-works/pi-ai": "1.11.0",
+    "@earendil-works/pi-schema": "1.11.0",
+    "agents": "0.38.1"
   },
   "devDependencies": {
     "@cloudflare/test-server": "^0.3.2",

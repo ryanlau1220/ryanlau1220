@@ -12,12 +12,12 @@
   },
   "dependencies": {
     "@astrojs/markdown-remark": "^7.3.0",
-    "@astrojs/starlight": "^0.43.0",
+    "@astrojs/starlight": "^0.43.4",
     "@orpc/server": "1.17.4",
     "@scalar/api-reference": "1.89.0",
     "@workspace/api": "workspace:*",
     "@workspace/benchmarks": "workspace:*",
-    "astro": "^7.5.2",
+    "astro": "^7.5.3",
     "cookie": "^2.0.2",
     "echarts": "^6.0.0",
     "mermaid": "12.4.1"
