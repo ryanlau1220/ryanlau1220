@@ -1,32 +1,15 @@
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { createTestServer } from "@cloudflare/test-server";
+import { bindings } from "cf/config";
 import * as fc from "fast-check";
-import { createTestHarness } from "wrangler";
 import { parseDocument } from "yaml";
+import diaryConfig from "../cloudflare.config.ts";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-
-async function localWorker(relativeConfig) {
-  const path = resolve(root, relativeConfig);
-  const config = JSON.parse(await readFile(path, "utf8"));
-  return {
-    config: {
-      name: config.name,
-      main: resolve(dirname(path), config.main),
-      compatibility_date: config.compatibility_date,
-      compatibility_flags: config.compatibility_flags,
-      rules: config.rules,
-      assets: { ...config.assets, directory: resolve(dirname(path), config.assets.directory) },
-      d1_databases: config.d1_databases,
-      r2_buckets: config.r2_buckets,
-      services: config.services,
-      vars: config.vars,
-    },
-  };
-}
 
 async function migrate(db) {
   const directory = resolve(root, "diary/migrations");
@@ -366,42 +349,61 @@ async function measurePublication({ diary, portfolio, agent, db }) {
 }
 
 test("the built Workers enforce independent publication flags and immediate revocation", async () => {
-  const [diaryWorker, portfolioWorker, agentWorker] = await Promise.all([
-    localWorker("diary/dist/server/wrangler.json"),
-    localWorker("portfolio/dist/server/wrangler.json"),
-    localWorker("agent/dist/agent/wrangler.json"),
-  ]);
-  const fixture = {
-    config: {
-      name: "knowledge-fixture",
-      main: resolve(root, "diary/tests/knowledge-provider.fixture.mjs"),
-      compatibility_date: "2025-09-02",
-      d1_databases: diaryWorker.config.d1_databases.map((binding) => ({
-        ...binding,
-        binding: "DB",
-      })),
-      services: [{ binding: "SEARCH", service: "diary", entrypoint: "AgentKnowledge" }],
-    },
-  };
-  portfolioWorker.config.vars.DIARY_URL = "https://diary-preview.example";
-  diaryWorker.config.services = [
-    { binding: "AI", service: "knowledge-fixture", entrypoint: "EmbeddingFixture" },
-    { binding: "DIARY_VECTOR", service: "knowledge-fixture", entrypoint: "VectorFixture" },
-  ];
-  const mcp = JSON.parse(await readFile(resolve(root, "mcp/wrangler.jsonc"), "utf8"));
-  const server = createTestHarness({
+  const fixtureCode = await readFile(
+    resolve(root, "diary/tests/knowledge-provider.fixture.mjs"),
+    "utf8",
+  );
+  const server = createTestServer({
+    remoteBindings: false,
     workers: [
-      diaryWorker,
-      portfolioWorker,
-      agentWorker,
-      fixture,
       {
-        config: {
-          name: mcp.name,
-          compatibility_date: mcp.compatibility_date,
-          compatibility_flags: mcp.compatibility_flags,
-          services: mcp.services,
-          main: resolve(root, "mcp/dist/worker.js"),
+        projectDir: resolve(root, "diary"),
+        envOverrides: {
+          BETTER_AUTH_SECRET: bindings.text("fixture-secret-at-least-32-characters"),
+          GITHUB_CLIENT_ID: bindings.text("fixture"),
+          GITHUB_CLIENT_SECRET: bindings.text("fixture"),
+          OWNER_GITHUB_ID: bindings.text("fixture"),
+          AI: bindings.worker({ worker: "knowledge-fixture", exportName: "EmbeddingFixture" }),
+          DIARY_VECTOR: bindings.worker({
+            worker: "knowledge-fixture",
+            exportName: "VectorFixture",
+          }),
+        },
+      },
+      {
+        projectDir: resolve(root, "portfolio"),
+        envOverrides: {
+          DIARY_URL: bindings.text("https://diary-preview.example"),
+          TURNSTILE_SECRET_KEY: bindings.text(""),
+          VISITOR_LOG_RATE_LIMIT_SALT: bindings.text(""),
+        },
+      },
+      {
+        projectDir: resolve(root, "agent"),
+        envOverrides: {
+          TURNSTILE_SECRET_KEY: bindings.text("fixture"),
+          AI: bindings.worker({ worker: "knowledge-fixture", exportName: "EmbeddingFixture" }),
+          VECTOR_INDEX: bindings.worker({
+            worker: "knowledge-fixture",
+            exportName: "VectorFixture",
+          }),
+        },
+      },
+      { projectDir: resolve(root, "mcp") },
+      {
+        miniflareConfig: {
+          name: "knowledge-fixture",
+          compatibilityDate: "2025-09-02",
+          env: {
+            DB: { type: "d1", id: diaryConfig.worker.env.DIARY_DB.id },
+            SEARCH: { type: "worker", worker: "diary", exportName: "AgentKnowledge" },
+          },
+          manifest: {
+            mainModule: "index.js",
+            modules: {
+              "index.js": { type: "esm", contents: fixtureCode },
+            },
+          },
         },
       },
     ],
@@ -412,7 +414,7 @@ test("the built Workers enforce independent publication flags and immediate revo
     const diary = server.getWorker("diary");
     const portfolio = server.getWorker("portfolio");
     const agent = server.getWorker("agent");
-    const knowledgeMcp = server.getWorker(mcp.name);
+    const knowledgeMcp = server.getWorker("mcp");
     const mcpRequest = (method, params, headers = {}) =>
       knowledgeMcp.fetch("/mcp", {
         method: "POST",

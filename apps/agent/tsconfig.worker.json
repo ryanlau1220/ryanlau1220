@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2022"], "types": ["node", "vite/client"] },
+  "include": ["src/worker.ts", ".cloudflare/types/index.d.ts"]
+}

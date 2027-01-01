@@ -6,7 +6,7 @@ import { OWNER_TOKEN, sessionCookieValue } from "./helpers/session";
 // It is a framework default, not code we wrote, so this guards against an upgrade ever changing it.
 //
 // This file runs in its own project, after every other test (see playwright.config.ts). On the
-// local `wrangler dev` server the request that follows a cross-site rejection can stall; that was
+// local Worker server the request that follows a cross-site rejection can stall; that was
 // not seen on the live site (0 of 40), but it would break whichever test happened to go next.
 test("a cross-site write is rejected even with the owner's valid session", async ({ request }) => {
   const response = await request.post(`/_serverFn/${"ab".repeat(32)}`, {

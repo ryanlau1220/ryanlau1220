@@ -128,7 +128,7 @@ function getVisitorHash(request: Request, salt: string) {
 }
 
 async function assertRateLimit(
-  database: GuestbookD1Database,
+  database: NonNullable<typeof env.VISITOR_LOG_DB>,
   visitorHash: string,
   message: string,
   now: number,

@@ -10,7 +10,7 @@ echo "🏗️ Building production client & server assets..."
 pnpm run build
 
 echo "🗃️ Applying pending D1 migrations..."
-pnpm exec wrangler d1 migrations apply DIARY_DB --remote
+node ../tools/migrate-db.mjs DIARY_DB --remote
 
 echo "🚀 Deploying to Cloudflare Workers..."
-pnpm exec wrangler deploy
+pnpm exec cf deploy --prebuilt --no-provision

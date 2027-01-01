@@ -34,7 +34,11 @@ export class GuestbookRoom extends DurableObject {
 }
 
 export function guestbookRoom() {
-  return env.GUESTBOOK_ROOM?.getByName("public-visitor-log");
+  return (
+    env.GUESTBOOK_ROOM as
+      | import("@cloudflare/workers-types").DurableObjectNamespace<GuestbookRoom>
+      | undefined
+  )?.getByName("public-visitor-log");
 }
 
 export async function handleGuestbookSocket(

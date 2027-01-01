@@ -14,16 +14,15 @@ cleanup() {
 trap cleanup EXIT
 
 serve() {
-  local name=$1 config=$2 port=$3
-  shift 3
+  local name=$1 port=$2
   (
-    exec setsid pnpm --dir diary exec wrangler dev --config "$PWD/$config" --local --ip 127.0.0.1 \
-      --port "$port" --inspector-port 0 --persist-to "$lab_dir/$name" --log-level warn "$@"
+    cd diary
+    exec setsid node tests/serve.mjs "$name" "$port"
   ) >"$lab_dir/$name.log" 2>&1 &
   local pid=$!
   servers+=("$pid")
 
-  for ((attempt=0; attempt<30; attempt++)); do
+  for ((attempt=0; attempt<90; attempt++)); do
     if ! kill -0 "$pid" 2>/dev/null; then break; fi
     if curl -fs --max-time 1 "http://127.0.0.1:$port/" -o /dev/null; then return; fi
     sleep 1
@@ -32,11 +31,9 @@ serve() {
   return 1
 }
 
-serve portfolio portfolio/dist/server/wrangler.json 3310
-serve docs docs/wrangler.jsonc 3313
-# The public Diary home reads D1, so use a fresh local database with representative fixture data.
-(cd diary && node tests/seed-local.mjs "$lab_dir/diary")
-serve diary diary/dist/server/wrangler.json 3311 --var DIARY_ALLOW_PROVIDER_CALLS:false
+serve portfolio 3310
+serve docs 3313
+serve diary 3311
 
 export CHROME_PATH="${CHROME_PATH:-$(pnpm --filter portfolio-app exec node -p "require('@playwright/test').chromium.executablePath()")}"
 cd "$lab_dir"

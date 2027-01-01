@@ -1,25 +1,10 @@
 #!/usr/bin/env node
-// Seeds the local (Miniflare) D1 database and R2 bucket with a fixed test entry and a small
-// committed image. Runs as the first half of the Playwright webServer command, before
-// `wrangler dev` starts, so the two wrangler processes never initialize the same fresh local
-// state at once (that race deadlocks on the SQLite lock). Independent of scripts/seed.mjs,
-// which needs ImageMagick and real photos and so cannot run on a clean CI runner.
-import { execFileSync } from "node:child_process";
+// Populate the isolated test Worker's D1 database and R2 bucket with synthetic fixtures.
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 
-const root = fileURLToPath(new URL("..", import.meta.url));
-const persistTo = process.argv[2] ?? ".wrangler/playwright";
 const ENTRY_ID = "7a3c9e10-4b2d-4f6e-8a51-0c9d2e7b2026";
 const PHOTO_ID = "c41f8b72-9e3a-4d15-b6a0-2e8f7d1c2026";
 const OBJECT_KEY = `entries/${ENTRY_ID}/${PHOTO_ID}.jpg`;
-
-function wrangler(args) {
-  execFileSync("pnpm", ["exec", "wrangler", ...args, "--persist-to", persistTo], {
-    cwd: root,
-    stdio: "inherit",
-  });
-}
 
 const sql = (value) => `'${value.replace(/'/g, "''")}'`;
 const now = Date.now();
@@ -69,16 +54,15 @@ const seedSql = [
    ), ${now} FROM entries WHERE id = ${sql(ENTRY_ID)};`,
 ].join("\n");
 
-wrangler(["d1", "migrations", "apply", "DIARY_DB", "--local"]);
-wrangler(["d1", "execute", "DIARY_DB", "--local", "-y", "--command", seedSql]);
-wrangler([
-  "r2",
-  "object",
-  "put",
-  `diary-photos/${OBJECT_KEY}`,
-  "--file",
-  "tests/fixtures/sample.jpg",
-  "--content-type",
-  "image/jpeg",
-  "--local",
-]);
+export async function seed(worker) {
+  await worker.applyD1Migrations("DIARY_DB", { dir: "migrations" });
+  const { DIARY_DB, PHOTOS } = await worker.getEnv();
+  const statements = seedSql
+    .split(";")
+    .map((sql) => sql.trim())
+    .filter(Boolean);
+  await DIARY_DB.batch(statements.map((sql) => DIARY_DB.prepare(sql)));
+  await PHOTOS.put(OBJECT_KEY, readFileSync(new URL("fixtures/sample.jpg", import.meta.url)), {
+    httpMetadata: { contentType: "image/jpeg" },
+  });
+}

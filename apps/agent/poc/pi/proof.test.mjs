@@ -1,35 +1,38 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-import { fileURLToPath } from "node:url";
-import { createTestHarness } from "wrangler";
+import { createTestServer } from "@cloudflare/test-server";
+import { bindings } from "cf/config";
 
 test("Pi and native runs expose validated results, deadlines and cancellation in workerd", async () => {
-  const server = createTestHarness({
+  const fixture = await readFile(new URL("./proof-provider.fixture.mjs", import.meta.url), "utf8");
+  const server = createTestServer({
+    remoteBindings: false,
     workers: [
       {
-        config: {
-          name: "pi-proof",
-          main: fileURLToPath(new URL("./dist/worker.js", import.meta.url)),
-          compatibility_date: "2025-09-02",
-          compatibility_flags: ["nodejs_compat", "enable_request_signal", "enable_abortsignal_rpc"],
-          vars: { POC_TIMEOUT_MS: "1500" },
-          services: [{ binding: "AI", service: "proof-fixture", entrypoint: "FixtureProvider" }],
+        projectDir: ".",
+        envOverrides: {
+          POC_TIMEOUT_MS: bindings.text("1500"),
+          AI: bindings.worker({ worker: "proof-fixture", exportName: "FixtureProvider" }),
         },
       },
       {
-        config: {
+        miniflareConfig: {
           name: "proof-fixture",
-          main: fileURLToPath(new URL("./proof-provider.fixture.mjs", import.meta.url)),
-          compatibility_date: "2025-09-02",
-          compatibility_flags: ["enable_abortsignal_rpc"],
+          compatibilityDate: "2025-09-02",
+          compatibilityFlags: ["enable_abortsignal_rpc"],
+          manifest: {
+            mainModule: "index.js",
+            modules: { "index.js": { type: "esm", contents: fixture } },
+          },
         },
       },
     ],
   });
   try {
     await server.listen();
-    const proof = server.getWorker("pi-proof");
+    const proof = server.getWorker("agent-pi-poc");
     const provider = server.getWorker("proof-fixture");
     const start = (engine, sample, signal) =>
       proof.fetch(`/poc?engine=${engine}&case=${sample}`, {

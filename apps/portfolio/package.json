@@ -6,33 +6,34 @@
     "#/*": "./src/*"
   },
   "scripts": {
-    "dev": "vite dev --port 3000",
+    "dev": "cf dev --port 3000",
     "generate-routes": "tsr generate",
-    "build": "vite build",
+    "build": "cf build",
     "preview": "vite preview",
     "test": "vitest run --config tests/vitest.config.ts",
     "test:services": "node --test tests/services.integration.mjs",
     "test:e2e": "pnpm run build && playwright test",
-    "typecheck": "tsc --noEmit",
-    "deploy": "npm run build && wrangler deploy"
+    "typecheck": "cf workers types && tsc --noEmit && tsc --noEmit -p tsconfig.worker.json",
+    "deploy": "pnpm run build && cf deploy --prebuilt --no-provision"
   },
   "dependencies": {
+    "@orpc/openapi": "1.17.4",
     "@orpc/server": "1.17.4",
-    "@workspace/api": "workspace:*",
-    "@cloudflare/vite-plugin": "^1.72.3",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-router": "latest",
     "@tanstack/react-start": "latest",
+    "@workspace/api": "workspace:*",
+    "@workspace/knowledge": "workspace:*",
+    "@workspace/portfolio-catalog": "workspace:*",
     "lucide-react": "^1.94.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5",
-    "three": "^0.187.0",
-    "@workspace/knowledge": "workspace:*",
-    "@workspace/portfolio-catalog": "workspace:*",
-    "@orpc/openapi": "1.17.4"
+    "three": "^0.187.0"
   },
   "devDependencies": {
+    "@cloudflare/test-server": "^0.3.2",
+    "@cloudflare/vite-plugin": "^2.2.3",
     "@cloudflare/workers-types": "5.20261217.1",
     "@playwright/test": "^1.66.1",
     "@tanstack/devtools-vite": "latest",
@@ -43,11 +44,11 @@
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "jsdom": "^31.3.0",
+    "cf": "^1.4.0",
     "fast-check": "5.0.1",
+    "jsdom": "^31.3.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.4",
-    "vitest": "^5.1.2",
-    "wrangler": "^4.176.0"
+    "vitest": "^5.1.2"
   }
 }

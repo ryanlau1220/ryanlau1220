@@ -393,8 +393,8 @@ jobs:
           mkdir -p tools/results
           gh run download "$GITHUB_RUN_ID" --name "agent-keyword-retrieval-$RETRIEVAL_ATTEMPT" --dir tools/results
           key=$(node ../.github/scripts/sanitize-retrieval.mjs tools/results/agent-keyword.json tools/results/public.json)
-          pnpm --filter diary-app exec wrangler r2 object put "docs-benchmarks/history/$key" --remote --file ../tools/results/agent-keyword.json --content-type application/json
-          pnpm --filter diary-app exec wrangler r2 object put "docs-benchmarks/public/$key" --remote --file ../tools/results/public.json --content-type application/json
+          pnpm --filter docs-worker exec cf r2 objects put "history/$key" --bucket-name docs-benchmarks --file "$PWD/tools/results/agent-keyword.json" --content-type application/json
+          pnpm --filter docs-worker exec cf r2 objects put "public/$key" --bucket-name docs-benchmarks --file "$PWD/tools/results/public.json" --content-type application/json
 
   deploy:
     name: Release apps

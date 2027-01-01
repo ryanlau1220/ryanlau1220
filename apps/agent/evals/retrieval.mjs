@@ -5,11 +5,13 @@
 //   pnpm eval:retrieval --offline
 //   pnpm eval:retrieval --offline --holdout
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runnerImport } from "vite";
 import { getPlatformProxy } from "wrangler";
+import cloudflare from "../cloudflare.config.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const load = async (path) =>
@@ -24,13 +26,29 @@ const offline = process.argv.includes("--offline");
 const answerable = cases.filter((item) => item.relevantSourceIds.length);
 const unanswerable = cases.filter((item) => !item.relevantSourceIds.length);
 
-const platform = offline
-  ? undefined
-  : await getPlatformProxy({
-      configPath: join(root, "wrangler.jsonc"),
-      persist: false,
-      remoteBindings: true,
-    });
+let directory;
+let platform;
+if (!offline) {
+  directory = await mkdtemp(join(tmpdir(), "agent-retrieval-"));
+  const configPath = join(directory, "wrangler.json");
+  await writeFile(
+    configPath,
+    JSON.stringify({
+      name: "agent-retrieval-eval",
+      compatibility_date: cloudflare.worker.compatibilityDate,
+      ai: { binding: "AI", remote: true },
+      vectorize: [
+        {
+          binding: "VECTOR_INDEX",
+          index_name: cloudflare.worker.env.VECTOR_INDEX.name,
+          remote: true,
+        },
+      ],
+    }),
+  );
+  platform = await getPlatformProxy({ configPath, persist: false, remoteBindings: true });
+}
+
 const env = platform?.env;
 // Each question is embedded once and reused across search paths and thresholds.
 const cache = new Map();
@@ -134,4 +152,5 @@ try {
   else await scoreRemote();
 } finally {
   await platform?.dispose();
+  if (directory) await rm(directory, { recursive: true, force: true });
 }

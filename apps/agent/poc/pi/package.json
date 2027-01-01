@@ -3,10 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "poc:bundle": "wrangler deploy --config wrangler.jsonc --dry-run --outdir dist",
+    "poc:bundle": "cf build",
     "poc:test": "pnpm run poc:bundle && node --test proof.test.mjs",
     "poc:measure": "node measure.mjs",
-    "poc:dev": "wrangler dev --config wrangler.jsonc --port 3302 --ip 127.0.0.1"
+    "poc:dev": "cf dev -- --ip 127.0.0.1 --port 3302"
   },
   "dependencies": {
     "@earendil-works/pi-agent-core": "1.10.0",
@@ -15,6 +15,9 @@
     "agents": "0.37.1"
   },
   "devDependencies": {
+    "@cloudflare/test-server": "^0.3.2",
+    "cf": "^1.4.0",
+    "typescript": "^7.1.2",
     "wrangler": "^4.176.0"
   }
 }

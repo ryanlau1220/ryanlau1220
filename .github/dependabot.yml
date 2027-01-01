@@ -22,6 +22,7 @@ updates:
       cloudflare-toolchain:
         patterns:
           - "@cloudflare/vite-plugin"
+          - "cf"
           - "wrangler"
         update-types:
           - minor
@@ -29,6 +30,7 @@ updates:
       apps-minor-patch:
         exclude-patterns:
           - "@cloudflare/vite-plugin"
+          - "cf"
           - "wrangler"
           - "@playwright/test"
         update-types:

@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, join, resolve } from "node:path";
 
-const root = resolve("dist/client");
+const root = resolve(".cloudflare/output/v1/workers/default/assets");
 const headersFile = await readFile(resolve("public/_headers"), "utf8");
 const csp = headersFile.match(/^\s*Content-Security-Policy:\s*(.+)$/im)?.[1];
 if (!csp) throw new Error("Production Content-Security-Policy is missing");

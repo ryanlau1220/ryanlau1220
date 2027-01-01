@@ -1,48 +1,41 @@
 import assert from "node:assert/strict";
-import { glob, readFile } from "node:fs/promises";
-import { createRequire } from "node:module";
-import { dirname, resolve } from "node:path";
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { unstable_getMiniflareWorkerOptions } from "wrangler";
+import { createTestServer } from "@cloudflare/test-server";
+import { bindings } from "cf/config";
 
-// Use the workerd simulator bundled with the version of Wrangler that built this application.
-const { Miniflare, convertV4MiniflareOptions } = createRequire(import.meta.resolve("wrangler"))(
-  "miniflare",
-);
 const origin = "https://portfolio.test";
 const contactPath = "/api/contact";
 const guestbookPath = "/api/guestbook";
 const livePath = `${guestbookPath}/live`;
 
 test("Cloudflare contact and live guestbook work through the built Portfolio Worker", async () => {
-  const { workerOptions, main } = unstable_getMiniflareWorkerOptions("dist/server/wrangler.json");
-  const modulesRoot = dirname(main);
-  const modules = [{ type: "ESModule", path: main }];
-  for await (const file of glob("assets/**/*.js", { cwd: modulesRoot })) {
-    modules.push({ type: "ESModule", path: resolve(modulesRoot, file) });
-  }
-  delete workerOptions.modulesRules;
-  const runtime = new Miniflare(
-    convertV4MiniflareOptions({
-      ...workerOptions,
-      modules,
-      modulesRoot,
-      serviceBindings: {},
-      bindings: {
-        ...workerOptions.bindings,
-        TURNSTILE_SECRET_KEY: "fixture-secret",
-        VISITOR_LOG_HOSTNAME: "portfolio.test",
-        VISITOR_LOG_RATE_LIMIT_SALT: "fixture-salt",
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const request = new Request(input, init);
+    assert.equal(request.url, "https://challenges.cloudflare.com/turnstile/v0/siteverify");
+    const form = await request.formData();
+    return Response.json({
+      success: true,
+      action: form.get("response"),
+      hostname: "portfolio.test",
+    });
+  };
+  const runtime = createTestServer({
+    workers: [
+      {
+        projectDir: ".",
+        envOverrides: {
+          TURNSTILE_SECRET_KEY: bindings.text("fixture-secret"),
+          VISITOR_LOG_HOSTNAME: bindings.text("portfolio.test"),
+          VISITOR_LOG_RATE_LIMIT_SALT: bindings.text("fixture-salt"),
+        },
       },
-      async outboundService(request) {
-        assert.equal(request.url, "https://challenges.cloudflare.com/turnstile/v0/siteverify");
-        const form = await request.formData();
-        const action = form.get("response");
-        return Response.json({ success: true, action, hostname: "portfolio.test" });
-      },
-    }),
-  );
-  const request = (path, options) => runtime.dispatchFetch(`${origin}${path}`, options);
+    ],
+  });
+  await runtime.listen();
+  const worker = runtime.getWorker("portfolio");
+  const request = (path, options) => worker.fetch(`${origin}${path}`, options);
   const post = (path, data, headers) =>
     request(path, {
       method: "POST",
@@ -51,7 +44,7 @@ test("Cloudflare contact and live guestbook work through the built Portfolio Wor
     });
 
   try {
-    const db = await runtime.getD1Database("VISITOR_LOG_DB");
+    const db = (await worker.getEnv()).VISITOR_LOG_DB;
     const schema = await readFile("migrations/0001_visitor_log.sql", "utf8");
     await db.batch(
       schema
@@ -116,6 +109,7 @@ test("Cloudflare contact and live guestbook work through the built Portfolio Wor
     assert.deepEqual((await (await request(guestbookPath)).json()).entries, [entry]);
     socket.close();
   } finally {
-    await runtime.dispose();
+    globalThis.fetch = originalFetch;
+    await runtime.close();
   }
 });

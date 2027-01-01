@@ -11,8 +11,8 @@ case "${1:-}" in
   *) echo "Usage: $0 [--dry-run|--verify]" >&2; exit 2 ;;
 esac
 
-wrangler() {
-  pnpm --dir .. --filter diary-app exec wrangler "$@" --config ../docs/wrangler.jsonc
+cf_docs() {
+  pnpm --dir worker exec cf "$@"
 }
 
 if [[ "${1:-}" != --verify ]]; then
@@ -20,15 +20,15 @@ if [[ "${1:-}" != --verify ]]; then
   ASTRO_TELEMETRY_DISABLED=1 pnpm run build
 
   if [[ "${1:-}" == --dry-run ]]; then
-    wrangler deploy --dry-run
+    cf_docs deploy --prebuilt --no-provision --dry-run
     exit
   fi
 
   echo "Checking the benchmark bucket..."
-  wrangler r2 bucket info docs-benchmarks
+  cf_docs r2 buckets get docs-benchmarks
 
   echo "Deploying Documentation to Cloudflare Workers..."
-  wrangler deploy
+  cf_docs deploy --prebuilt --no-provision
   echo "If the custom domain is still propagating, rerun with --verify."
 fi
 

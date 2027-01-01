@@ -1,0 +1,9 @@
+{
+  "name": "docs-worker",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "cf": "^1.4.0",
+    "wrangler": "^4.176.0"
+  }
+}

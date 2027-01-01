@@ -16,16 +16,15 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { runnerImport } from "vite";
-import { getPlatformProxy, unstable_readConfig } from "wrangler";
+import { getPlatformProxy } from "wrangler";
+import cloudflare from "../cloudflare.config.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const args = process.argv.slice(2);
 const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const config = unstable_readConfig({ config: join(root, "wrangler.jsonc") });
-const indexName =
-  option("--index") ??
-  config.vectorize.find((binding) => binding.binding === "VECTOR_INDEX")?.index_name;
-if (!indexName) throw new Error("No VECTOR_INDEX binding in wrangler.jsonc; pass --index NAME.");
+const indexName = option("--index") ?? cloudflare.worker.env.VECTOR_INDEX.name;
+if (!indexName)
+  throw new Error("No VECTOR_INDEX binding in cloudflare.config.ts; pass --index NAME.");
 
 const { module: chunking } = await runnerImport(join(root, "src/knowledge/chunks.ts"), {
   configFile: false,
@@ -45,12 +44,13 @@ async function listIds() {
     const { stdout } = await run(
       process.execPath,
       [
-        join(root, "node_modules/wrangler/bin/wrangler.js"),
+        join(root, "node_modules/cf/bin/cf"),
         "vectorize",
-        "list-vectors",
+        "vectors",
+        "list",
+        "--index-name",
         indexName,
-        "--json",
-        "--count",
+        "--result-count",
         "1000",
         ...(cursor ? ["--cursor", cursor] : []),
       ],
@@ -70,7 +70,7 @@ await writeFile(
   configPath,
   JSON.stringify({
     name: "agent-index-sync",
-    compatibility_date: config.compatibility_date,
+    compatibility_date: cloudflare.worker.compatibilityDate,
     ai: { binding: "AI", remote: true },
     vectorize: [{ binding: "INDEX", index_name: indexName, remote: true }],
   }),

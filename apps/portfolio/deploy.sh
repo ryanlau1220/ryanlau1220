@@ -10,7 +10,7 @@ echo "🏗️ Building production client & server assets..."
 pnpm run build
 
 echo "🗃️ Applying pending D1 migrations..."
-pnpm exec wrangler d1 migrations apply VISITOR_LOG_DB --remote
+node ../tools/migrate-db.mjs VISITOR_LOG_DB --remote
 
 echo "🚀 Deploying to Cloudflare Workers..."
-pnpm exec wrangler deploy
+pnpm exec cf deploy --prebuilt --no-provision

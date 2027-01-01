@@ -40,16 +40,16 @@ runs:
         cd "$APP"
         pnpm run build
         case "$APP" in
-          portfolio) pnpm exec wrangler d1 migrations apply VISITOR_LOG_DB --remote ;;
+          portfolio) node ../tools/migrate-db.mjs VISITOR_LOG_DB --remote ;;
           diary)
-            pnpm exec wrangler vectorize get diary-knowledge
-            pnpm exec wrangler d1 migrations apply DIARY_DB --remote
+            pnpm exec cf vectorize get diary-knowledge
+            node ../tools/migrate-db.mjs DIARY_DB --remote
             ;;
         esac
         if [[ "$APP" == "docs" ]]; then
-          pnpm --filter diary-app exec wrangler deploy --config ../docs/wrangler.jsonc --tag "$GITHUB_SHA"
+          pnpm --dir worker exec cf deploy --prebuilt --no-provision --tag "$GITHUB_SHA"
         else
-          pnpm exec wrangler deploy --tag "$GITHUB_SHA"
+          pnpm exec cf deploy --prebuilt --no-provision --tag "$GITHUB_SHA"
         fi
         printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/deployed-$APP.txt"
 

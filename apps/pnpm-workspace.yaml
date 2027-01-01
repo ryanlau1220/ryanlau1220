@@ -4,12 +4,14 @@ packages:
   - "agent"
   - "agent/poc/pi"
   - "docs"
+  - "docs/worker"
   - "mcp"
   - "packages/*"
 
 allowBuilds:
   esbuild: true
   lightningcss: true
+  workerd: true
 
 # Refuse package versions published less than 7 days ago (10080 minutes) when pnpm resolves
 # dependencies. This matches the 7-day cooldown in .github/dependabot.yml. Dependabot applies its

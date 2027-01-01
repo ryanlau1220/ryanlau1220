@@ -10,11 +10,14 @@
  * Re-running is safe: rows are upserted by fixed IDs.
  */
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import cloudflare from "../cloudflare.config.ts";
 
 const target = process.argv.includes("--remote") ? "--remote" : "--local";
+const cfTarget = target === "--local" ? ["--local", "--persist-to", ".wrangler/state"] : [];
+const databaseId = cloudflare.worker.env.DIARY_DB.id;
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const output = join(root, ".seed-output");
 mkdirSync(output, { recursive: true });
@@ -66,14 +69,23 @@ function run(command, args, options = {}) {
 const sql = (value) => `'${String(value).replace(/'/g, "''")}'`;
 
 console.log(`Applying migrations (${target})…`);
-run("pnpm", ["exec", "wrangler", "d1", "migrations", "apply", "DIARY_DB", target], {
-  stdio: "inherit",
-});
+run("node", ["../tools/migrate-db.mjs", "DIARY_DB", target], { stdio: "inherit" });
 
 for (const retired of RETIRED) {
   for (const key of retired.objectKeys) {
     try {
-      run("pnpm", ["exec", "wrangler", "r2", "object", "delete", `diary-photos/${key}`, target]);
+      run("pnpm", [
+        "exec",
+        "cf",
+        "r2",
+        "objects",
+        "delete",
+        key,
+        "--bucket-name",
+        "diary-photos",
+        "--force",
+        ...cfTarget,
+      ]);
     } catch {
       // Already gone.
     }
@@ -134,6 +146,7 @@ for (const [index, photo] of PHOTOS.entries()) {
       "--cache-control",
       "public, max-age=31536000, immutable",
       target,
+      ...(target === "--local" ? ["--persist-to", ".wrangler/state"] : []),
     ],
     { stdio: "inherit" },
   );
@@ -145,10 +158,8 @@ for (const [index, photo] of PHOTOS.entries()) {
   );
 }
 
-const seedFile = join(output, "seed.sql");
-writeFileSync(seedFile, statements.join("\n"));
 console.log(`Writing entry rows (${target})…`);
-run("pnpm", ["exec", "wrangler", "d1", "execute", "DIARY_DB", target, "--file", seedFile, "-y"], {
+run("pnpm", ["exec", "cf", "d1", "raw", databaseId, "--sql", statements.join("\n"), ...cfTarget], {
   stdio: "inherit",
 });
 console.log(`Seeded “${ENTRY.title}” at /${ENTRY.slug}.`);

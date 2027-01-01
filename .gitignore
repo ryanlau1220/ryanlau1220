@@ -12,6 +12,7 @@ dist-ssr
 .nitro
 .tanstack
 .wrangler
+.cloudflare
 .vscode/
 .output
 .vinxi
