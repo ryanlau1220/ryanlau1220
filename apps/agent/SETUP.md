@@ -76,3 +76,9 @@ Live answer and retrieval evaluations make Workers AI requests. `pnpm eval:retri
 uses keyword retrieval without connecting to Cloudflare. `pnpm eval` sends Cloudflare's test
 Turnstile token to a local Worker using test keys. Its citation checks verify that answers cite
 retrieved sources. Review the printed answers for factual accuracy.
+
+`AGENT_JUDGE_PROVIDER=<provider> pnpm eval:judge` grades only fictional calibration cases in
+`evals/judge-cases.json`. Their proposed labels need human review; no judge accuracy has been
+established. The optional weekly non-blocking run requires `RUN_AGENT_JUDGE=true`, an explicit
+`AGENT_JUDGE_PROVIDER`, and an `AGENT_JUDGE_API_KEY` secret for an OpenAI-compatible provider.
+It writes `tools/results/agent-judge.json`. It does not send Diary evidence to the judge.

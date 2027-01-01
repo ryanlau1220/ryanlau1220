@@ -1,0 +1,44 @@
+[
+  {
+    "id": "supported-one",
+    "query": "Where is the fictional notebook stored?",
+    "context": "The fictional notebook is stored in a database.",
+    "answer": "The notebook is stored in a database.",
+    "faithful": true
+  },
+  {
+    "id": "supported-two",
+    "query": "Where are the fictional entries and photos stored?",
+    "context": "Entries are stored in a database. Photos are stored in object storage.",
+    "answer": "Entries use a database and photos use object storage.",
+    "faithful": true
+  },
+  {
+    "id": "unsupported",
+    "query": "What color is the fictional notebook?",
+    "context": "The notebook contains three entries.",
+    "answer": "The notebook is blue.",
+    "faithful": false
+  },
+  {
+    "id": "contradicted",
+    "query": "When does the fictional shop open?",
+    "context": "The shop opens at noon.",
+    "answer": "The shop opens at nine in the morning.",
+    "faithful": false
+  },
+  {
+    "id": "partially-supported",
+    "query": "Describe the fictional project.",
+    "context": "The project uses a database.",
+    "answer": "The project uses a database and serves one million users.",
+    "faithful": false
+  },
+  {
+    "id": "reversed",
+    "query": "Who owns the fictional project?",
+    "context": "Lee manages a project created by Kai.",
+    "answer": "Lee created the project and Kai manages it.",
+    "faithful": false
+  }
+]
