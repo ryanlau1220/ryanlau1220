@@ -11,6 +11,7 @@
     "build": "cf build",
     "preview": "vite preview",
     "test": "vitest run --config tests/vitest.config.ts",
+    "test:coverage": "vitest run --config tests/vitest.config.ts --coverage --coverage.include='src/**/*.{ts,tsx}' --coverage.reporter=text --coverage.reporter=json-summary",
     "test:services": "node --test tests/services.integration.mjs",
     "test:e2e": "pnpm run build && playwright test",
     "typecheck": "cf workers types && tsc --noEmit && tsc --noEmit -p tsconfig.worker.json",

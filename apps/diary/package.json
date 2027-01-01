@@ -10,6 +10,7 @@
     "build": "cf build",
     "preview": "vite preview",
     "test": "vitest run --config tests/vitest.config.ts",
+    "test:coverage": "vitest run --config tests/vitest.config.ts --coverage --coverage.include='src/**/*.{ts,tsx}' --coverage.reporter=text --coverage.reporter=json-summary",
     "eval:photos": "node evals/photo-review.mjs",
     "test:knowledge": "node --test tests/knowledge.integration.mjs",
     "test:e2e": "pnpm run build && playwright test",
