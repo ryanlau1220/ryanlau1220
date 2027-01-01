@@ -43,18 +43,7 @@ bash tools/lighthouse.sh
 
 Generated reports go to `tools/results/`.
 
-Visual baselines run in the pinned Playwright container. Build the app and container, then replace
-`docs` below with `portfolio` or `agent` as needed:
-
-```sh
-docker build -f apps/tools/visual.Dockerfile -t workspace-visual apps
-docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e CI=1 -e VISUAL=1 \
-  -v "$PWD:/workspace" -w /workspace/apps/docs workspace-visual \
-  pnpm exec playwright test visual.spec.ts --project chromium
-```
-
-Use `--update-snapshots` only after reviewing changes.
-The weekly coverage summaries measure unit tests, not browser or integration coverage, and have no threshold.
+Visual snapshots run in a pinned container; see the [CI visual job](../.github/workflows/pipeline.yml) to reproduce or update them. Weekly coverage summaries include unit tests only and have no threshold.
 
 The weekly workflow evaluates keyword retrieval offline. To also run its live read-only Workers AI and Vectorize checks, set `RUN_CLOUD_BENCHMARKS=true` and configure the repository secrets `BENCHMARK_CLOUDFLARE_API_TOKEN` and `BENCHMARK_CLOUDFLARE_ACCOUNT_ID`. The live checks use the account's inference and query quotas. See the [Documentation setup](docs/SETUP.md) for publishing sanitized benchmark history.
 
