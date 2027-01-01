@@ -370,13 +370,16 @@ export default function EntryEditor({
               ))}
             </ul>
           ) : null}
-          <input
-            className="mt-3 block font-story text-ink"
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/heic"
-            multiple
-            onChange={(event) => setFiles([...(event.target.files ?? [])])}
-          />
+          <label className={`${label} mt-3`}>
+            Choose photos
+            <input
+              className="mt-1 block font-story text-ink"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/heic"
+              multiple
+              onChange={(event) => setFiles([...(event.target.files ?? [])])}
+            />
+          </label>
           <label className={`${label} mt-3`}>
             Take a photo
             <input
