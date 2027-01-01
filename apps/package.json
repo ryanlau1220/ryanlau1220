@@ -10,10 +10,13 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "check": "pnpm run lint && turbo run typecheck test build",
+    "smoke:production": "node ../.github/scripts/cloudflare-smoke.mjs",
     "format": "biome format --write ."
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@biomejs/biome": "^2.6.11",
+    "@vitest/coverage-v8": "5.1.2",
     "turbo": "^2.11.17"
   }
 }

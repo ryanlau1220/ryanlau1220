@@ -5,6 +5,8 @@
   "scripts": {
     "build": "cf build",
     "dev:mcp": "cf dev -- --ip 127.0.0.1 --port 3314",
+    "test": "vitest run tests",
+    "test:coverage": "vitest run tests --coverage --coverage.include='src/**/*.ts' --coverage.reporter=text --coverage.reporter=json-summary",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -15,6 +17,7 @@
   "devDependencies": {
     "cf": "^1.4.0",
     "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
     "wrangler": "^4.176.0"
   }
 }

@@ -21,6 +21,7 @@ todos.json
 references/
 .turbo/
 test-results/
+coverage/
 playwright-report/
 blob-report/
 tmp/
