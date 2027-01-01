@@ -25,6 +25,8 @@
 </style>
 
 <script>
+  import scalarStyles from "@scalar/api-reference/style.css?url";
+
   const button = document.querySelector<HTMLButtonElement>("#load-public-api-reference");
   const status = document.querySelector<HTMLElement>("#public-api-reference-status");
   const target = document.querySelector<HTMLElement>("#public-api-reference");
@@ -35,19 +37,35 @@
       if (button.getAttribute("aria-disabled") === "true") return;
       button.setAttribute("aria-disabled", "true");
       status.textContent = "Loading API reference…";
+      let stylesheet: HTMLLinkElement | undefined;
 
       try {
-        const { createApiReference } = await import("@scalar/api-reference");
+        const [{ createApiReference }, response] = await Promise.all([
+          import("@scalar/api-reference"),
+          fetch("/openapi.json"),
+        ]);
+        if (!response.ok) throw new Error("Could not load OpenAPI document");
+        const content = await response.json();
+        const link = document.createElement("link");
+        stylesheet = link;
+        link.rel = "stylesheet";
+        link.href = scalarStyles;
+        await new Promise<void>((resolve, reject) => {
+          link.onload = () => resolve();
+          link.onerror = () => reject(new Error("Could not load API reference styles"));
+          document.head.append(link);
+        });
         createApiReference(target, {
-          url: "/openapi.json",
+          content,
           showSidebar: false,
           hideTestRequestButton: true,
           hideClientButton: true,
         });
-        if (document.activeElement === button) target.focus();
+        if (document.activeElement === button) target.focus({ preventScroll: true });
         button.hidden = true;
         status.textContent = "";
       } catch {
+        stylesheet?.remove();
         target.replaceChildren();
         status.textContent = "The interactive reference could not load. Try again or download the OpenAPI document above.";
       } finally {

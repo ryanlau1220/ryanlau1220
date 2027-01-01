@@ -6,6 +6,7 @@
     "dev": "pnpm api:generate && astro dev --port 3003",
     "build": "pnpm api:generate && astro build && pnpm --dir worker exec cf build",
     "test": "node --test src/worker.test.ts scripts/openapi.test.mjs",
+    "test:e2e": "pnpm run build && playwright test",
     "typecheck": "astro check",
     "api:generate": "node scripts/openapi.mjs"
   },
@@ -25,6 +26,7 @@
     "@astrojs/check": "^0.9.12",
     "@orpc/openapi": "1.17.4",
     "@orpc/zod": "1.17.4",
+    "@playwright/test": "^1.66.1",
     "typescript": "^6.0.3"
   }
 }

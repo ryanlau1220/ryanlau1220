@@ -282,6 +282,9 @@ importers:
       '@orpc/zod':
         specifier: 1.17.4
         version: 1.17.4(@opentelemetry/api@1.10.0)(@orpc/contract@1.17.4(@opentelemetry/api@1.10.0))(@orpc/server@1.17.4(@opentelemetry/api@1.10.0)(crossws@0.3.5)(ws@8.23.3))(crossws@0.3.5)(ws@8.23.3)(zod@4.6.7)
+      '@playwright/test':
+        specifier: ^1.66.1
+        version: 1.66.1
       typescript:
         specifier: ^6.0.3
         version: 6.0.3

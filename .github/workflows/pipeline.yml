@@ -95,6 +95,7 @@ jobs:
           browser_apps=()
           if [[ "$PORTFOLIO" == true ]]; then browser_apps+=(portfolio); fi
           if [[ "$DIARY" == true ]]; then browser_apps+=(diary); fi
+          if [[ "$DOCS_SITE" == true ]]; then browser_apps+=(docs); fi
           if [[ "$AGENT" == true ]]; then browser_apps+=(agent); fi
           workspace=false
           if [[ ${#browser_apps[@]} -gt 0 || "$DOCS_SITE" == true || "$MCP" == true || "$OWNER_PUSH" == true ]]; then
